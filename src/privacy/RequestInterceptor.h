@@ -37,6 +37,27 @@ public:
     // change.
     void refreshPolicy();
 
+    // GUI thread only: snapshot of the profile's effective User-Agent
+    // (ProfileManager keeps it in sync after applying the unified-UA
+    // setting). Used for the User-Agent / UA-CH consistency check below.
+    void setUserAgentSnapshot(const QString &userAgent);
+
+    // ---- User-Agent client-hints consistency (pure, unit-testable) ----
+    // Chromium sends the low-entropy hints Sec-CH-UA / Sec-CH-UA-Mobile /
+    // Sec-CH-UA-Platform on secure requests. With the unified (simplified)
+    // User-Agent they are consistent BY CONSTRUCTION (both derive from the
+    // same engine build) — but the guarantee is not documented anywhere,
+    // and a UA that says Chrome/122 while Sec-CH-UA says Chromium/121
+    // would be a trivially detectable inconsistency. These helpers verify
+    // the pair and realign the brand list when needed (GREASE brands are
+    // preserved untouched). In the default configuration the check is a
+    // no-op — it only ever fires on an engine/UA mismatch.
+    static QString chromiumMajorFromUserAgent(const QString &userAgent);
+    static bool clientHintsMatchUserAgent(const QByteArray &secChUa,
+                                           const QString &userAgent);
+    static QByteArray alignClientHintsToUserAgent(const QByteArray &secChUa,
+                                                  const QString &userAgent);
+
     // Maps WebEngine resource types onto FilterRule content-type flags.
     static quint32 mapResourceType(QWebEngineUrlRequestInfo::ResourceType type);
 
@@ -64,6 +85,7 @@ private:
         bool dsBlockImages = false;
         bool dsBlockThirdPartyImages = false;
         QStringList dsExceptions;
+        QString userAgent; // effective profile UA (consistency check)
     };
     mutable QMutex m_policyMutex;
     Policy m_policy;

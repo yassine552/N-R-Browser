@@ -1,0 +1,43 @@
+NØR Browser — build performance measurements
+=============================================
+
+Environment: 2-core container, GCC 14.2 (Debian 13), Qt 6.8.3
+(gcc_64), Rust 1.99.1, Ninja; Release configuration; cold caches;
+Rust ad-block backend (brave/adblock-rust 0.13.5).
+
+Recorded during the v1.2 -> modular architecture refactoring, on the
+same machine, with identical toolchains:
+
+| Metric                                  | v1.2 (monolithic) | modularized |
+|-----------------------------------------|-------------------|-------------|
+| Clean configure                         | 0.9 s             | 0.9 s       |
+| Clean build: executable                 | 2 m 10 s (incl.   | (included   |
+|                                         | first cargo build)| below)      |
+| Clean build: 11-12 test targets         | + 5 m 44 s        | (included   |
+|                                         | (~440 duplicate   | below)      |
+|                                         | compilations)     |             |
+| Clean build: whole tree (engine + app   | ~ 7 m 55 s        | 2 m 54 s    |
+| + all test suites)                      |                   |             |
+| Touch src/core/AppConfig.cpp, rebuild   | source recompiled | 6.5 s       |
+| all targets                             | into every target |             |
+| Touch src/ui/Theme.cpp, rebuild all     | (same)            | 3.5 s       |
+| Touch src/app/BrowserWindow.cpp         | 1 TU + exe relink | 4.3 s       |
+
+Why the old scheme was slow: every unit-test target re-compiled the
+NOR_CORE_SOURCES + NOR_PRIVACY_SOURCES translation units (~40 files)
+into its own binary — a one-line change under src/core recompiled the
+same code up to 12 times. With one static library per module the
+object exists once; test targets link it.
+
+Runtime performance is unchanged by design: identical code, identical
+optimization flags (Release, -O3, hardening only on the shipped
+executable), and the same statically linked Rust engine. Regression
+coverage measured on both sides of the refactoring:
+
+- Unit/integration tests: 12/12 passed (6.8 s before, 5.9 s after)
+- E2E smoke suite: 13 modes / 95 checks / 0 failures on both sides
+- Visual matrices (--smoke-chrome, --smoke-newtab): pass, layout
+  verified against the v1.2 evidence screenshots
+
+The full analysis and per-module numbers are documented in
+docs/ARCHITECTURE.md (Appendix A) and docs/BUILD.md.

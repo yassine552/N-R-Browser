@@ -33,6 +33,9 @@ public:
         QString name;    // display name (already translated for bundled ids)
         bool dark = true; // light text (true) or dark text (false) over it
         bool bundled = true;
+        // Gallery category key: "dark", "nature", "abstract", "gradients",
+        // "purple" (bundled) or "custom" (imports).
+        QString category;
     };
 
     explicit BackgroundStore(const QString &customDir, QObject *parent = nullptr);

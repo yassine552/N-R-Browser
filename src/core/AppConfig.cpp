@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The NØR Browser authors
-#include "AppConfig.h"
+#include <core/AppConfig.h>
 
 #include <QSettings>
 #include <QStandardPaths>
@@ -43,16 +43,48 @@ constexpr const char *kKeyDnt = "privacy/sendDoNotTrack";
 constexpr const char *kKeyGpc = "privacy/sendGlobalPrivacyControl";
 constexpr const char *kKeySimplifiedUa = "privacy/simplifiedUserAgent";
 constexpr const char *kKeyWebrtcPublicIp = "privacy/webrtcPublicIpOnly";
+constexpr const char *kKeyCanvasFp = "privacy/canvasReadbackProtection";
+constexpr const char *kKeyWebglFp = "privacy/webglFingerprintProtection";
+constexpr const char *kKeyAudioFp = "privacy/audioFingerprintProtection";
+constexpr const char *kKeyNavClampFp = "privacy/navigatorClampProtection";
+constexpr const char *kKeyDenyLocalFonts = "privacy/denyLocalFontEnumeration";
+constexpr const char *kKeyFontWhitelist = "privacy/fontWhitelistEnabled";
+constexpr const char *kKeyDisableWebgl2 = "privacy/disableWebgl2";
+constexpr const char *kKeyLetterboxing = "experimental/letterboxing";
+constexpr const char *kKeySoftwareRendering = "experimental/softwareRendering";
+constexpr const char *kKeyUtcTimezone = "experimental/utcTimezone";
+constexpr const char *kKeyFingerprintExceptions = "privacy/fingerprintExceptions";
 constexpr const char *kKeyEnginesJson = "search/engines";
 constexpr const char *kKeyDefaultEngine = "search/default";
 constexpr const char *kKeyBookmarksBar = "ui/bookmarksBar";
 constexpr const char *kKeyWindowGeometry = "window/geometry";
+constexpr const char *kKeyAccentColor = "ui/accentColor";
+constexpr const char *kKeyFontScale = "ui/fontScale";
+constexpr const char *kKeyStartBehavior = "startup/behavior";
 // ---- New Tab customization (Brave-inspired backgrounds + glass) ----
 constexpr const char *kKeyNtBgEnabled = "newtab/bgEnabled";
 constexpr const char *kKeyNtBgId = "newtab/bgId";
 constexpr const char *kKeyNtBlur = "newtab/blur";
 constexpr const char *kKeyNtSearchOpacity = "newtab/searchOpacity";
 constexpr const char *kKeyNtShowTopSites = "newtab/showTopSites";
+constexpr const char *kKeyNtTopSitesCount = "newtab/topSitesCount";
+constexpr const char *kKeyNtTopSitesFromHistory = "newtab/topSitesFromHistory";
+constexpr const char *kKeyNtBgFit = "newtab/bgFit";
+constexpr const char *kKeyNtBgPosition = "newtab/bgPosition";
+constexpr const char *kKeyNtBgRandomEach = "newtab/bgRandomEach";
+// ---- Translation (LibreTranslate-compatible, user-configured service) ----
+constexpr const char *kKeyTrEndpoint = "translation/endpoint";
+constexpr const char *kKeyTrApiKey = "translation/apiKey";
+constexpr const char *kKeyTrTarget = "translation/targetLanguage";
+constexpr const char *kKeyTrOfferPages = "translation/offerPages";
+constexpr const char *kKeyTrKeepHistory = "translation/keepHistory";
+constexpr const char *kKeyTrHistory = "translation/history";
+// ---- Toolbar customization ----
+constexpr const char *kKeyTbDensity = "ui/toolbarDensity";
+constexpr const char *kKeyTbIconSize = "ui/toolbarIconSize";
+constexpr const char *kKeyTbLayout = "ui/toolbarLayout";
+constexpr const char *kKeyTbButtons = "ui/toolbarButtons";
+constexpr const char *kKeyTbAddressStyle = "ui/addressBarStyle";
 } // namespace
 
 AppConfig::AppConfig(QObject *parent)
@@ -112,6 +144,36 @@ void AppConfig::initDefaults()
         m_settings->setValue(kKeySimplifiedUa, true);
     if (!m_settings->contains(kKeyWebrtcPublicIp))
         m_settings->setValue(kKeyWebrtcPublicIp, true);
+    // Canvas/WebGL fingerprint protection (farbling) joins the hardened
+    // defaults: on unless the user opts out, like every other shield.
+    if (!m_settings->contains(kKeyCanvasFp))
+        m_settings->setValue(kKeyCanvasFp, true);
+    if (!m_settings->contains(kKeyWebglFp))
+        m_settings->setValue(kKeyWebglFp, true);
+    // Phases 1-2 of the research roadmap ship on by default (both are
+    // techniques Brave ships at its DEFAULT level — proven compatibility):
+    // WebAudio farbling and navigator hardware-hint clamping.
+    if (!m_settings->contains(kKeyAudioFp))
+        m_settings->setValue(kKeyAudioFp, true);
+    if (!m_settings->contains(kKeyNavClampFp))
+        m_settings->setValue(kKeyNavClampFp, true);
+    // Local Font Access is denied by default (near-zero compatibility
+    // cost: the API is rarely granted); per-site Allow stays possible.
+    if (!m_settings->contains(kKeyDenyLocalFonts))
+        m_settings->setValue(kKeyDenyLocalFonts, true);
+    // Higher-risk / experimental options all default OFF (research report
+    // Ch. 10): font whitelist (Linux), WebGL 2 removal, letterboxing,
+    // software rendering, UTC timezone.
+    if (!m_settings->contains(kKeyFontWhitelist))
+        m_settings->setValue(kKeyFontWhitelist, false);
+    if (!m_settings->contains(kKeyDisableWebgl2))
+        m_settings->setValue(kKeyDisableWebgl2, false);
+    if (!m_settings->contains(kKeyLetterboxing))
+        m_settings->setValue(kKeyLetterboxing, false);
+    if (!m_settings->contains(kKeySoftwareRendering))
+        m_settings->setValue(kKeySoftwareRendering, false);
+    if (!m_settings->contains(kKeyUtcTimezone))
+        m_settings->setValue(kKeyUtcTimezone, false);
     // New Tab customization defaults: calm graphite background image on,
     // blur on, medium glass, Top Sites visible.
     if (!m_settings->contains(kKeyNtBgEnabled))
@@ -124,6 +186,49 @@ void AppConfig::initDefaults()
         m_settings->setValue(kKeyNtSearchOpacity, 48);
     if (!m_settings->contains(kKeyNtShowTopSites))
         m_settings->setValue(kKeyNtShowTopSites, true);
+    // Most Visited: 12 shortcuts derived from history by default; the
+    // count is user-configurable (8..24) and history-based derivation can
+    // be switched off entirely (pins remain).
+    if (!m_settings->contains(kKeyNtTopSitesCount))
+        m_settings->setValue(kKeyNtTopSitesCount, 12);
+    if (!m_settings->contains(kKeyNtTopSitesFromHistory))
+        m_settings->setValue(kKeyNtTopSitesFromHistory, true);
+    // Background fit/position and per-tab randomization default to the
+    // classic look: cover-fill, centered, one fixed choice.
+    if (!m_settings->contains(kKeyNtBgFit))
+        m_settings->setValue(kKeyNtBgFit, QStringLiteral("cover"));
+    if (!m_settings->contains(kKeyNtBgPosition))
+        m_settings->setValue(kKeyNtBgPosition, QStringLiteral("center"));
+    if (!m_settings->contains(kKeyNtBgRandomEach))
+        m_settings->setValue(kKeyNtBgRandomEach, false);
+    // Translation: NO default endpoint — nothing is sent anywhere until
+    // the user explicitly configures a service (privacy by default).
+    if (!m_settings->contains(kKeyTrEndpoint))
+        m_settings->setValue(kKeyTrEndpoint, QString());
+    if (!m_settings->contains(kKeyTrApiKey))
+        m_settings->setValue(kKeyTrApiKey, QString());
+    if (!m_settings->contains(kKeyTrTarget))
+        m_settings->setValue(kKeyTrTarget, QString());
+    if (!m_settings->contains(kKeyTrOfferPages))
+        m_settings->setValue(kKeyTrOfferPages, false);
+    if (!m_settings->contains(kKeyTrKeepHistory))
+        m_settings->setValue(kKeyTrKeepHistory, true);
+    if (!m_settings->contains(kKeyTrHistory))
+        m_settings->setValue(kKeyTrHistory, QStringLiteral("[]"));
+    // Toolbar: comfortable density, centered address bar, default button
+    // set in classic order.
+    if (!m_settings->contains(kKeyTbDensity))
+        m_settings->setValue(kKeyTbDensity, QStringLiteral("comfortable"));
+    if (!m_settings->contains(kKeyTbIconSize))
+        m_settings->setValue(kKeyTbIconSize, 18);
+    if (!m_settings->contains(kKeyTbLayout))
+        m_settings->setValue(kKeyTbLayout, QStringLiteral("centered"));
+    if (!m_settings->contains(kKeyTbButtons))
+        m_settings->setValue(kKeyTbButtons, QStringList{
+            QStringLiteral("home"), QStringLiteral("star"),
+            QStringLiteral("downloads"), QStringLiteral("translate")});
+    if (!m_settings->contains(kKeyTbAddressStyle))
+        m_settings->setValue(kKeyTbAddressStyle, QStringLiteral("rounded"));
     m_settings->sync();
 }
 
@@ -285,6 +390,138 @@ void AppConfig::setWebrtcPublicIpOnly(bool restrict)
     emit changed();
 }
 
+bool AppConfig::canvasReadbackProtection() const
+{
+    return m_settings->value(kKeyCanvasFp, true).toBool();
+}
+void AppConfig::setCanvasReadbackProtection(bool enabled)
+{
+    if (enabled == canvasReadbackProtection())
+        return;
+    m_settings->setValue(kKeyCanvasFp, enabled);
+    emit changed();
+}
+
+bool AppConfig::webglFingerprintProtection() const
+{
+    return m_settings->value(kKeyWebglFp, true).toBool();
+}
+void AppConfig::setWebglFingerprintProtection(bool enabled)
+{
+    if (enabled == webglFingerprintProtection())
+        return;
+    m_settings->setValue(kKeyWebglFp, enabled);
+    emit changed();
+}
+
+bool AppConfig::audioFingerprintProtection() const
+{
+    return m_settings->value(kKeyAudioFp, true).toBool();
+}
+void AppConfig::setAudioFingerprintProtection(bool enabled)
+{
+    if (enabled == audioFingerprintProtection())
+        return;
+    m_settings->setValue(kKeyAudioFp, enabled);
+    emit changed();
+}
+
+bool AppConfig::navigatorClampProtection() const
+{
+    return m_settings->value(kKeyNavClampFp, true).toBool();
+}
+void AppConfig::setNavigatorClampProtection(bool enabled)
+{
+    if (enabled == navigatorClampProtection())
+        return;
+    m_settings->setValue(kKeyNavClampFp, enabled);
+    emit changed();
+}
+
+bool AppConfig::denyLocalFontEnumeration() const
+{
+    return m_settings->value(kKeyDenyLocalFonts, true).toBool();
+}
+void AppConfig::setDenyLocalFontEnumeration(bool deny)
+{
+    if (deny == denyLocalFontEnumeration())
+        return;
+    m_settings->setValue(kKeyDenyLocalFonts, deny);
+    emit changed();
+}
+
+bool AppConfig::fontWhitelistEnabled() const
+{
+    return m_settings->value(kKeyFontWhitelist, false).toBool();
+}
+void AppConfig::setFontWhitelistEnabled(bool enabled)
+{
+    if (enabled == fontWhitelistEnabled())
+        return;
+    m_settings->setValue(kKeyFontWhitelist, enabled);
+    emit changed();
+}
+
+bool AppConfig::disableWebgl2() const
+{
+    return m_settings->value(kKeyDisableWebgl2, false).toBool();
+}
+void AppConfig::setDisableWebgl2(bool disabled)
+{
+    if (disabled == disableWebgl2())
+        return;
+    m_settings->setValue(kKeyDisableWebgl2, disabled);
+    emit changed();
+}
+
+bool AppConfig::letterboxingEnabled() const
+{
+    return m_settings->value(kKeyLetterboxing, false).toBool();
+}
+void AppConfig::setLetterboxingEnabled(bool enabled)
+{
+    if (enabled == letterboxingEnabled())
+        return;
+    m_settings->setValue(kKeyLetterboxing, enabled);
+    emit changed();
+}
+
+bool AppConfig::softwareRenderingEnabled() const
+{
+    return m_settings->value(kKeySoftwareRendering, false).toBool();
+}
+void AppConfig::setSoftwareRenderingEnabled(bool enabled)
+{
+    if (enabled == softwareRenderingEnabled())
+        return;
+    m_settings->setValue(kKeySoftwareRendering, enabled);
+    emit changed();
+}
+
+bool AppConfig::utcTimezoneEnabled() const
+{
+    return m_settings->value(kKeyUtcTimezone, false).toBool();
+}
+void AppConfig::setUtcTimezoneEnabled(bool enabled)
+{
+    if (enabled == utcTimezoneEnabled())
+        return;
+    m_settings->setValue(kKeyUtcTimezone, enabled);
+    emit changed();
+}
+
+QStringList AppConfig::fingerprintExceptions() const
+{
+    return m_settings->value(kKeyFingerprintExceptions).toStringList();
+}
+void AppConfig::setFingerprintExceptions(const QStringList &hosts)
+{
+    if (hosts == fingerprintExceptions())
+        return;
+    m_settings->setValue(kKeyFingerprintExceptions, hosts);
+    emit changed();
+}
+
 QString AppConfig::searchEnginesJson() const { return m_settings->value(kKeyEnginesJson).toString(); }
 void AppConfig::setSearchEnginesJson(const QString &json) { m_settings->setValue(kKeyEnginesJson, json); emit changed(); }
 
@@ -340,6 +577,52 @@ void AppConfig::setUiTheme(const QString &theme)
     emit changed();
 }
 
+QString AppConfig::accentColor() const
+{
+    const QString v = m_settings->value(kKeyAccentColor).toString();
+    static const QStringList valid{ QStringLiteral("violet"), QStringLiteral("blue"),
+                                    QStringLiteral("teal"), QStringLiteral("rose"),
+                                    QStringLiteral("amber"), QStringLiteral("graphite") };
+    return valid.contains(v) ? v : QStringLiteral("violet");
+}
+void AppConfig::setAccentColor(const QString &key)
+{
+    static const QStringList valid{ QStringLiteral("violet"), QStringLiteral("blue"),
+                                    QStringLiteral("teal"), QStringLiteral("rose"),
+                                    QStringLiteral("amber"), QStringLiteral("graphite") };
+    const QString v = valid.contains(key) ? key : QStringLiteral("violet");
+    if (v == accentColor())
+        return;
+    m_settings->setValue(kKeyAccentColor, v);
+    emit changed();
+}
+
+int AppConfig::uiFontScale() const
+{
+    // Clamped so a corrupt value can never make the UI unreadable.
+    return qBound(85, m_settings->value(kKeyFontScale, 100).toInt(), 130);
+}
+void AppConfig::setUiFontScale(int percent)
+{
+    m_settings->setValue(kKeyFontScale, qBound(85, percent, 130));
+    emit changed();
+}
+
+QString AppConfig::startBehavior() const
+{
+    const QString v = m_settings->value(kKeyStartBehavior).toString();
+    return v == QLatin1String("homepage") ? v : QStringLiteral("newtab");
+}
+void AppConfig::setStartBehavior(const QString &mode)
+{
+    const QString v = mode == QLatin1String("homepage") ? mode
+                                                        : QStringLiteral("newtab");
+    if (v == m_settings->value(kKeyStartBehavior).toString())
+        return;
+    m_settings->setValue(kKeyStartBehavior, v);
+    emit changed();
+}
+
 QByteArray AppConfig::windowGeometry() const { return m_settings->value(kKeyWindowGeometry).toByteArray(); }
 void AppConfig::setWindowGeometry(const QByteArray &geometry) { m_settings->setValue(kKeyWindowGeometry, geometry); emit changed(); }
 
@@ -371,6 +654,65 @@ void AppConfig::setNewTabSearchOpacity(int percent)
 bool AppConfig::newTabShowTopSites() const { return m_settings->value(kKeyNtShowTopSites, true).toBool(); }
 void AppConfig::setNewTabShowTopSites(bool show) { m_settings->setValue(kKeyNtShowTopSites, show); emit newTabCustomizationChanged(); }
 
+int AppConfig::newTabTopSitesCount() const
+{
+    // Clamp to the supported shortcut counts (grid stays tidy).
+    return qBound(8, m_settings->value(kKeyNtTopSitesCount, 12).toInt(), 24);
+}
+void AppConfig::setNewTabTopSitesCount(int count)
+{
+    m_settings->setValue(kKeyNtTopSitesCount, qBound(8, count, 24));
+    emit newTabCustomizationChanged();
+}
+
+bool AppConfig::newTabTopSitesFromHistory() const
+{
+    return m_settings->value(kKeyNtTopSitesFromHistory, true).toBool();
+}
+void AppConfig::setNewTabTopSitesFromHistory(bool fromHistory)
+{
+    m_settings->setValue(kKeyNtTopSitesFromHistory, fromHistory);
+    emit newTabCustomizationChanged();
+}
+
+QString AppConfig::newTabBackgroundFit() const
+{
+    const QString v = m_settings->value(kKeyNtBgFit).toString();
+    return (v == QLatin1String("contain") || v == QLatin1String("tile")) ? v
+                                                                          : QStringLiteral("cover");
+}
+void AppConfig::setNewTabBackgroundFit(const QString &fit)
+{
+    const QString v = (fit == QLatin1String("contain") || fit == QLatin1String("tile"))
+                          ? fit : QStringLiteral("cover");
+    m_settings->setValue(kKeyNtBgFit, v);
+    emit newTabCustomizationChanged();
+}
+
+QString AppConfig::newTabBackgroundPosition() const
+{
+    const QString v = m_settings->value(kKeyNtBgPosition).toString();
+    return (v == QLatin1String("top") || v == QLatin1String("bottom")) ? v
+                                                                        : QStringLiteral("center");
+}
+void AppConfig::setNewTabBackgroundPosition(const QString &position)
+{
+    const QString v = (position == QLatin1String("top") || position == QLatin1String("bottom"))
+                          ? position : QStringLiteral("center");
+    m_settings->setValue(kKeyNtBgPosition, v);
+    emit newTabCustomizationChanged();
+}
+
+bool AppConfig::newTabBackgroundRandomEach() const
+{
+    return m_settings->value(kKeyNtBgRandomEach, false).toBool();
+}
+void AppConfig::setNewTabBackgroundRandomEach(bool randomEach)
+{
+    m_settings->setValue(kKeyNtBgRandomEach, randomEach);
+    emit newTabCustomizationChanged();
+}
+
 void AppConfig::resetNewTabCustomization()
 {
     m_settings->setValue(kKeyNtBgEnabled, true);
@@ -378,8 +720,157 @@ void AppConfig::resetNewTabCustomization()
     m_settings->setValue(kKeyNtBlur, true);
     m_settings->setValue(kKeyNtSearchOpacity, 48);
     m_settings->setValue(kKeyNtShowTopSites, true);
+    m_settings->setValue(kKeyNtTopSitesCount, 12);
+    m_settings->setValue(kKeyNtTopSitesFromHistory, true);
+    m_settings->setValue(kKeyNtBgFit, QStringLiteral("cover"));
+    m_settings->setValue(kKeyNtBgPosition, QStringLiteral("center"));
+    m_settings->setValue(kKeyNtBgRandomEach, false);
     emit newTabCustomizationChanged();
 }
 
 void AppConfig::sync() { m_settings->sync(); }
 QString AppConfig::filePath() const { return m_settings->fileName(); }
+
+// ------------------------------------------------------------ Translation --
+
+QString AppConfig::translationEndpoint() const { return m_settings->value(kKeyTrEndpoint).toString(); }
+void AppConfig::setTranslationEndpoint(const QString &url) { m_settings->setValue(kKeyTrEndpoint, url); emit changed(); }
+
+QString AppConfig::translationApiKey() const { return m_settings->value(kKeyTrApiKey).toString(); }
+void AppConfig::setTranslationApiKey(const QString &key) { m_settings->setValue(kKeyTrApiKey, key); emit changed(); }
+
+QString AppConfig::translationTargetLanguage() const { return m_settings->value(kKeyTrTarget).toString(); }
+void AppConfig::setTranslationTargetLanguage(const QString &code) { m_settings->setValue(kKeyTrTarget, code); emit changed(); }
+
+bool AppConfig::translationOfferPages() const { return m_settings->value(kKeyTrOfferPages, false).toBool(); }
+void AppConfig::setTranslationOfferPages(bool offer) { m_settings->setValue(kKeyTrOfferPages, offer); emit changed(); }
+
+bool AppConfig::translationKeepHistory() const { return m_settings->value(kKeyTrKeepHistory, true).toBool(); }
+void AppConfig::setTranslationKeepHistory(bool keep) { m_settings->setValue(kKeyTrKeepHistory, keep); emit changed(); }
+
+QString AppConfig::translationHistory() const { return m_settings->value(kKeyTrHistory, QStringLiteral("[]")).toString(); }
+void AppConfig::setTranslationHistory(const QString &json) { m_settings->setValue(kKeyTrHistory, json); /* no changed(): internal cache write */ }
+
+// ------------------------------------------------------ Toolbar customization
+
+QString AppConfig::toolbarDensity() const
+{
+    const QString v = m_settings->value(kKeyTbDensity).toString();
+    return (v == QLatin1String("compact") || v == QLatin1String("spacious")) ? v
+                                                                              : QStringLiteral("comfortable");
+}
+void AppConfig::setToolbarDensity(const QString &density)
+{
+    const QString v = (density == QLatin1String("compact") || density == QLatin1String("spacious"))
+                          ? density : QStringLiteral("comfortable");
+    m_settings->setValue(kKeyTbDensity, v);
+    emit changed();
+}
+
+int AppConfig::toolbarIconSize() const
+{
+    const int v = m_settings->value(kKeyTbIconSize, 18).toInt();
+    return (v == 16 || v == 22) ? v : 18;
+}
+void AppConfig::setToolbarIconSize(int size)
+{
+    m_settings->setValue(kKeyTbIconSize, (size == 16 || size == 22) ? size : 18);
+    emit changed();
+}
+
+QString AppConfig::toolbarLayout() const
+{
+    const QString v = m_settings->value(kKeyTbLayout).toString();
+    return v == QLatin1String("left") ? v : QStringLiteral("centered");
+}
+void AppConfig::setToolbarLayout(const QString &layout)
+{
+    const QString v = layout == QLatin1String("left") ? layout : QStringLiteral("centered");
+    m_settings->setValue(kKeyTbLayout, v);
+    emit changed();
+}
+
+QStringList AppConfig::toolbarButtons() const
+{
+    // Optional trailing buttons in user order. Unknown entries are dropped
+    // (forward-compat) and the canonical order is used when the key is
+    // missing or empty.
+    static const QStringList kKnown{ QStringLiteral("home"), QStringLiteral("star"),
+                                     QStringLiteral("downloads"), QStringLiteral("translate") };
+    QStringList stored = m_settings->value(kKeyTbButtons).toStringList();
+    QStringList filtered;
+    for (const QString &entry : stored) {
+        if (kKnown.contains(entry) && !filtered.contains(entry))
+            filtered.append(entry);
+    }
+    if (filtered.isEmpty())
+        filtered = kKnown;
+    return filtered;
+}
+void AppConfig::setToolbarButtons(const QStringList &buttons)
+{
+    static const QStringList kKnown{ QStringLiteral("home"), QStringLiteral("star"),
+                                     QStringLiteral("downloads"), QStringLiteral("translate") };
+    QStringList filtered;
+    for (const QString &entry : buttons) {
+        if (kKnown.contains(entry) && !filtered.contains(entry))
+            filtered.append(entry);
+    }
+    if (filtered.isEmpty())
+        filtered = kKnown;
+    m_settings->setValue(kKeyTbButtons, filtered);
+    emit changed();
+}
+
+QString AppConfig::addressBarStyle() const
+{
+    const QString v = m_settings->value(kKeyTbAddressStyle).toString();
+    return v == QLatin1String("pill") ? v : QStringLiteral("rounded");
+}
+void AppConfig::setAddressBarStyle(const QString &style)
+{
+    const QString v = style == QLatin1String("pill") ? style : QStringLiteral("rounded");
+    m_settings->setValue(kKeyTbAddressStyle, v);
+    emit changed();
+}
+
+void AppConfig::resetToDefaults()
+{
+    // Preserve (documented in the Settings UI): the UI language, window
+    // geometry, per-site permissions and custom filter-list files —
+    // usability and user data, not preferences. Everything else goes back
+    // to the shipped defaults.
+    const QString keepLanguage = language();
+    const QByteArray keepGeometry = windowGeometry();
+    const QStringList keepCustomLists = customFilterLists();
+
+    // Snapshot the per-site permissions (Permissions/<origin>/<feature>).
+    QHash<QString, QString> keepPermissions;
+    m_settings->beginGroup(QStringLiteral("Permissions"));
+    const QStringList permOrigins = m_settings->childGroups();
+    for (const QString &origin : permOrigins) {
+        m_settings->beginGroup(origin);
+        const QStringList features = m_settings->childKeys();
+        for (const QString &feature : features)
+            keepPermissions.insert(origin + QLatin1Char('/') + feature,
+                                   m_settings->value(feature).toString());
+        m_settings->endGroup();
+    }
+    m_settings->endGroup();
+
+    m_settings->clear();
+
+    m_settings->setValue(kKeyLanguage, keepLanguage);
+    m_settings->setValue(kKeyWindowGeometry, keepGeometry);
+    m_settings->setValue(kKeyCustomLists, keepCustomLists);
+    if (!keepPermissions.isEmpty()) {
+        m_settings->beginGroup(QStringLiteral("Permissions"));
+        for (auto it = keepPermissions.constBegin(); it != keepPermissions.constEnd(); ++it)
+            m_settings->setValue(it.key(), it.value());
+        m_settings->endGroup();
+    }
+    // initDefaults() re-creates every default (and re-syncs).
+    initDefaults();
+    emit changed();
+    emit newTabCustomizationChanged();
+}

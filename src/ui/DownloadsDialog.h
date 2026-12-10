@@ -4,7 +4,9 @@
 
 #include <QDialog>
 
-class BrowserApplication;
+#include <ui/UiContext.h>
+
+class QWidget;
 class QLabel;
 class QListWidget;
 class QPushButton;
@@ -14,7 +16,7 @@ class DownloadsDialog : public QDialog
 {
     Q_OBJECT
 public:
-    explicit DownloadsDialog(BrowserApplication *app, QWidget *parent = nullptr);
+    explicit DownloadsDialog(const UiContext &services, QWidget *parent = nullptr);
 
 private slots:
     void refresh();
@@ -23,7 +25,7 @@ private slots:
     void clearFinished();
 
 private:
-    BrowserApplication *m_app;
+    UiContext m_services;
     QListWidget *m_list = nullptr;
     QPushButton *m_openButton = nullptr;
     QPushButton *m_cancelButton = nullptr;

@@ -60,7 +60,15 @@ export QTWEBENGINE_DISABLE_SANDBOX=1
 # Treating the loopback test origin as a secure context lets the cookie
 # through Chromium, so only the browser's filter decides its fate.
 # The shipped browser never sets these flags.
-export QTWEBENGINE_CHROMIUM_FLAGS="--disable-dev-shm-usage --disable-gpu --unsafely-treat-insecure-origin-as-secure=http://127.0.0.1:$PORT"
+#
+# NOTE on --disable-gpu: it is NOT in the global set. Qt 6.8.2 WebEngine
+# ships no SwiftShader, so with --disable-gpu there is no GL
+# implementation left at all and WebGL contexts can never be created —
+# the fingerprint-shield mode must therefore run WITH the GPU process
+# (ANGLE/EGL -> Mesa llvmpipe on Xvfb, plus --ignore-gpu-blocklist
+# because llvmpipe is otherwise blocklisted). Every other mode appends
+# --disable-gpu per-mode to keep its historical environment.
+export QTWEBENGINE_CHROMIUM_FLAGS="--disable-dev-shm-usage --unsafely-treat-insecure-origin-as-secure=http://127.0.0.1:$PORT"
 export XDG_DATA_HOME="$BUILD_DIR/test-data/data"
 export XDG_CACHE_HOME="$BUILD_DIR/test-data/cache"
 export XDG_CONFIG_HOME="$BUILD_DIR/test-data/config"
@@ -104,19 +112,28 @@ run_mode_extra() {
     NOR_MODE_FLAGS="$flags" run_mode "$name" "$@"
 }
 
-run_mode "navigation" --smoke "http://127.0.0.1:$PORT" \
+run_mode_extra "navigation" "--disable-gpu" --smoke "http://127.0.0.1:$PORT" \
     --screenshot "$BUILD_DIR/smoke-navigation.png"
-run_mode "private-browsing" --smoke-private "http://127.0.0.1:$PORT"
-run_mode "language-switching" --smoke-language "$BUILD_DIR"
-run_mode "downloads" --smoke-download "http://127.0.0.1:$PORT"
-run_mode "cosmetic-filtering" --smoke-cosmetic "http://127.0.0.1:$PORT"
-run_mode "network-blocking" --smoke-blocking "http://127.0.0.1:$PORT" \
+run_mode_extra "private-browsing" "--disable-gpu" --smoke-private "http://127.0.0.1:$PORT"
+run_mode_extra "language-switching" "--disable-gpu" --smoke-language "$BUILD_DIR"
+run_mode_extra "downloads" "--disable-gpu" --smoke-download "http://127.0.0.1:$PORT"
+run_mode_extra "cosmetic-filtering" "--disable-gpu" --smoke-cosmetic "http://127.0.0.1:$PORT"
+run_mode_extra "network-blocking" "--disable-gpu" --smoke-blocking "http://127.0.0.1:$PORT" \
     --smoke-easylist "$PROJECT/tests/fixtures/filterlists/easylist.txt" \
     --smoke-easyprivacy "$PROJECT/tests/fixtures/filterlists/easyprivacy.txt"
-run_mode_extra "privacy-hardening" "--ignore-certificate-errors" \
+run_mode_extra "privacy-hardening" "--disable-gpu --ignore-certificate-errors" \
     --smoke-privacy "http://127.0.0.1:$PORT"
-run_mode "tls-reject-self-signed" --smoke-tls-bad "https://127.0.0.1:$((PORT + 1))/hello"
-run_mode "https-real-internet" --smoke-https "https://example.com"
+# Fingerprint shield: canvas noise/determinism + WebGL masking against
+# the live engine. The cross-origin (canvas-tainting) image is served
+# from the local self-signed TLS listener, hence the same test-only
+# certificate override the privacy mode uses. This mode keeps the GPU
+# process enabled (see the NOTE at the top): WebGL must actually work
+# here, and llvmpipe needs --ignore-gpu-blocklist (Chromium blocklists
+# software rasterizers by default).
+run_mode_extra "fingerprint-shield" "--ignore-certificate-errors --ignore-gpu-blocklist" \
+    --smoke-fingerprint "http://127.0.0.1:$PORT"
+run_mode_extra "tls-reject-self-signed" "--disable-gpu" --smoke-tls-bad "https://127.0.0.1:$((PORT + 1))/hello"
+run_mode_extra "https-real-internet" "--disable-gpu" --smoke-https "https://example.com"
 
 # Top Sites need a PRISTINE history for the new-user phase: run against a
 # dedicated scratch home (wiped each run) instead of the shared test-data.
@@ -127,8 +144,58 @@ SAVED_DATA_HOME="$XDG_DATA_HOME"; SAVED_CACHE_HOME="$XDG_CACHE_HOME"; SAVED_CONF
 export XDG_DATA_HOME="$TOPSITES_SCRATCH/data"
 export XDG_CACHE_HOME="$TOPSITES_SCRATCH/cache"
 export XDG_CONFIG_HOME="$TOPSITES_SCRATCH/config"
-run_mode "top-sites" --smoke-topsites "http://127.0.0.1:$PORT" \
+run_mode_extra "top-sites" "--disable-gpu" --smoke-topsites "http://127.0.0.1:$PORT" \
     --screenshot "$BUILD_DIR/topsites-shots"
+export XDG_DATA_HOME="$SAVED_DATA_HOME" XDG_CACHE_HOME="$SAVED_CACHE_HOME" XDG_CONFIG_HOME="$SAVED_CONFIG_HOME"
+
+# WebGL 2 reduction (Phase 4): the --disable-webgl2 flag is decided at
+# engine start, so the runner seeds the setting into a scratch config and
+# launches a dedicated process. WebGL must stay enabled (WebGL 1), WebGL 2
+# must be gone. Same GPU-process environment as the fingerprint mode.
+WEBGL2_SCRATCH="$BUILD_DIR/test-data-webgl2"
+rm -rf "$WEBGL2_SCRATCH"
+mkdir -p "$WEBGL2_SCRATCH/data" "$WEBGL2_SCRATCH/cache" "$WEBGL2_SCRATCH/config/NOR"
+printf '[privacy]\ndisableWebgl2=true\n' > "$WEBGL2_SCRATCH/config/NOR/nor-browser.conf"
+export XDG_DATA_HOME="$WEBGL2_SCRATCH/data"
+export XDG_CACHE_HOME="$WEBGL2_SCRATCH/cache"
+export XDG_CONFIG_HOME="$WEBGL2_SCRATCH/config"
+run_mode_extra "webgl2-reduction" "--ignore-certificate-errors --ignore-gpu-blocklist" \
+    --smoke-webgl2 "http://127.0.0.1:$PORT"
+export XDG_DATA_HOME="$SAVED_DATA_HOME" XDG_CACHE_HOME="$SAVED_CACHE_HOME" XDG_CONFIG_HOME="$SAVED_CONFIG_HOME"
+
+# Translation end-to-end (LibreTranslate mock on the local test server):
+# refuses without a configured service, translates the full page (text
+# nodes only), respects translate="no", restores the original, applies
+# dir="auto" for RTL targets and records metadata-only history.
+TRANSLATION_SCRATCH="$BUILD_DIR/test-data-translation"
+rm -rf "$TRANSLATION_SCRATCH"
+mkdir -p "$TRANSLATION_SCRATCH/data" "$TRANSLATION_SCRATCH/cache" "$TRANSLATION_SCRATCH/config"
+export XDG_DATA_HOME="$TRANSLATION_SCRATCH/data"
+export XDG_CACHE_HOME="$TRANSLATION_SCRATCH/cache"
+export XDG_CONFIG_HOME="$TRANSLATION_SCRATCH/config"
+run_mode_extra "translation" "--disable-gpu" \
+    --smoke-translation "http://127.0.0.1:$PORT"
+export XDG_DATA_HOME="$SAVED_DATA_HOME" XDG_CACHE_HOME="$SAVED_CACHE_HOME" XDG_CONFIG_HOME="$SAVED_CONFIG_HOME"
+
+# Tab management (v1.2): X buttons, middle-click close, Ctrl+T/Ctrl+W/
+# Ctrl+Shift+T, neighbor selection, last-tab window handling, close-button
+# lifetime, clean JS console. Uses the GPU-less environment like the other
+# widget-chrome modes.
+run_mode_extra "tab-management" "--disable-gpu" \
+    --smoke-tabs "http://127.0.0.1:$PORT"
+run_mode_extra "console-legacy-js" "--disable-gpu" \
+    --smoke-console "http://127.0.0.1:$PORT"
+
+# Restart persistence (v1.2 QA): seed a pinned shortcut + background on a
+# dedicated scratch home, then VERIFY both in a second, fresh process.
+PERSIST_SCRATCH="$BUILD_DIR/test-data-persist"
+rm -rf "$PERSIST_SCRATCH"
+mkdir -p "$PERSIST_SCRATCH/data" "$PERSIST_SCRATCH/cache" "$PERSIST_SCRATCH/config"
+export XDG_DATA_HOME="$PERSIST_SCRATCH/data"
+export XDG_CACHE_HOME="$PERSIST_SCRATCH/cache"
+export XDG_CONFIG_HOME="$PERSIST_SCRATCH/config"
+run_mode_extra "persist-seed"   "--disable-gpu" --smoke-persist seed
+run_mode_extra "persist-verify" "--disable-gpu" --smoke-persist verify
 export XDG_DATA_HOME="$SAVED_DATA_HOME" XDG_CACHE_HOME="$SAVED_CACHE_HOME" XDG_CONFIG_HOME="$SAVED_CONFIG_HOME"
 
 echo "===== SMOKE SUITE SUMMARY: $fails failed mode(s) ====="

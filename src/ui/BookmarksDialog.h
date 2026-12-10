@@ -4,7 +4,7 @@
 
 #include <QDialog>
 
-class BrowserApplication;
+#include <ui/UiContext.h>
 class QPushButton;
 class QTableWidget;
 
@@ -13,7 +13,7 @@ class BookmarksDialog : public QDialog
 {
     Q_OBJECT
 public:
-    explicit BookmarksDialog(BrowserApplication *app, QWidget *parent = nullptr);
+    explicit BookmarksDialog(const UiContext &services, QWidget *parent = nullptr);
 
 signals:
     void openUrlRequested(const QUrl &url);
@@ -26,7 +26,7 @@ private slots:
     void onItemChanged(int row, int column);
 
 private:
-    BrowserApplication *m_app;
+    UiContext m_services;
     QTableWidget *m_table = nullptr;
     QPushButton *m_addButton = nullptr;
     QPushButton *m_removeButton = nullptr;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The NØR Browser authors
-#include "BackgroundStore.h"
+#include <core/BackgroundStore.h>
 
 #include <QBuffer>
 #include <QCoreApplication>
@@ -10,6 +10,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -18,23 +19,37 @@
 namespace {
 // Bundled catalog: ids map 1:1 onto resources/backgrounds/<id>.jpg. Names are
 // translated here so the customization gallery is localized with the rest of
-// the UI. "dark" decides the New Tab text scheme over that artwork.
+// the UI. "dark" decides the New Tab text scheme over that artwork. "cat" is
+// the gallery category (dark / nature / abstract / gradients / purple).
 struct BundledInfo
 {
     const char *id;
     const char *name;   // QT_TRANSLATE_NOOP source
     bool dark;
+    const char *cat;
 };
 
 const BundledInfo kBundled[] = {
-    { "nor-aurora",   QT_TRANSLATE_NOOP("NewTabPage", "Aurora"),        true  },
-    { "nor-nebula",   QT_TRANSLATE_NOOP("NewTabPage", "Deep Space"),    true  },
-    { "nor-ridge",    QT_TRANSLATE_NOOP("NewTabPage", "Night Ridge"),   true  },
-    { "nor-zenith",   QT_TRANSLATE_NOOP("NewTabPage", "Dawn"),          false },
-    { "nor-mesh",     QT_TRANSLATE_NOOP("NewTabPage", "Minimal Mesh"),  false },
-    { "nor-slate",    QT_TRANSLATE_NOOP("NewTabPage", "Slate"),         true  },
-    { "nor-dune",     QT_TRANSLATE_NOOP("NewTabPage", "Dusk Dunes"),    true  },
-    { "nor-graphite", QT_TRANSLATE_NOOP("NewTabPage", "Graphite"),      true  },
+    { "nor-aurora",      QT_TRANSLATE_NOOP("NewTabPage", "Aurora"),        true,  "purple"    },
+    { "nor-nebula",      QT_TRANSLATE_NOOP("NewTabPage", "Deep Space"),    true,  "dark"      },
+    { "nor-ridge",       QT_TRANSLATE_NOOP("NewTabPage", "Night Ridge"),   true,  "nature"    },
+    { "nor-zenith",      QT_TRANSLATE_NOOP("NewTabPage", "Dawn"),          false, "gradients" },
+    { "nor-mesh",        QT_TRANSLATE_NOOP("NewTabPage", "Minimal Mesh"),  false, "abstract"  },
+    { "nor-slate",       QT_TRANSLATE_NOOP("NewTabPage", "Slate"),         true,  "abstract"  },
+    { "nor-dune",        QT_TRANSLATE_NOOP("NewTabPage", "Dusk Dunes"),    true,  "nature"    },
+    { "nor-graphite",    QT_TRANSLATE_NOOP("NewTabPage", "Graphite"),      true,  "dark"      },
+    { "nor-obsidian",    QT_TRANSLATE_NOOP("NewTabPage", "Obsidian"),      true,  "dark"      },
+    { "nor-carbon",      QT_TRANSLATE_NOOP("NewTabPage", "Carbon Weave"),  true,  "dark"      },
+    { "nor-fjord",       QT_TRANSLATE_NOOP("NewTabPage", "Midnight Fjord"), true, "nature"    },
+    { "nor-tundra",      QT_TRANSLATE_NOOP("NewTabPage", "Tundra Mist"),   false, "nature"    },
+    { "nor-pine",        QT_TRANSLATE_NOOP("NewTabPage", "Pine Hollow"),   true,  "nature"    },
+    { "nor-orbital",     QT_TRANSLATE_NOOP("NewTabPage", "Orbital"),       true,  "abstract"  },
+    { "nor-facets",      QT_TRANSLATE_NOOP("NewTabPage", "Facets"),        true,  "abstract"  },
+    { "nor-evening",     QT_TRANSLATE_NOOP("NewTabPage", "Evening Fade"),  true,  "gradients" },
+    { "nor-morning",     QT_TRANSLATE_NOOP("NewTabPage", "Morning Light"), false, "gradients" },
+    { "nor-violet-tide", QT_TRANSLATE_NOOP("NewTabPage", "Violet Tide"),   true,  "purple"    },
+    { "nor-amethyst",    QT_TRANSLATE_NOOP("NewTabPage", "Amethyst"),      true,  "purple"    },
+    { "nor-lilac",       QT_TRANSLATE_NOOP("NewTabPage", "Lilac Haze"),    false, "purple"    },
 };
 constexpr int kBundledCount = int(sizeof(kBundled) / sizeof(kBundled[0]));
 
@@ -92,6 +107,7 @@ void BackgroundStore::loadManifest()
         e.name = o.value(QLatin1String("name")).toString();
         e.dark = o.value(QLatin1String("dark")).toBool(true);
         e.bundled = false;
+        e.category = QStringLiteral("custom");
         if (validId(e.id) && QFile::exists(m_customDir + QLatin1Char('/') + e.id + QStringLiteral(".jpg")))
             m_custom.append(e);
     }
@@ -129,6 +145,7 @@ QVector<BackgroundStore::Entry> BackgroundStore::entries() const
         e.name = NTP(kBundled[i].name);
         e.dark = kBundled[i].dark;
         e.bundled = true;
+        e.category = QLatin1String(kBundled[i].cat);
         out.append(e);
     }
     out += m_custom;
@@ -248,18 +265,34 @@ QString BackgroundStore::importFromFile(const QString &sourcePath, QString *erro
     if (!info.exists() || !info.isFile())
         return fail(tr("File does not exist."));
 
-    QImage image(sourcePath);
+    // SEC: decode with pre-announced bounds so a crafted decompression
+    // bomb (e.g. a 30000x30000 PNG) is rejected BEFORE allocating gigabytes:
+    // QImageReader reads the header, we check the dimensions, and the
+    // downscale to <=1920px happens DURING decode (setScaledSize), not
+    // after a full-resolution allocation.
+    QImageReader reader(sourcePath);
+    reader.setAutoTransform(true);
+    const QSize original = reader.size();
+    if (!original.isValid())
+        return fail(tr("Unsupported or corrupted image."));
+    if (original.width() > 12000 || original.height() > 12000
+        || original.width() < 8 || original.height() < 8
+        || qint64(original.width()) * original.height() > 80LL * 1000 * 1000) {
+        return fail(tr("This image is too large to use as a background."));
+    }
+    // Cap the longest edge: backgrounds render with "cover", so anything
+    // beyond 1920px only costs RAM. Scaling at decode time keeps peak
+    // memory proportional to the SCALED size.
+    QSize decodeSize = original;
+    if (qMax(original.width(), original.height()) > 1920) {
+        const qreal scale = 1920.0 / qMax(original.width(), original.height());
+        decodeSize = QSize(qRound(original.width() * scale),
+                           qRound(original.height() * scale));
+        reader.setScaledSize(decodeSize);
+    }
+    QImage image = reader.read();
     if (image.isNull())
         return fail(tr("Unsupported or corrupted image."));
-
-    // Cap the longest edge: backgrounds render with "cover", so anything
-    // beyond 1920px only costs RAM (a 4000px photo decodes to ~60 MB).
-    if (qMax(image.width(), image.height()) > 1920) {
-        const qreal scale = 1920.0 / qMax(image.width(), image.height());
-        image = image.scaled(qRound(image.width() * scale),
-                             qRound(image.height() * scale),
-                             Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-    }
 
     const bool dark = averageLuminance(image) < 110;
     const QByteArray hash = QCryptographicHash::hash(

@@ -6,15 +6,16 @@
 // cosmetic filtering, engine serialization).
 #include <QtTest>
 
-#include "AdBlockClient.h"
-#include "AppConfig.h"
-#include "FilterRule.h"
-#include "RustAdblockBackend.h"
+#include <adblock/AdBlockClient.h>
+#include <core/AppConfig.h>
+#include <adblock/FilterRule.h>
+#include <adblock/RustAdblockBackend.h>
 
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 
 #include <memory>
 
@@ -129,8 +130,14 @@ void TestRustEngine::clientSiteAllowlist()
     AppConfig config(m_dir.filePath("allow.ini"));
     config.setAdBlockAllowlist({ QStringLiteral("friendly.example") });
     QTemporaryFile list;
-    list.open();
-    list.write("||ads.example^\n");
+    // Verify the file really opened: QTemporaryFile::open() failing
+    // (read-only TMPDIR, out of space) used to be ignored and the test
+    // then exercised a client with an empty/absent rule list.
+    QVERIFY2(list.open(), qPrintable(QString("temporary filter list could not be "
+                                              "created: %1")
+                                          .arg(list.errorString())));
+    const QByteArray rules = "||ads.example^\n";
+    QCOMPARE(list.write(rules), qint64(rules.size()));
     list.close();
     config.setCustomFilterLists({ list.fileName() });
     AdBlockClient client(config);

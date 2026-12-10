@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The NØR Browser authors
-#include "RequestInterceptor.h"
+#include <privacy/RequestInterceptor.h>
 
-#include "AdBlockClient.h"
-#include "AppConfig.h"
-#include "FilterRule.h"
+#include <adblock/AdBlockClient.h>
+#include <core/AppConfig.h>
+#include <adblock/FilterRule.h>
 
 using namespace std::chrono_literals;
 
@@ -29,8 +29,89 @@ void RequestInterceptor::refreshPolicy()
     p.dsExceptions = m_config.dataSaverExceptions();
     {
         QMutexLocker locker(&m_policyMutex);
+        // The UA snapshot is managed separately (setUserAgentSnapshot).
+        p.userAgent = m_policy.userAgent;
         m_policy = p;
     }
+}
+
+void RequestInterceptor::setUserAgentSnapshot(const QString &userAgent)
+{
+    QMutexLocker locker(&m_policyMutex);
+    m_policy.userAgent = userAgent;
+}
+
+QString RequestInterceptor::chromiumMajorFromUserAgent(const QString &userAgent)
+{
+    // "... Chrome/122.0.6261.171 Safari/537.36" -> "122".
+    // Case-sensitive "Chrome/" on purpose: every Chromium-based UA token
+    // (Chrome, Edge) uses exactly this casing.
+    const int idx = userAgent.indexOf(QStringLiteral("Chrome/"));
+    if (idx < 0)
+        return QString();
+    int end = idx + 7;
+    while (end < userAgent.size() && userAgent.at(end).isDigit())
+        ++end;
+    return userAgent.mid(idx + 7, end - idx - 7);
+}
+
+bool RequestInterceptor::clientHintsMatchUserAgent(const QByteArray &secChUa,
+                                                    const QString &userAgent)
+{
+    const QString uaMajor = chromiumMajorFromUserAgent(userAgent);
+    if (uaMajor.isEmpty())
+        return true; // nothing to compare against (non-Chromium UA)
+    // Find the "Chromium" brand entry: '"Chromium";v="<major>...'.
+    const int idx = secChUa.indexOf("\"Chromium\"");
+    if (idx < 0)
+        return true; // engine sent no brand list we understand
+    const int vIdx = secChUa.indexOf("v=\"", idx);
+    if (vIdx < 0)
+        return false;
+    int end = vIdx + 3;
+    while (end < secChUa.size() && secChUa.at(end) != '"')
+        ++end;
+    // The version VALUE is between the quotes; its major is the part
+    // before the first dot INSIDE the value (a later brand's "122.0.0.0"
+    // must never be mistaken for a dot of this value).
+    const QByteArray value = secChUa.mid(vIdx + 3, end - (vIdx + 3));
+    const int dot = value.indexOf('.');
+    const QByteArray major = dot < 0 ? value : value.left(dot);
+    return major == uaMajor.toUtf8();
+}
+
+QByteArray RequestInterceptor::alignClientHintsToUserAgent(const QByteArray &secChUa,
+                                                            const QString &userAgent)
+{
+    const QString uaMajor = chromiumMajorFromUserAgent(userAgent);
+    if (uaMajor.isEmpty() || clientHintsMatchUserAgent(secChUa, userAgent))
+        return secChUa; // nothing to fix
+    // Realign "Chromium" and "Google Chrome" brand versions to the UA;
+    // GREASE brands ("Not A;Brand" etc.) are left exactly as sent. The
+    // version SHAPE is preserved ("121" -> "122", "121.0.0.0" ->
+    // "122.0.0.0"): the low-entropy hint normally carries major-only.
+    QByteArray out = secChUa;
+    const QList<QByteArray> realign{ QByteArrayLiteral("\"Chromium\""),
+                                     QByteArrayLiteral("\"Google Chrome\"") };
+    for (const QByteArray &brand : realign) {
+        int pos = 0;
+        while ((pos = out.indexOf(brand, pos)) >= 0) {
+            const int vIdx = out.indexOf("v=\"", pos);
+            if (vIdx < 0)
+                break;
+            int end = vIdx + 3;
+            while (end < out.size() && out.at(end) != '"')
+                ++end;
+            const QByteArray old = out.mid(vIdx + 3, end - (vIdx + 3));
+            const int dot = old.indexOf('.');
+            const QByteArray replacement =
+                uaMajor.toUtf8() + (dot < 0 ? QByteArray() : old.mid(dot));
+            if (end > vIdx + 3)
+                out.replace(vIdx + 3, end - (vIdx + 3), replacement);
+            pos = vIdx + 3 + replacement.size() + 1;
+        }
+    }
+    return out;
 }
 
 quint32 RequestInterceptor::mapResourceType(QWebEngineUrlRequestInfo::ResourceType type)
@@ -108,6 +189,24 @@ void RequestInterceptor::interceptRequest(QWebEngineUrlRequestInfo &info)
             info.setHttpHeader(QByteArrayLiteral("DNT"), QByteArrayLiteral("1"));
         if (policy.gpc)
             info.setHttpHeader(QByteArrayLiteral("Sec-GPC"), QByteArrayLiteral("1"));
+    }
+
+    // --- UA / UA-CH consistency (Phase 2 validation, safety net) ----------
+    // The unified User-Agent and the engine's Sec-CH-UA brand list should
+    // always agree; when they do not, the hints are realigned to the UA
+    // (GREASE brands preserved). Normally a no-op.
+    if (scheme == QLatin1String("https") && !policy.userAgent.isEmpty()) {
+        const auto headers = info.httpHeaders();
+        for (auto it = headers.constBegin(); it != headers.constEnd(); ++it) {
+            if (it.key().compare(QByteArrayLiteral("Sec-CH-UA"),
+                                 Qt::CaseInsensitive) == 0) {
+                const QByteArray aligned =
+                    alignClientHintsToUserAgent(it.value(), policy.userAgent);
+                if (aligned != it.value())
+                    info.setHttpHeader(QByteArrayLiteral("Sec-CH-UA"), aligned);
+                break;
+            }
+        }
     }
 
     // --- Security policy ---------------------------------------------------

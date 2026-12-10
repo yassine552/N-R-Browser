@@ -412,6 +412,31 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
     background: rgba(252, 252, 253, calc(var(--glass-alpha) + 0.16));
   }
   a.site:focus-visible { box-shadow: 0 0 0 2px var(--accent) inset; }
+  /* Drag & drop reorder: the dragged tile fades, the drop target lifts. */
+  a.site[draggable="true"] { cursor: grab; }
+  a.site.dragging { opacity: .35; }
+  a.site.drag-over {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+  /* The "Add shortcut" tile: same geometry, quiet dashed border. */
+  a.site.add-tile {
+    border-style: dashed;
+    border-color: var(--glass-line);
+    color: var(--fg-dim);
+  }
+  a.site.add-tile:hover, a.site.add-tile:focus-visible {
+    border-color: var(--accent);
+    color: var(--fg);
+  }
+  a.site.add-tile .plus {
+    width: 34px; height: 34px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--fg-dim);
+    font-size: 22px;
+    font-weight: 300;
+    line-height: 1;
+  }
   .icon {
     width: 34px; height: 34px;
     display: flex; align-items: center; justify-content: center;
@@ -671,6 +696,53 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
     grid-template-columns: repeat(4, 1fr);
     gap: 8px;
   }
+  /* Category filter chips above the gallery. */
+  .cat-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 8px 0;
+  }
+  .cat-chip {
+    font: inherit;
+    font-size: 12px;
+    color: var(--text-dim, var(--fg-dim));
+    background: transparent;
+    border: 1px solid var(--glass-line, var(--line));
+    border-radius: 999px;
+    padding: 3px 10px;
+    cursor: pointer;
+    transition: border-color .12s ease, color .12s ease;
+  }
+  .cat-chip:hover { border-color: var(--line-strong); color: var(--text, var(--fg)); }
+  .cat-chip.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  /* Fit + position selectors row. */
+  .fit-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .fit-row .fit-lbl {
+    font-size: 12px;
+    color: var(--text-dim, var(--fg-dim));
+  }
+  .fit-row select {
+    font: inherit;
+    font-size: 12px;
+    color: var(--text, var(--fg));
+    background: rgba(var(--glass-tint), calc(var(--glass-alpha) * 0.8));
+    border: 1px solid var(--glass-line, var(--line));
+    border-radius: 8px;
+    padding: 4px 8px;
+    outline: none;
+    cursor: pointer;
+  }
+  .fit-row select:focus { border-color: var(--accent); }
   .thumb {
     position: relative;
     aspect-ratio: 16 / 9;
@@ -879,6 +951,7 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
     </div>
     <div class="sub" id="panelHint">&nbsp;</div>
     <div class="section">{{CUSTOMIZE_BG_SECTION}}</div>
+    <div class="cat-chips" id="catChips"></div>
     <div class="gallery" id="gallery"></div>
     <div class="panel-actions">
       <button type="button" id="btnShuffle">
@@ -890,6 +963,27 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
         {{CUSTOMIZE_IMPORT}}
       </button>
     </div>
+    <div class="fit-row">
+      <label class="fit-lbl" for="selFit">{{BG_FIT_LABEL}}</label>
+      <select id="selFit">
+        <option value="cover">{{BG_FIT_COVER}}</option>
+        <option value="contain">{{BG_FIT_CONTAIN}}</option>
+        <option value="tile">{{BG_FIT_TILE}}</option>
+      </select>
+      <label class="fit-lbl" for="selPos">{{BG_POS_LABEL}}</label>
+      <select id="selPos">
+        <option value="center">{{BG_POS_CENTER}}</option>
+        <option value="top">{{BG_POS_TOP}}</option>
+        <option value="bottom">{{BG_POS_BOTTOM}}</option>
+      </select>
+    </div>
+    <label class="switch-row">
+      <span>{{CUSTOMIZE_RANDOM_EACH}}</span>
+      <span class="switch">
+        <input type="checkbox" id="chkRandomEach">
+        <span class="track"></span><span class="knob"></span>
+      </span>
+    </label>
     <div class="section">{{CUSTOMIZE_OPACITY}}</div>
     <div class="opacity-row">
       <div class="lbl"><span>{{CUSTOMIZE_OPACITY}}</span><b id="opacityVal">48%</b></div>
@@ -951,7 +1045,17 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
       unpin: "{{MENU_UNPIN}}",
       edit: "{{MENU_EDIT}}",
       remove: "{{MENU_REMOVE}}",
-      solid: "{{CUSTOMIZE_NONE}}"
+      solid: "{{CUSTOMIZE_NONE}}",
+      addShortcut: "{{ADD_SHORTCUT}}",
+      addTitle: "{{ADD_DIALOG_TITLE}}",
+      editTitle: "{{EDIT_DIALOG_TITLE}}",
+      catAll: "{{CAT_ALL}}",
+      catDark: "{{CAT_DARK}}",
+      catNature: "{{CAT_NATURE}}",
+      catAbstract: "{{CAT_ABSTRACT}}",
+      catGradients: "{{CAT_GRADIENTS}}",
+      catPurple: "{{CAT_PURPLE}}",
+      catMine: "{{CAT_MINE}}"
     };
 
     var suggestNav = null;   // set when a suggestion row was activated
@@ -1247,6 +1351,9 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
     function setBackgroundLive(id, dark) {
       var body = document.body;
       body.classList.remove("bg-on", "dark-bg", "light-bg");
+      body.style.backgroundImage = "";
+      body.style.backgroundRepeat = "";
+      document.getElementById("bg").style.display = "";
       if (!id) {
         document.getElementById("bg").removeAttribute("src");
         return; // solid mode: theme-* class + var(--bg) carry the scheme
@@ -1254,6 +1361,26 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
       document.getElementById("bg").src = "nor://background/" + id;
       body.classList.add("bg-on");
       body.classList.add(dark ? "dark-bg" : "light-bg");
+      applyBgFit();
+    }
+
+    // Fit & position: "cover" (fill), "contain" (fit), "tile" (repeat).
+    function applyBgFit() {
+      var img = document.getElementById("bg");
+      var fit = P.fit || "cover";
+      var pos = P.pos || "center";
+      if (fit === "tile") {
+        // Tiling needs a CSS background, not an <img>.
+        img.style.display = "none";
+        if (img.getAttribute("src")) {
+          document.body.style.backgroundImage = "url('" + img.getAttribute("src") + "')";
+          document.body.style.backgroundRepeat = "repeat";
+        }
+      } else {
+        img.style.display = "";
+        img.style.objectFit = fit === "contain" ? "contain" : "cover";
+        img.style.objectPosition = pos + " center";
+      }
     }
 
     function applyBlurLive(on) {
@@ -1274,6 +1401,7 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
       // the id (never re-prepend the prefix).
       setBackgroundLive(P.bgEnabled && P.bgUrl ? P.bgUrl.split("/").pop() : null,
                         P.bgDark);
+      applyBgFit();
       applyBlurLive(P.blur);
       applyOpacityLive(P.searchAlpha);
       applyTopSitesLive(P.showTopSites);
@@ -1282,6 +1410,12 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
         Math.round(P.searchAlpha * 100) + "%";
       document.getElementById("chkBlur").checked = P.blur;
       document.getElementById("chkSites").checked = P.showTopSites;
+      var selFit = document.getElementById("selFit");
+      var selPos = document.getElementById("selPos");
+      if (selFit) selFit.value = P.fit || "cover";
+      if (selPos) selPos.value = P.pos || "center";
+      var chkRand = document.getElementById("chkRandomEach");
+      if (chkRand) chkRand.checked = !!P.randomEach;
       markSelectedThumb();
     }
 
@@ -1298,6 +1432,35 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
     window.norApplyPrefs = norApplyPrefs;
 
     /* -------------------------------------------------- customization UI -- */
+
+    // Gallery category filter ("" = all). "mine" shows user imports.
+    var galleryCat = "";
+    function renderCatChips() {
+      var host = document.getElementById("catChips");
+      if (!host) return;
+      while (host.firstChild) host.removeChild(host.firstChild);
+      var cats = [
+        { key: "", label: L.catAll },
+        { key: "dark", label: L.catDark },
+        { key: "nature", label: L.catNature },
+        { key: "abstract", label: L.catAbstract },
+        { key: "gradients", label: L.catGradients },
+        { key: "purple", label: L.catPurple },
+        { key: "custom", label: L.catMine }
+      ];
+      cats.forEach(function (c) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "cat-chip" + (galleryCat === c.key ? " active" : "");
+        b.textContent = c.label;
+        b.addEventListener("click", function () {
+          galleryCat = c.key;
+          renderGallery();
+          renderCatChips();
+        });
+        host.appendChild(b);
+      });
+    }
 
     function renderGallery() {
       var g = document.getElementById("gallery");
@@ -1317,6 +1480,7 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
       g.appendChild(solid);
 
       (P.gallery || []).forEach(function (e) {
+        if (galleryCat && e.cat !== galleryCat) return;
         var b = document.createElement("button");
         b.type = "button";
         b.className = "thumb";
@@ -1356,6 +1520,25 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
     });
     document.getElementById("panelDone").addEventListener("click", function () {
       document.getElementById("panel").classList.remove("open");
+    });
+
+    // Fit / position / random-each: live application + persisted prefs.
+    var selFitEl = document.getElementById("selFit");
+    if (selFitEl) selFitEl.addEventListener("change", function () {
+      P.fit = selFitEl.value;
+      applyBgFit();
+      send("newtab-pref", { fit: selFitEl.value });
+    });
+    var selPosEl = document.getElementById("selPos");
+    if (selPosEl) selPosEl.addEventListener("change", function () {
+      P.pos = selPosEl.value;
+      applyBgFit();
+      send("newtab-pref", { pos: selPosEl.value });
+    });
+    var chkRandomEachEl = document.getElementById("chkRandomEach");
+    if (chkRandomEachEl) chkRandomEachEl.addEventListener("change", function () {
+      P.randomEach = chkRandomEachEl.checked;
+      send("newtab-pref", { randeach: chkRandomEachEl.checked ? "1" : "0" });
     });
     document.addEventListener("click", function (ev) {
       var p = document.getElementById("panel");
@@ -1421,19 +1604,66 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
       return (h.charAt(0) || "?").toUpperCase();
     }
 
+    var dragTile = null;
+    function makeDraggable(a) {
+      a.draggable = true;
+      a.addEventListener("dragstart", function (ev) {
+        dragTile = a;
+        a.classList.add("dragging");
+        try { ev.dataTransfer.setData("text/plain", a.dataset.url); } catch (e) {}
+        ev.dataTransfer.effectAllowed = "move";
+      });
+      a.addEventListener("dragend", function () {
+        a.classList.remove("dragging");
+        dragTile = null;
+        clearDragOver();
+      });
+      a.addEventListener("dragover", function (ev) {
+        if (!dragTile || dragTile === a) return;
+        ev.preventDefault();
+        ev.dataTransfer.dropEffect = "move";
+        a.classList.add("drag-over");
+      });
+      a.addEventListener("dragleave", function () { a.classList.remove("drag-over"); });
+      a.addEventListener("drop", function (ev) {
+        ev.preventDefault();
+        a.classList.remove("drag-over");
+        if (!dragTile || dragTile === a) return;
+        // Build the new full tile order: take the dragged tile out and
+        // insert it at the target's position.
+        var grid = a.parentNode;
+        var tiles = Array.prototype.slice.call(
+          grid.querySelectorAll("a.site:not(.add-tile)"));
+        var from = tiles.indexOf(dragTile);
+        var to = tiles.indexOf(a);
+        if (from < 0 || to < 0 || from === to) return;
+        tiles.splice(from, 1);
+        tiles.splice(to, 0, dragTile);
+        grid.insertBefore(dragTile, to < from ? a : a.nextSibling);
+        var order = tiles.map(function (t) { return t.dataset.url; });
+        send("reorder", { order: JSON.stringify(order) });
+      });
+    }
+    function clearDragOver() {
+      var over = document.querySelectorAll("a.site.drag-over");
+      for (var i = 0; i < over.length; ++i) over[i].classList.remove("drag-over");
+    }
+
     function render() {
       var host = document.getElementById("topsites");
-      if (!SITES.length) {
+      if (!SITES.length && READONLY) {
         var hint = document.createElement("div");
         hint.className = "empty-hint";
         hint.textContent = L.emptyHint;
         host.appendChild(hint);
         return;
       }
-      var title = document.createElement("div");
-      title.className = "section-title";
-      title.textContent = L.topSites;
-      host.appendChild(title);
+      if (SITES.length || !READONLY) {
+        var title = document.createElement("div");
+        title.className = "section-title";
+        title.textContent = L.topSites;
+        host.appendChild(title);
+      }
 
       var grid = document.createElement("div");
       grid.className = "grid";
@@ -1484,11 +1714,45 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
         label.textContent = s.title;
         a.appendChild(label);
 
+        if (!READONLY) makeDraggable(a);
+
         a.addEventListener("contextmenu", function (ev) {
           ev.preventDefault();
           openMenu(ev.clientX, ev.clientY, this);
         });
         grid.appendChild(a);
+      }
+
+      // "Add shortcut" tile: opens the editor in add mode (it becomes a
+      // pinned tile — the same explicit-user-action model as pinning).
+      if (!READONLY) {
+        var add = document.createElement("a");
+        add.className = "site add-tile";
+        add.href = "#";
+        add.title = L.addShortcut;
+        add.addEventListener("click", function (ev) {
+          ev.preventDefault();
+          openDialog(null);
+        });
+        var plus = document.createElement("span");
+        plus.className = "plus";
+        plus.textContent = "+";
+        add.appendChild(plus);
+        var addLabel = document.createElement("span");
+        addLabel.className = "label";
+        addLabel.textContent = L.addShortcut;
+        add.appendChild(addLabel);
+        grid.appendChild(add);
+      }
+
+      if (!SITES.length && !READONLY) {
+        // No sites yet + a fresh profile: show the hint above the Add tile
+        // so the section never looks broken on a clean install.
+        var empty = document.createElement("div");
+        empty.className = "empty-hint";
+        empty.style.width = "100%";
+        empty.textContent = L.emptyHint;
+        grid.insertBefore(empty, grid.firstChild);
       }
       host.appendChild(grid);
     }
@@ -1541,12 +1805,14 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
     window.addEventListener("blur", closeMenu);
     window.addEventListener("resize", closeMenu);
 
-    /* ---- edit dialog ---- */
-    var editSite = null;
+    /* ---- edit / add dialog ---- */
+    var editSite = null;   // null = "add shortcut" mode
     function openDialog(tile) {
       editSite = tile;
-      document.getElementById("dlg-name").value = tile.dataset.title || "";
-      document.getElementById("dlg-url").value = tile.dataset.url || "";
+      document.getElementById("dlg-title").textContent =
+        tile ? L.editTitle : L.addTitle;
+      document.getElementById("dlg-name").value = tile ? (tile.dataset.title || "") : "";
+      document.getElementById("dlg-url").value = tile ? (tile.dataset.url || "") : "";
       document.getElementById("dlg-error").style.display = "none";
       document.getElementById("scrim").style.display = "flex";
       document.getElementById("dlg-name").focus();
@@ -1560,6 +1826,20 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
       if (ev.target === this) closeDialog();
     });
     document.getElementById("dlg-save").addEventListener("click", function () {
+      if (editSite === null && !READONLY) {
+        // Add mode: a new shortcut is simply a PIN (explicit user action,
+        // survives history clears, first tile).
+        var newName = document.getElementById("dlg-name").value.trim();
+        var newUrl = document.getElementById("dlg-url").value.trim();
+        var addErr = document.getElementById("dlg-error");
+        if (!/^https?:\/\/[^\s]+$/i.test(newUrl)) {
+          addErr.style.display = "block";
+          return;
+        }
+        send("pin", { url: newUrl, title: newName });
+        closeDialog();
+        return;
+      }
       if (!editSite) return closeDialog();
       var name = document.getElementById("dlg-name").value.trim();
       var url = document.getElementById("dlg-url").value.trim();
@@ -1577,6 +1857,7 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
 
     render();
     renderGallery();
+    renderCatChips();
     applyAllPrefs();
   </script>
 </body>

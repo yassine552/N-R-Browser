@@ -4,7 +4,7 @@
 
 #include <QDialog>
 
-class BrowserApplication;
+#include <ui/UiContext.h>
 class QLineEdit;
 class QPushButton;
 class QTableWidget;
@@ -14,7 +14,7 @@ class HistoryDialog : public QDialog
 {
     Q_OBJECT
 public:
-    explicit HistoryDialog(BrowserApplication *app, QWidget *parent = nullptr);
+    explicit HistoryDialog(const UiContext &services, QWidget *parent = nullptr);
 
 signals:
     void openUrlRequested(const QUrl &url);
@@ -28,7 +28,7 @@ private slots:
 private:
     void keyPressEvent(QKeyEvent *event) override;
 
-    BrowserApplication *m_app;
+    UiContext m_services;
     QLineEdit *m_search = nullptr;
     QTableWidget *m_table = nullptr;
     QPushButton *m_clearButton = nullptr;

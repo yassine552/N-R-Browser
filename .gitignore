@@ -1,56 +1,37 @@
+# Build directories
 build/
-release/*.zip
-checkpoints/*.zip
-*.user
+cmake-build-*/
+out/
 
-# Build files
-/build/
-/cmake-build-*/
-/target/
-/CMakeFiles/
-/CMakeCache.txt
+# CMake generated files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+compile_commands.json
 
-# Temporary files
-*.log
+# Compiled binaries and libraries
+*.o
+*.obj
+*.a
+*.so
+*.so.*
+*.dll
+*.exe
+*.app
+
+# Rust build artifacts
+target/
+
+# IDE files
+.vscode/
+.idea/
 *.user
 *.swp
 *~
 
-# Secrets
-.env
-.env.*
-!.env.example
-
-# Local browser data
-/user-data/
-/profiles/
-/browser-data/
-
-# Build artifacts
-/build/
-/build-*/
-/cmake-build-*/
-**/build/
-**/target/
-/CMakeFiles/
-/CMakeCache.txt
-
-# Local evidence and screenshots
-/evidence/
-/screenshots/
-
-# Secrets
-.env
-.env.*
-!.env.example
-
-# Local browser data
-/user-data/
-/profiles/
-/browser-data/
-
 # Temporary files
+*.tmp
 *.log
-*.swp
-*~
 .DS_Store
+Thumbs.db

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The NØR Browser authors
-#include "IconProvider.h"
+#include <ui/IconProvider.h>
 
-#include "Theme.h"
+#include <ui/Theme.h>
 
 #include <QFile>
 #include <QHash>
@@ -84,7 +84,15 @@ QIcon IconProvider::icon(const QString &name)
 
     QIcon icon;
     if (isBrandIcon(name)) {
-        icon = QIcon(QStringLiteral(":/icons/%1.svg").arg(name));
+        // The brand mark keeps its own colors (no re-tint), but it is
+        // still rendered through QSvgRenderer like every other icon:
+        // QIcon(path-to-svg) depends on the iconengines/qsvgicon plugin,
+        // which is a separate runtime package on some Linux distros —
+        // without it the window icon and every New Tab tab icon silently
+        // rendered EMPTY. Rendering directly removes that dependency.
+        QFile file(QStringLiteral(":/icons/%1.svg").arg(name));
+        if (file.open(QIODevice::ReadOnly))
+            icon = renderIcon(file.readAll(), QColor());
     } else {
         icon = renderIcon(recoloredSvg(name, Theme::palette().icon), Theme::palette().icon);
     }

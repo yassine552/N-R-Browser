@@ -357,6 +357,333 @@ def bg_graphite():
     return add_grain(im, 1.2, 31)
 
 
+# ---------------------------------------------------------- expansion pack --
+# 12 additional backgrounds for the expanded gallery: dark & minimalist,
+# nature & landscape, abstract & geometric, soft gradients, purple-themed.
+
+
+def bg_obsidian():
+    """Near-black obsidian plane with one soft diagonal sheen."""
+    base = vertical_gradient((13, 14, 17), (22, 23, 27))
+    sheen = np.zeros((H, W), np.float32)
+    y, x = np.mgrid[0:H, 0:W]
+    # diagonal band from top-left to bottom-right
+    d = np.abs((x / W + y / H) - 0.95)
+    band = np.clip(1.0 - d / 0.35, 0, 1) ** 2.2
+    a = base + np.stack([10 * band, 11 * band, 16 * band], axis=2)
+    im = to_img(a)
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw_glow(glow, (W * 0.85, H * 0.12), 240, (60, 62, 78), 60)
+    glow = glow.filter(ImageFilter.GaussianBlur(140))
+    im = Image.alpha_composite(im.convert("RGBA"), glow).convert("RGB")
+    tex = fbm(W, H, cell=7, octaves=2, seed=509)
+    a = np.asarray(im).astype(np.float32)
+    a += (tex[:, :, None] - 0.5) * 2.8
+    return vignette(add_grain(to_img(a), 1.0, 503), 0.18)
+
+
+def bg_carbon():
+    """Fine carbon-fibre weave: dark cross-hatch, barely-there."""
+    base = np.zeros((H, W, 3), np.float32)
+    base[:, :] = (24, 25, 29)
+    xs = np.arange(W)[None, :].repeat(H, 0)
+    ys = np.arange(H)[:, None].repeat(W, 1)
+    weave = (np.sin(xs * 0.55) * 0.5 + np.sin(ys * 0.55) * 0.5
+             + np.sin((xs + ys) * 0.38) * 0.35)
+    a = base + weave[:, :, None] * 2.6
+    # soft directional light from upper-left
+    light = np.clip(1.0 - (xs / W + ys / H) / 2.4, 0, 1) ** 1.6
+    a += np.stack([6 * light, 6 * light, 8 * light], axis=2)
+    im = to_img(a).filter(ImageFilter.GaussianBlur(0.5))
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw_glow(glow, (W * 0.18, H * 0.85), 300, (17, 18, 22), 110)
+    glow = glow.filter(ImageFilter.GaussianBlur(150))
+    im = Image.alpha_composite(im.convert("RGBA"), glow).convert("RGB")
+    return vignette(add_grain(im, 1.1, 521), 0.16)
+
+
+def bg_fjord():
+    """Midnight fjord: still dark water, layered cliff walls, cold moonlight."""
+    sky = vertical_gradient((16, 21, 30), (30, 36, 46))
+    im = to_img(sky)
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw_glow(glow, (W * 0.24, H * 0.18), 120, (220, 228, 244), 100)  # moon
+    draw_glow(glow, (W * 0.24, H * 0.18), 300, (120, 140, 180), 26)
+    glow = glow.filter(ImageFilter.GaussianBlur(70))
+    im = Image.alpha_composite(im.convert("RGBA"), glow).convert("RGB")
+    d = ImageDraw.Draw(im)
+    xs = np.arange(W)
+    # cliff walls left and right, receding tones
+    for i, (side, base_x, seed, tone) in enumerate([
+        ("L", W * 0.30, 601, (22, 26, 33)),
+        ("L", W * 0.18, 607, (16, 19, 25)),
+        ("R", W * 0.72, 613, (24, 28, 36)),
+        ("R", W * 0.83, 619, (15, 18, 24)),
+    ]):
+        n = fbm(W, 8, cell=110, octaves=3, seed=seed)[0]
+        wall = base_x + 90 * (n - 0.5)
+        pts = ([(0, 0), (0, H)] + list(zip(xs.tolist(), wall.tolist()))
+               + [(W, 0)]) if side == "L" else \
+              ([(W, 0), (W, H)] + list(zip(xs.tolist(), wall.tolist()))
+               + [(0, 0)])
+        d.polygon(pts, fill=tone)
+        im = im.filter(ImageFilter.GaussianBlur(1.0))
+    # water: reflection band under the moon
+    water = vertical_gradient((13, 16, 22), (10, 12, 17))
+    wa = np.asarray(im).astype(np.float32)
+    mask = np.zeros((H, W), np.float32)
+    mask[int(H * 0.66):, :] = 1.0
+    ripple = fbm(W, H, cell=26, octaves=3, seed=631)
+    moon_x = int(W * 0.24)
+    ripple_band = np.clip(1.0 - np.abs(np.arange(W)[None, :] - moon_x) / 260.0, 0, 1)
+    light_on_water = (ripple * ripple_band) ** 1.6 * mask
+    wa = wa * (1 - mask[:, :, None]) + water * mask[:, :, None]
+    wa += np.stack([26 * light_on_water, 30 * light_on_water, 40 * light_on_water], axis=2)
+    im = to_img(wa).filter(ImageFilter.GaussianBlur(0.8))
+    return vignette(add_grain(im, 1.6, 641), 0.22)
+
+
+def bg_tundra():
+    """Pale tundra mist — the second light-scheme nature piece."""
+    base = vertical_gradient((225, 230, 236), (238, 240, 239))
+    mist = fbm(W, H, cell=280, octaves=4, seed=701)
+    a = base + np.stack([8 * (mist - 0.5), 8 * (mist - 0.5), 10 * (mist - 0.5)], axis=2)
+    im = to_img(a)
+    d = ImageDraw.Draw(im, "RGBA")
+    xs = np.arange(W)
+    # soft rolling ground
+    for base_y, amp, seed, tone in [
+        (H * 0.68, 40, 709, (208, 214, 222)),
+        (H * 0.80, 52, 719, (198, 205, 214)),
+        (H * 0.92, 46, 727, (188, 196, 207)),
+    ]:
+        n = fbm(W, 8, cell=150, octaves=3, seed=seed)[0]
+        ys = base_y + amp * (n - 0.5)
+        pts = [(0, H)] + list(zip(xs.tolist(), ys.tolist())) + [(W, H)]
+        d.polygon(pts, fill=tone + (255,))
+        im = im.filter(ImageFilter.GaussianBlur(6))
+    # a few sparse grass strokes
+    g = np.random.default_rng(733)
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    dl = ImageDraw.Draw(layer)
+    for _ in range(90):
+        x = g.random() * W
+        y = H * (0.66 + g.random() * 0.30)
+        dl.line([(x, y), (x + g.random() * 8 - 4, y - 14 - 18 * g.random())],
+                fill=(120, 132, 148, 60), width=2)
+    layer = layer.filter(ImageFilter.GaussianBlur(1.2))
+    im = Image.alpha_composite(im.convert("RGBA"), layer).convert("RGB")
+    return add_grain(im, 1.0, 739)
+
+
+def bg_pine():
+    """Pine hollow: layered forest silhouettes in blue-hour fog."""
+    base = vertical_gradient((20, 26, 33), (34, 40, 48))
+    fog = fbm(W, H, cell=240, octaves=4, seed=809)
+    a = base + np.stack([14 * fog, 16 * fog, 18 * fog], axis=2)
+    im = to_img(a).filter(ImageFilter.GaussianBlur(2))
+    d = ImageDraw.Draw(im)
+    g = np.random.default_rng(811)
+    xs = np.arange(W)
+    # four silhouette bands, far (lightest, foggiest) to near (darkest)
+    for band, (base_y, scale, tone, alpha) in enumerate([
+        (H * 0.40, 0.55, (52, 60, 68), 200),
+        (H * 0.55, 0.8, (38, 45, 52), 225),
+        (H * 0.72, 1.1, (26, 31, 37), 245),
+        (H * 0.9, 1.5, (16, 19, 24), 255),
+    ]):
+        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        dl = ImageDraw.Draw(layer)
+        x = -30.0
+        rg = np.random.default_rng(821 + band)
+        while x < W + 30:
+            wdt = 26 + rg.random() * 34
+            hgt = (90 + rg.random() * 130) * scale
+            y0 = base_y + 26 * (rg.random() - 0.5)
+            # simple pine: triangle stack
+            tip = (x + wdt / 2, y0 - hgt)
+            dl.polygon([(tip[0], tip[1]), (tip[0] - wdt * 0.62, y0),
+                        (tip[0] + wdt * 0.62, y0)], fill=tone + (alpha,))
+            dl.polygon([(tip[0], tip[1] + hgt * 0.34), (tip[0] - wdt * 0.5, y0 + hgt * 0.12),
+                        (tip[0] + wdt * 0.5, y0 + hgt * 0.12)], fill=tone + (alpha,))
+            dl.rectangle([tip[0] - 3, y0, tip[0] + 3, y0 + 16 * scale], fill=tone + (alpha,))
+            x += wdt * (0.42 + rg.random() * 0.4)
+        layer = layer.filter(ImageFilter.GaussianBlur(1.0 if band < 2 else 0.4))
+        im = Image.alpha_composite(im.convert("RGBA"), layer).convert("RGB")
+    return vignette(add_grain(im, 1.7, 829), 0.20)
+
+
+def bg_orbital():
+    """Orbital: thin concentric arcs + nodes on deep graphite."""
+    base = np.zeros((H, W, 3), np.float32)
+    base[:, :] = (20, 22, 27)
+    im = to_img(base)
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    cx, cy = W * 0.72, H * 0.38
+    g = np.random.default_rng(907)
+    for i in range(9):
+        r = 70 + i * 78 + g.random() * 16
+        a = int(38 - i * 3)
+        # arc, not full circle (more technical, less target-like)
+        start = -110 + g.random() * 60 + i * 8
+        end = start + 200 + g.random() * 90
+        d.arc([cx - r, cy - r, cx + r, cy + r], start, end,
+              fill=(120, 128, 146, max(10, a)), width=2)
+    # one violet arc + node accents
+    d.arc([cx - 305, cy - 305, cx + 305, cy + 305], 40, 150,
+          fill=(139, 92, 246, 60), width=3)
+    for _ in range(7):
+        r = 90 + g.random() * 330
+        ang = np.deg2rad(g.random() * 360)
+        x, y = cx + r * np.cos(ang), cy + r * np.sin(ang)
+        d.ellipse([x - 3, y - 3, x + 3, y + 3], fill=(150, 158, 176, 140))
+    layer = layer.filter(ImageFilter.GaussianBlur(0.5))
+    im = Image.alpha_composite(im.convert("RGBA"), layer).convert("RGB")
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw_glow(glow, (cx, cy), 240, (50, 42, 84), 52)
+    glow = glow.filter(ImageFilter.GaussianBlur(130))
+    im = Image.alpha_composite(im.convert("RGBA"), glow).convert("RGB")
+    return vignette(add_grain(im, 1.1, 911), 0.17)
+
+
+def bg_facets():
+    """Low-poly shard field: dark triangles with quiet edge light."""
+    base = np.zeros((H, W, 3), np.float32)
+    base[:, :] = (26, 28, 34)
+    im = to_img(base)
+    d = ImageDraw.Draw(im, "RGBA")
+    g = np.random.default_rng(1013)
+    # jittered grid triangulation
+    cols, rows = 9, 6
+    pts = []
+    for r in range(rows + 1):
+        row = []
+        for c in range(cols + 1):
+            x = c * W / cols + (g.random() - 0.5) * W / cols * 0.7
+            y = r * H / rows + (g.random() - 0.5) * H / rows * 0.7
+            row.append((x, y))
+        pts.append(row)
+    for r in range(rows):
+        for c in range(cols):
+            quad = [pts[r][c], pts[r][c + 1], pts[r + 1][c + 1], pts[r + 1][c]]
+            for tri in [(quad[0], quad[1], quad[2]), (quad[0], quad[2], quad[3])]:
+                # distance from the light pole (upper right)
+                centroid = tuple(sum(p[i] for p in tri) / 3 for i in (0, 1))
+                dist = ((centroid[0] - W * 0.8) ** 2 + (centroid[1] - H * 0.2) ** 2) ** 0.5
+                lit = max(0.0, 1.0 - dist / (W * 0.75))
+                v = 14 + 34 * lit ** 1.7 + g.random() * 7
+                tint = 1.0 + 0.16 * lit  # slightly violet near the light
+                d.polygon(tri, fill=(int(v), int(v), int(min(255, v * tint + 6)), 255))
+    im = im.filter(ImageFilter.GaussianBlur(1.2))
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw_glow(glow, (W * 0.8, H * 0.2), 280, (110, 88, 190), 46)
+    glow = glow.filter(ImageFilter.GaussianBlur(120))
+    im = Image.alpha_composite(im.convert("RGBA"), glow).convert("RGB")
+    return vignette(add_grain(im, 1.2, 1019), 0.18)
+
+
+def bg_evening():
+    """Evening fade: graphite into deep indigo, pure soft gradient."""
+    base = vertical_gradient((28, 30, 40), (14, 16, 26))
+    # gentle horizontal drift so it is not perfectly linear
+    drift = (fbm(W, H, cell=340, octaves=3, seed=1103) - 0.5) * 8.0
+    a = base + drift[:, :, None]
+    # a whisper of violet deep in the bottom
+    y = np.linspace(0, 1, H)[:, None, None]
+    violet = np.clip(y - 0.55, 0, 1) ** 2.4
+    a += np.concatenate([6 * violet, 2 * violet, 14 * violet], axis=2)
+    im = to_img(a)
+    return add_grain(im, 2.0, 1109)
+
+
+def bg_morning():
+    """Morning light: warm airy gradient — the light-scheme gradient piece."""
+    base = vertical_gradient((250, 246, 238), (236, 239, 246))
+    drift = (fbm(W, H, cell=380, octaves=3, seed=1201) - 0.5) * 5.0
+    a = base + drift[:, :, None]
+    y = np.linspace(0, 1, H)[:, None, None]
+    warmth = np.clip(0.5 - y, 0, 1) ** 2.0  # warmer near the top
+    a += np.concatenate([14 * warmth, 8 * warmth, 2 * warmth], axis=2)
+    im = to_img(a)
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw_glow(glow, (W * 0.20, H * 0.10), 300, (255, 250, 240), 70)
+    glow = glow.filter(ImageFilter.GaussianBlur(150))
+    im = Image.alpha_composite(im.convert("RGBA"), glow).convert("RGB")
+    return add_grain(im, 0.9, 1207)
+
+
+def bg_violet_tide():
+    """Violet tide: slow dark waves with a restrained purple crest."""
+    base = vertical_gradient((19, 17, 26), (28, 24, 38))
+    im = to_img(base)
+    xs = np.arange(W)
+    d = ImageDraw.Draw(im, "RGBA")
+    for i, (base_y, amp, seed, tone, alpha) in enumerate([
+        (H * 0.34, 34, 1301, (40, 32, 62), 160),
+        (H * 0.50, 44, 1303, (46, 36, 70), 185),
+        (H * 0.68, 52, 1307, (52, 40, 80), 210),
+        (H * 0.86, 60, 1311, (58, 44, 88), 235),
+    ]):
+        n = fbm(W, 8, cell=150, octaves=3, seed=seed)[0]
+        ys = base_y + amp * (n - 0.5)
+        pts = [(0, H)] + list(zip(xs.tolist(), ys.tolist())) + [(W, H)]
+        d.polygon(pts, fill=tone + (alpha,))
+        # crest highlight
+        d.line(list(zip(xs.tolist(), ys.tolist())),
+               fill=(139, 92, 246, 22 + 8 * i), width=3)
+        im = im.filter(ImageFilter.GaussianBlur(2.2))
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw_glow(glow, (W * 0.5, H * 0.1), 340, (90, 62, 150), 40)
+    glow = glow.filter(ImageFilter.GaussianBlur(150))
+    im = Image.alpha_composite(im.convert("RGBA"), glow).convert("RGB")
+    return vignette(add_grain(im, 1.5, 1321), 0.18)
+
+
+def bg_amethyst():
+    """Amethyst depth: layered purple mineral mist, deep and quiet."""
+    cloud1 = fbm(W, H, cell=230, octaves=5, seed=1409)
+    cloud2 = fbm(W, H, cell=120, octaves=5, seed=1421)
+    base = vertical_gradient((22, 16, 32), (34, 24, 50))
+    r = base[:, :, 0] + 26 * np.clip(cloud1 - 0.38, 0, 1) ** 1.2
+    g = base[:, :, 1] + 14 * np.clip(cloud1 - 0.38, 0, 1) ** 1.2
+    b = base[:, :, 2] + 40 * np.clip(cloud2 - 0.42, 0, 1) ** 1.1
+    # a few internal crystalline facets, very soft
+    im = to_img(np.stack([r, g, b], axis=2)).filter(ImageFilter.GaussianBlur(3))
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    gg = np.random.default_rng(1431)
+    for _ in range(14):
+        cx, cy = gg.random() * W, gg.random() * H
+        size = 60 + gg.random() * 180
+        ang = gg.random() * np.pi
+        pts = []
+        for k in range(6):
+            rr = size * (0.5 + gg.random() * 0.5)
+            a2 = ang + k * np.pi / 3
+            pts.append((cx + rr * np.cos(a2), cy + rr * np.sin(a2)))
+        d.polygon(pts, fill=(139, 92, 246, 14))
+    layer = layer.filter(ImageFilter.GaussianBlur(28))
+    im = Image.alpha_composite(im.convert("RGBA"), layer).convert("RGB")
+    return vignette(add_grain(im, 1.6, 1439), 0.20)
+
+
+def bg_lilac():
+    """Lilac haze: light, soft lavender gradient — the light purple piece."""
+    base = vertical_gradient((243, 240, 248), (228, 224, 240))
+    drift = (fbm(W, H, cell=320, octaves=3, seed=1501) - 0.5) * 6.0
+    a = base + drift[:, :, None]
+    y = np.linspace(0, 1, H)[:, None, None]
+    lilac = np.clip(y - 0.35, 0, 1) ** 1.8
+    a += np.concatenate([10 * lilac, 6 * lilac, 16 * lilac], axis=2)
+    im = to_img(a)
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw_glow(glow, (W * 0.78, H * 0.82), 300, (216, 200, 246), 66)
+    glow = glow.filter(ImageFilter.GaussianBlur(140))
+    im = Image.alpha_composite(im.convert("RGBA"), glow).convert("RGB")
+    return add_grain(im, 0.9, 1507)
+
+
 # ------------------------------------------------------------------ run --
 manifest = []
 for name, fn, q in [
@@ -368,6 +695,23 @@ for name, fn, q in [
     ("nor-slate", bg_slate, 84),
     ("nor-dune", bg_dune, 86),
     ("nor-graphite", bg_graphite, 88),
+    # ---- expansion: more dark & minimalist ----
+    ("nor-obsidian", bg_obsidian, 86),
+    ("nor-carbon", bg_carbon, 84),
+    # ---- expansion: nature & landscape ----
+    ("nor-fjord", bg_fjord, 84),
+    ("nor-tundra", bg_tundra, 90),
+    ("nor-pine", bg_pine, 84),
+    # ---- expansion: abstract & geometric ----
+    ("nor-orbital", bg_orbital, 86),
+    ("nor-facets", bg_facets, 84),
+    # ---- expansion: soft gradients ----
+    ("nor-evening", bg_evening, 88),
+    ("nor-morning", bg_morning, 90),
+    # ---- expansion: subtle purple-themed ----
+    ("nor-violet-tide", bg_violet_tide, 84),
+    ("nor-amethyst", bg_amethyst, 84),
+    ("nor-lilac", bg_lilac, 90),
 ]:
     lum = save(fn(), name, quality=q)
     manifest.append((name, lum < 110.0, round(lum, 1)))

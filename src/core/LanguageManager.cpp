@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The NØR Browser authors
-#include "LanguageManager.h"
+#include <core/LanguageManager.h>
 
-#include "AppConfig.h"
+#include <core/AppConfig.h>
 
 #include <QApplication>
 #include <QCoreApplication>

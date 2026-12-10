@@ -3,40 +3,100 @@
 #pragma once
 
 #include <QDialog>
+#include <QPointer>
 
-class BrowserApplication;
+#include <ui/UiContext.h>
 class QCheckBox;
 class QComboBox;
+class QGroupBox;
 class QLabel;
 class QLineEdit;
 class QListWidget;
 class QListWidgetItem;
+class QPushButton;
+class QScrollArea;
+class QSlider;
+class QStackedWidget;
 class QTableWidget;
-class QTabWidget;
+class QVBoxLayout;
 
-// Tabbed settings dialog: General / Search / Privacy / Permissions.
-// Changes apply immediately (QSettings is written through AppConfig).
+// The NØR Settings Center: a sidebar-driven settings page in the existing
+// Qt Widgets chrome (no engine dependency — every control maps onto
+// AppConfig, Theme or the ad-block/filter-list services).
+//
+// Sections: General / Appearance / Search / Privacy & Security /
+// Permissions / Performance / Downloads / Languages / About.
+//
+// Built-in behaviors:
+//  - search box filtering every registered settings row (jump + highlight);
+//  - instant persistence through AppConfig (no OK/Cancel churn);
+//  - "Restore defaults" (keeps language, window geometry, permissions and
+//    custom filter lists — documented in the confirmation dialog);
+//  - restart-required indicators: restart-scoped settings show a marker
+//    next to the control AND a notice bar once they deviate from the
+//    flags actually applied at process start (ChromiumFlags::appliedPolicy);
+//  - per-site exceptions: ad-block allowlist, Data Saver, fingerprint
+//    protection exemptions and the full per-site permission editor with
+//    manual "Add site".
 class SettingsDialog : public QDialog
 {
     Q_OBJECT
 public:
-    explicit SettingsDialog(BrowserApplication *app, QWidget *parent = nullptr);
+    explicit SettingsDialog(const UiContext &services, QWidget *parent = nullptr);
 
 signals:
     // Emitted when the user picks a new UI language.
     void languageSwitchRequested(const QString &code);
+    // The "Clear browsing data…" button in Privacy & Security. The
+    // window layer opens the shared ClearDataDialog (and wires its
+    // engine-clear signals) — identical to the menu path.
+    void clearDataRequested();
 
 private slots:
-    void applyLanguage(int index);
+    // ---- General ----
+    void applyStartupBehavior(int index);
     void saveHomePage();
-    void saveDownloadsAsk(bool ask);
-    void pickDownloadDirectory();
+    void toggleBookmarksBar(bool on);
 
+    // ---- Toolbar ----
+    void applyToolbarDensity(int index);
+    void applyToolbarIconSize(int index);
+    void applyToolbarLayout(int index);
+    void applyAddressBarStyle(int index);
+    void onToolbarButtonChanged();
+    void moveToolbarButtonUp();
+    void moveToolbarButtonDown();
+
+    // ---- Translation ----
+    void saveTranslationEndpoint();
+    void saveTranslationApiKey();
+    void testTranslationService();
+    void applyTranslationTarget(int index);
+    void toggleTranslationOffer(bool on);
+    void toggleTranslationHistory(bool on);
+    void clearTranslationHistory();
+
+    // ---- Appearance ----
+    void applyTheme(int index);
+    void applyAccent(int index);
+    void applyFontScale(int index);
+    void toggleNewTabBackground(bool on);
+    void applyNewTabBackground(int index);
+    void toggleNewTabBlur(bool on);
+    void applyNewTabOpacity(int value);
+    void toggleNewTabTopSites(bool show);
+    void applyNewTabTopSitesCount(int index);
+    void toggleNewTabTopSitesFromHistory(bool fromHistory);
+    void resetNewTabCustomization();
+
+    // ---- Search ----
     void addSearchEngine();
     void removeSearchEngine();
     void onEngineItemChanged();
     void onDefaultEngineChanged(int index);
+    void toggleSuggestions(bool on);
 
+    // ---- Privacy: tracking protection ----
     void toggleAdBlock(bool on);
     void addFilterListFile();
     void removeFilterListFile();
@@ -46,48 +106,186 @@ private slots:
     void addAllowlistHost();
     void removeAllowlistHost();
 
+    // ---- Privacy: cookies / signals ----
+    void toggleBlock3pCookies(bool on);
+    void toggleSessionOnlyCookies(bool on);
+    void toggleDnt(bool on);
+    void toggleGpc(bool on);
+    void toggleSimplifiedUa(bool on);
+
+    // ---- Privacy: fingerprinting ----
+    void toggleCanvasFp(bool on);
+    void toggleWebglFp(bool on);
+    void toggleAudioFp(bool on);
+    void toggleNavClampFp(bool on);
+    void toggleWebrtcPublicIpOnly(bool on);
+    void toggleDenyLocalFonts(bool on);
+    void toggleFontWhitelist(bool on);
+    void toggleDisableWebgl2(bool on);
+    void toggleLetterboxing(bool on);
+    void toggleSoftwareRendering(bool on);
+    void toggleUtcTimezone(bool on);
+    void addFpException();
+    void removeFpException();
+
+    // ---- Performance ----
     void toggleDataSaver(bool on);
     void toggleBlockImages(bool on);
     void toggleThirdPartyImages(bool on);
     void addDataSaverException();
     void removeDataSaverException();
 
-    void toggleBlock3pCookies(bool on);
-    void toggleSessionOnlyCookies(bool on);
-    void toggleDnt(bool on);
-    void toggleGpc(bool on);
-    void toggleSimplifiedUa(bool on);
-    void toggleWebrtcPublicIpOnly(bool on);
+    // ---- Downloads ----
+    void saveDownloadsAsk(bool ask);
+    void pickDownloadDirectory();
 
+    // ---- Permissions ----
+    void addPermissionOrigin();
     void onPermissionOriginSelected();
     void onPermissionComboChanged(int index);
     void removePermissionOrigin();
     void removeAllPermissions();
 
+    // ---- Settings Center mechanics ----
+    void onSearchChanged(const QString &text);
+    void jumpToSearchResult(int row);
+    void restoreDefaults();
+    void updateRestartNotice();
+
 private:
     void buildUi();
+    QWidget *buildPageGeneral();
+    QWidget *buildPageToolbar();
+    QWidget *buildPageAppearance();
+    QWidget *buildPageSearch();
+    QWidget *buildPagePrivacy();
+    QWidget *buildPagePermissions();
+    QWidget *buildPagePerformance();
+    QWidget *buildPageDownloads();
+    QWidget *buildPageTranslation();
+    QWidget *buildPageLanguages();
+    QWidget *buildPageAbout();
     void loadValues();
     void refreshPrivacyStats();
     void refreshPermissions();
+    void refreshPerformanceInfo();
+    void refreshAboutInfo();
+    void refreshTranslationInfo();
     void retranslateUi();
     void saveEngines();
 
-    BrowserApplication *m_app;
-    QTabWidget *m_tabs = nullptr;
+    // Search registration + page helpers. Every row registers (section,
+    // widget, keywords) so the search box can find and highlight it.
+    QScrollArea *makeScrollPage(QWidget *page);
+    QGroupBox *addGroup(QVBoxLayout *pageLayout, const QString &title);
+    void addDescription(QVBoxLayout *layout, const QString &text);
+    QWidget *addOptionRow(QVBoxLayout *layout, QCheckBox *check,
+                          const QString &keywords, const QString &description = QString());
+    QWidget *addLabeledRow(QVBoxLayout *layout, const QString &labelText, QWidget *control,
+                           const QString &keywords, const QString &description = QString(),
+                           QLabel **labelOut = nullptr);
+    QWidget *addRestartRow(QVBoxLayout *layout, QCheckBox *check,
+                           const QString &keywords, const QString &description = QString());
+    QWidget *wrapEditRow(QLineEdit *edit, QPushButton *button);
+    void highlightRow(QWidget *row);
+    void setSectionPage(int index);
 
-    // General
-    QComboBox *m_languageCombo = nullptr;
-    QComboBox *m_themeCombo = nullptr;
+    UiContext m_services;
+
+    // Structure.
+    QLineEdit *m_searchEdit = nullptr;
+    QListWidget *m_sectionList = nullptr;
+    QStackedWidget *m_pages = nullptr;
+    QListWidget *m_searchResults = nullptr; // lives on the results page
+    QLabel *m_searchResultsLabel = nullptr;
+    QLabel *m_restartNotice = nullptr;
+    QPushButton *m_restoreButton = nullptr;
+
+    // Registered rows for the settings search.
+    struct SearchEntry
+    {
+        int page = -1;
+        QPointer<QWidget> row;
+        QString keywords;
+    };
+    QList<SearchEntry> m_searchEntries;
+    QList<QPointer<QLabel>> m_restartBadges;
+    QTimer *m_highlightTimer = nullptr;
+    int m_currentSection = -1;
+
+    // General.
+    QComboBox *m_startupCombo = nullptr;
     QLineEdit *m_homeEdit = nullptr;
-    QLineEdit *m_downloadDirEdit = nullptr;
-    QCheckBox *m_downloadAskCheck = nullptr;
     QCheckBox *m_bookmarksBarCheck = nullptr;
+    QLabel *m_startupLabel = nullptr;
+    QLabel *m_homeLabel = nullptr;
+    QGroupBox *m_startupGroup = nullptr;
 
-    // Search
+    // Toolbar customization.
+    QComboBox *m_tbDensityCombo = nullptr;
+    QComboBox *m_tbIconCombo = nullptr;
+    QComboBox *m_tbLayoutCombo = nullptr;
+    QComboBox *m_tbAddressCombo = nullptr;
+    QListWidget *m_tbButtonsWidget = nullptr;
+    QLabel *m_tbDensityLabel = nullptr;
+    QLabel *m_tbIconLabel = nullptr;
+    QLabel *m_tbLayoutLabel = nullptr;
+    QLabel *m_tbAddressLabel = nullptr;
+    QLabel *m_tbButtonsLabel = nullptr;
+    QGroupBox *m_tbDensityGroup = nullptr;
+    QGroupBox *m_tbButtonsGroup = nullptr;
+    QPushButton *m_tbUpButton = nullptr;
+    QPushButton *m_tbDownButton = nullptr;
+
+    // Translation.
+    QLineEdit *m_trEndpointEdit = nullptr;
+    QLineEdit *m_trKeyEdit = nullptr;
+    QComboBox *m_trTargetCombo = nullptr;
+    QCheckBox *m_trOfferCheck = nullptr;
+    QCheckBox *m_trHistoryCheck = nullptr;
+    QPushButton *m_trTestButton = nullptr;
+    QPushButton *m_trClearButton = nullptr;
+    QLabel *m_trStatus = nullptr;
+    QLabel *m_trEndpointLabel = nullptr;
+    QLabel *m_trKeyLabel = nullptr;
+    QLabel *m_trTargetLabel = nullptr;
+    QLabel *m_trHistoryCount = nullptr;
+    QGroupBox *m_trServiceGroup = nullptr;
+    QGroupBox *m_trPrefsGroup = nullptr;
+    QGroupBox *m_trHistoryGroup = nullptr;
+
+    // Appearance.
+    QComboBox *m_themeCombo = nullptr;
+    QComboBox *m_accentCombo = nullptr;
+    QComboBox *m_fontScaleCombo = nullptr;
+    QLabel *m_themeLabel = nullptr;
+    QLabel *m_accentLabel = nullptr;
+    QLabel *m_fontScaleLabel = nullptr;
+    QGroupBox *m_themeGroup = nullptr;
+    QGroupBox *m_newTabGroup = nullptr;
+    QLabel *m_ntBackgroundLabel = nullptr;
+    QCheckBox *m_ntBackgroundCheck = nullptr;
+    QComboBox *m_ntBackgroundCombo = nullptr;
+    QCheckBox *m_ntBlurCheck = nullptr;
+    QSlider *m_ntOpacitySlider = nullptr;
+    QLabel *m_ntOpacityValue = nullptr;
+    QLabel *m_ntOpacitySliderLabel = nullptr;
+    QCheckBox *m_ntTopSitesCheck = nullptr;
+    QComboBox *m_ntCountCombo = nullptr;
+    QLabel *m_ntCountLabel = nullptr;
+    QCheckBox *m_ntFromHistoryCheck = nullptr;
+    QPushButton *m_ntResetButton = nullptr;
+
+    // Search.
     QTableWidget *m_enginesTable = nullptr;
     QComboBox *m_defaultEngineCombo = nullptr;
+    QCheckBox *m_suggestionsCheck = nullptr;
+    QLabel *m_defaultEngineLabel = nullptr;
+    QGroupBox *m_searchGroup = nullptr;
+    QPushButton *m_addEngineButton = nullptr;
+    QPushButton *m_removeEngineButton = nullptr;
 
-    // Privacy
+    // Privacy: tracking.
     QCheckBox *m_adBlockCheck = nullptr;
     QLabel *m_statsLabel = nullptr;
     QListWidget *m_filterListsWidget = nullptr;
@@ -97,27 +295,87 @@ private:
     QPushButton *m_updateNowButton = nullptr;
     QListWidget *m_allowlistWidget = nullptr;
     QLineEdit *m_allowlistEdit = nullptr;
-    QCheckBox *m_dataSaverCheck = nullptr;
-    QCheckBox *m_blockImagesCheck = nullptr;
-    QCheckBox *m_thirdPartyImagesCheck = nullptr;
-    QCheckBox *m_suggestionsCheck = nullptr;
-    QListWidget *m_dsExceptionsWidget = nullptr;
-    QLineEdit *m_dsExceptionEdit = nullptr;
     QPushButton *m_clearDataButton = nullptr;
+    QGroupBox *m_trackingGroup = nullptr;
+    QGroupBox *m_cookieGroup = nullptr;
+    QGroupBox *m_signalGroup = nullptr;
+    QGroupBox *m_fpGroup = nullptr;
+    QGroupBox *m_experimentalGroup = nullptr;
+    QLabel *m_listUrlsLabel = nullptr;
+    QLabel *m_localListsLabel = nullptr;
+    QLabel *m_allowlistLabel = nullptr;
+    QPushButton *m_listUrlAddButton = nullptr;
+    QPushButton *m_listUrlRemoveButton = nullptr;
+    QPushButton *m_listsAddButton = nullptr;
+    QPushButton *m_listsRemoveButton = nullptr;
+    QPushButton *m_allowAddButton = nullptr;
+    QPushButton *m_allowRemoveButton = nullptr;
 
-    // Privacy hardening (cookies, signals, fingerprint unification).
+    // Privacy: cookies & signals.
     QCheckBox *m_3pCookiesCheck = nullptr;
     QCheckBox *m_sessionCookiesCheck = nullptr;
     QCheckBox *m_dntCheck = nullptr;
     QCheckBox *m_gpcCheck = nullptr;
     QCheckBox *m_simplifiedUaCheck = nullptr;
-    QCheckBox *m_webrtcCheck = nullptr;
-    QLabel *m_hardeningHint = nullptr;
 
-    // Permissions
+    // Privacy: fingerprinting.
+    QCheckBox *m_canvasFpCheck = nullptr;
+    QCheckBox *m_webglFpCheck = nullptr;
+    QCheckBox *m_audioFpCheck = nullptr;
+    QCheckBox *m_navClampFpCheck = nullptr;
+    QCheckBox *m_webrtcCheck = nullptr;
+    QCheckBox *m_denyLocalFontsCheck = nullptr;
+    QCheckBox *m_fontWhitelistCheck = nullptr;
+    QCheckBox *m_disableWebgl2Check = nullptr;
+    QCheckBox *m_letterboxingCheck = nullptr;
+    QCheckBox *m_softwareRenderingCheck = nullptr;
+    QCheckBox *m_utcTimezoneCheck = nullptr;
+    QListWidget *m_fpExceptionsWidget = nullptr;
+    QLineEdit *m_fpExceptionEdit = nullptr;
+    QLabel *m_hardeningHint = nullptr;
+    QLabel *m_fpExceptionsLabel = nullptr;
+    QPushButton *m_fpAddButton = nullptr;
+    QPushButton *m_fpRemoveButton = nullptr;
+
+    // Performance.
+    QCheckBox *m_dataSaverCheck = nullptr;
+    QCheckBox *m_blockImagesCheck = nullptr;
+    QCheckBox *m_thirdPartyImagesCheck = nullptr;
+    QListWidget *m_dsExceptionsWidget = nullptr;
+    QLineEdit *m_dsExceptionEdit = nullptr;
+    QLabel *m_engineInfoLabel = nullptr;
+    QGroupBox *m_saverGroup = nullptr;
+    QGroupBox *m_engineGroup = nullptr;
+    QLabel *m_dsExceptionsLabel = nullptr;
+    QPushButton *m_dsAddButton = nullptr;
+    QPushButton *m_dsRemoveButton = nullptr;
+
+    // Downloads.
+    QLineEdit *m_downloadDirEdit = nullptr;
+    QCheckBox *m_downloadAskCheck = nullptr;
+    QLabel *m_downloadDirLabel = nullptr;
+    QPushButton *m_downloadBrowseButton = nullptr;
+    QGroupBox *m_downloadsGroup = nullptr;
+
+    // Languages.
+    QComboBox *m_languageCombo = nullptr;
+    QLabel *m_languageHint = nullptr;
+    QLabel *m_languageLabel = nullptr;
+    QGroupBox *m_languageGroup = nullptr;
+
+    // About.
+    QLabel *m_aboutText = nullptr;
+
+    // Permissions.
     QListWidget *m_permOriginsWidget = nullptr;
     QComboBox *m_permCombos[10] = {};
     QLabel *m_permEmptyLabel = nullptr;
+    QLineEdit *m_permAddEdit = nullptr;
+    QLabel *m_permNoteLabel = nullptr;
+    QPushButton *m_permAddButton = nullptr;
+    QPushButton *m_forgetSiteButton = nullptr;
+    QPushButton *m_forgetAllButton = nullptr;
+    QGroupBox *m_permSitesGroup = nullptr;
 
     bool m_loading = true;
 };

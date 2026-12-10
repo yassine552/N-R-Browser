@@ -24,10 +24,19 @@ TRANSLATIONS = os.path.join(ROOT, "translations")
 sys.path.insert(0, HERE)
 from translations_ar import AR  # noqa: E402
 from translations_fr import FR  # noqa: E402
+from translations_new_features import AR_NEW, FR_NEW  # noqa: E402
+
+
+def _merge(base: dict, extra: dict) -> dict:
+    merged = dict(base)
+    for ctx, entries in extra.items():
+        merged.setdefault(ctx, {}).update(entries)
+    return merged
+
 
 LANGS = {
-    "ar": AR,
-    "fr": FR,
+    "ar": _merge(AR, AR_NEW),
+    "fr": _merge(FR, FR_NEW),
 }
 
 

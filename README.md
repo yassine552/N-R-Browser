@@ -13,7 +13,7 @@ adding more languages.
 |---|---|
 | Product name | NØR Browser |
 | Executable / CMake target | `nor-browser` |
-| Version | 1.0.0 |
+| Version | 1.2.0 |
 | Language | C++17 |
 | UI toolkit | Qt 6.8 Widgets |
 | Rendering | Qt WebEngine (Chromium) |
@@ -27,7 +27,13 @@ adding more languages.
 ### Real browsing
 - HTTP/HTTPS rendering through Qt WebEngine (Chromium).
 - Tabs: multiple independent tabs, duplicate, close others/right, per-tab
-  context menu, keyboard selection (`Ctrl+1..9`).
+  context menu, keyboard selection (`Ctrl+1..9`). **Every tab has a real
+  X close button** (a branded, theme-tinted control — always visible on
+  the active tab and on hover), **middle-click closes a tab** (or opens
+  a new one on the empty strip), and `Ctrl+W` / `Ctrl+T` /
+  **`Ctrl+Shift+T` (reopen closed tab)** work everywhere. Closing a tab
+  selects its right neighbor; closing the last tab closes the window
+  but never quits the application while other windows are open.
 - The window deliberately has **no permanent status bar**: the page keeps
   the full viewport (link-hover URLs appear in a small floating overlay
   that takes no layout space). Every page is painted with the theme
@@ -96,9 +102,14 @@ adding more languages.
   `Sec-GPC: 1` signals on every request, session-only cookies option,
   unified plain-Chromium User-Agent (drops the `QtWebEngine/x.y`
   fingerprint tag), WebRTC restricted to the default public interface
-  (no local-IP enumeration), mixed content blocked in secure pages,
-  autoplay requires a user gesture. See `docs/PRIVACY.md` for an honest
-  breakdown of what is — and is not — mitigated against fingerprinting.
+  (no local-IP enumeration), canvas-readback fingerprinting protection
+  (deterministic, invisible per-session/per-site noise on
+  `toDataURL`/`toBlob`/`getImageData`/`readPixels`), WebGL GPU-string
+  masking (`WEBGL_debug_renderer_info` hidden — WebGL itself stays
+  enabled), mixed content blocked in secure pages, autoplay requires a
+  user gesture. See `docs/PRIVACY.md` for an honest breakdown of what
+  is — and is not — mitigated against fingerprinting; NØR is not
+  fingerprint-proof.
 - Data Saver mode for limited connections: blocks images per request
   (all images, or third-party only), speculative prefetches and pings,
   with **working per-site exceptions**.
@@ -129,11 +140,74 @@ adding more languages.
   (`~/.local/share/nor-browser` on Linux, `%LOCALAPPDATA%\nor-browser`
   on Windows).
 
+### Page & selection translation (bring your own service)
+- Full-page translation driven by a **LibreTranslate-compatible service
+  you configure** (self-hosted instance, or any server you trust).
+  NØR ships no translation cloud and performs no scraping.
+- **Nothing is sent anywhere until you explicitly click Translate** — no
+  default endpoint, no automatic requests, no accounts, no telemetry.
+- Text nodes are translated in place, so layout, links and functionality
+  are preserved; `translate="no"` regions and code blocks are skipped;
+  the `<title>` is translated too.
+- “Show original” restores the page byte-for-byte. RTL targets (Arabic,
+  Hebrew, …) render correctly via `dir="auto"` on translated elements.
+- Progress and errors show in a slim translate bar under the toolbar;
+  every message is actionable (missing service, bad key, timeout, …).
+- Selected-text translation from the page context menu or the toolbar
+  menu: a clean popup with the original, the translation, a target
+  language switcher and a Copy button.
+- Translation history records **only** the page address and language pair
+  (never page text), is capped at 100 entries and can be cleared or
+  disabled in Settings → Translation.
+- Optional “offer to translate” reads only the page's declared `lang`
+  attribute — still requires your click before anything is sent.
+- Security policy: `https://` endpoints only, plain `http` exclusively
+  for `localhost`/loopback (local self-hosted instances), default Qt TLS
+  validation, redirect-safe, 30 s timeout, response size cap.
+- See `docs/TRANSLATION.md` for setup.
+
+### Toolbar customization
+- Density (compact / comfortable / spacious), icon size (16/18/22 px),
+  address-bar placement (centered or left-aligned) and shape (rounded or
+  pill) — all applied live.
+- Show/hide and reorder the optional Home, Bookmark, Downloads and
+  Translate buttons (drag or arrows in Settings → Toolbar).
+- Bookmarks-bar visibility control lives in the same section.
+- Every choice persists and survives restarts; back/forward/reload and
+  the menu are always present.
+
+### New Tab: Most Visited & backgrounds
+- Configurable shortcut count (8–24, Settings → Appearance) with a grid
+  that reflows at any window size.
+- Drag & drop reordering, pin/unpin, edit, remove/hide, and an
+  “Add shortcut” tile (new shortcuts are pins — explicit, durable).
+- “Base shortcuts on browsing history” can be switched off entirely
+  (pinned shortcuts only — nothing derived from history). Private
+  windows show the tiles read-only and can never mutate the list.
+- 20 bundled backgrounds across five categories (dark & minimalist,
+  nature, abstract & geometric, soft gradients, subtle purple) plus
+  local image import, category filter chips, fill/fit/tile and position
+  options, one-shot shuffle and “shuffle on every new tab”.
+- Backgrounds are procedural CC0 artworks (30–90 KB JPEGs, decode-bounded
+  imports, thumbnail gallery) — nothing is ever downloaded.
+
+### Tabs & feedback
+- Per-tab loading spinner, speaker/mute indicator and Mute/Unmute in the
+  tab context menu.
+- Keyboard-shortcut reference dialog (Help → Keyboard shortcuts…)
+  built from the live actions.
+- Accessible names on all icon-only toolbar buttons.
+- **Page JavaScript console is observable**: every page error and
+  warning is printed to stderr with a `JSCONSOLE` prefix (source and
+  line included), so QA and automated runs can assert "no new
+  JavaScript errors" over real browsing; set `NOR_JS_CONSOLE=verbose`
+  to include info/log output as well.
+
 ### Internationalization
 - English default and fallback; Arabic and French fully translated
-  (221/221 strings each).
+  (447/447 strings each).
 - Runtime switching from Settings; the whole UI — menus, tabs, dialogs,
-  tooltips, status bar and the new-tab page — refreshes immediately.
+  tooltips and the new-tab page — refreshes immediately.
 - Arabic switches the application layout to right-to-left; controls,
   tabs, address field and dialogs mirror correctly.
 - Dates and numbers are formatted per locale.
@@ -215,8 +289,22 @@ Google Analytics/Tag Manager, ScorecardResearch) with the REAL EasyList
 interceptor, **privacy hardening** (DNT/GPC headers as received by the
 server, unified User-Agent, third-party cookie blocking with a
 first-party control), **TLS certificate rejection** (a local
-self-signed HTTPS endpoint must fail while valid HTTPS still loads), and
-a real HTTPS site (https://example.com).
+self-signed HTTPS endpoint must fail while valid HTTPS still loads), a
+real HTTPS site (https://example.com), **Top Sites end-to-end** (empty
+state, frecency ranking, pin/edit/remove, private isolation,
+clear-history, resize reflow, RTL), **WebGL 2 reduction**, **translation
+end-to-end** (refuses without a configured service, full-page
+translation against a local LibreTranslate mock, `translate="no"`
+respected, title translation, restore, RTL `dir=auto`, metadata-only
+history), and — new in v1.2 — **tab management** (real X-button and
+middle-click closing over real mouse events, `Ctrl+T`/`Ctrl+W`/
+`Ctrl+Shift+T` over real key events, neighbor selection, last-tab
+window handling, close-button lifetime under churn), the **JavaScript
+console contract** (a legacy-jQuery fixture's site-side errors must be
+surfaced — never swallowed — while its native controls keep working,
+and `nor://newtab` must stay error-free), and **restart persistence**
+(a pinned shortcut and a background applied through the real New Tab
+page must survive a second, fresh browser process).
 
 Unit-test suites: `tst_adblock` (rule parsing + client), `tst_rustengine`
 (adblock-rust compatibility, $domain/match-case/PSL, cosmetic resources,
@@ -225,8 +313,13 @@ serialization, real EasyList+EasyPrivacy integration), `tst_filterlists`
 EasyPrivacy-style list validation), `tst_autocomplete`, `tst_stores`
 (SQLite + integrity/recovery + site-data wipe + Data-Saver policy),
 `tst_language`, `tst_profile` (off-the-record lifecycle, privacy
-hardening application, User-Agent unification). Performance
-measurements: `scripts/measure_perf.sh`.
+hardening application, User-Agent unification), `tst_translation`
+(translation config defaults, URL/TLS policy, LibreTranslate wire
+format against a local mock server, batching, RTL metadata,
+metadata-only history), `tst_topsites` (frecency, grouping, pins,
+manual drag & drop order, history opt-out, favicons), `tst_settings`,
+`tst_fingerprint`, `tst_chromiumflags`. Performance measurements:
+`scripts/measure_perf.sh`.
 
 > In locked-down containers the Chromium sandbox cannot start (no user
 > namespaces). The smoke-test runner sets `QTWEBENGINE_DISABLE_SANDBOX=1`
@@ -254,40 +347,62 @@ icon, packaging).
 
 ## 4. Project layout
 
+The source is organized into layered CMake modules (see
+`docs/ARCHITECTURE.md` for the full picture and `docs/MODULES.md` for
+per-module responsibilities):
+
 ```
 nor-browser/
-├── CMakeLists.txt               # build + install + test registration
+├── CMakeLists.txt               # build orchestration + install + tests
 ├── src/
-│   ├── main.cpp                 # scheme registration, CLI, startup
-│   ├── core/                    # AppConfig, LanguageManager, SearchEngines,
-│   │                            # BookmarkStore, HistoryStore, DownloadManager,
-│   │                            # Paths
-│   ├── privacy/                 # FilterRule, AdBlockClient, RequestInterceptor
-│   ├── browser/                 # ProfileManager, WebPage, WebView, TabWidget,
-│   │                            # AddressBar, FindBar, NewTabSchemeHandler,
-│   │                            # BrowserWindow, BrowserApplication
-│   └── ui/                      # Theme, IconProvider, Settings/History/
-│                                # Bookmarks/Downloads/ClearData dialogs
+│   ├── app/                     # executable: main.cpp, BrowserApplication
+│   │                            # (+ --smoke* harness), BrowserWindow, WebPage,
+│   │                            # WebView, TabWidget, AddressBar, FindBar
+│   ├── engine/                  # nor-engine: ProfileManager (WebEngine
+│   │                            # profile ownership), NewTabSchemeHandler,
+│   │                            # PageTranslator
+│   ├── ui/                      # nor-ui: Theme, Translucency, IconProvider,
+│   │                            # UiContext, Settings/History/Bookmarks/
+│   │                            # Downloads/ClearData dialogs, AddressBar-
+│   │                            # Suggestions (no engine dependency)
+│   ├── privacy/                 # nor-privacy: RequestInterceptor,
+│   │                            # FingerprintShield
+│   ├── adblock/                 # nor-adblock: AdBlockClient, AdblockBackend
+│   │                            # strategy, Rust FFI wrapper, built-in C++
+│   │                            # engine, FilterListManager (Rust FFI is
+│   │                            # sealed inside this module)
+│   ├── downloads/               # nor-downloads: DownloadManager
+│   ├── data/                    # nor-data: HistoryStore, BookmarkStore,
+│   │                            # TopSitesStore, FaviconStore (SQLite)
+│   └── core/                    # nor-core: AppConfig, Paths, LanguageManager,
+│                                # SearchEngines, TranslationService,
+│                                # BackgroundStore, ChromiumFlags
 ├── resources/                   # QSS theme, SVG icons, newtab HTML,
 │                                # starter blocklist, Arabic fonts
 ├── translations/                # en / ar / fr  (.ts + generated .qm)
-├── tests/                       # 4 Qt-Test suites + smoke scripts + test server
+├── tests/                       # 12 Qt-Test suites + smoke scripts + server
+│                                #   (+ legacy-jQuery console fixture)
 ├── packaging/                   # Linux desktop entry/icons/install script,
 │                                # Windows .rc + icon
-├── docs/                        # FILTER_RULES, PRIVACY, ADD_LANGUAGE,
-│                                # WINDOWS_BUILD, DEPENDENCIES
-└── scripts/                     # icon generation, translation filling
+├── docs/                        # ARCHITECTURE, MODULES, DEPENDENCIES, BUILD,
+│                                # FILTER_RULES, PRIVACY, …
+└── scripts/                     # icon generation, translation filling,
+                                   release packaging
 ```
 
 ### Architecture notes
+- Modules only depend **downwards** (`docs/DEPENDENCIES.md`); the
+  executable is the composition root that owns every service.
 - `ProfileManager` is the **single** owner of both WebEngine profiles
   (persistent regular + off-the-record private). Interceptors and scheme
   handlers are children of their profile, so they can never dangle.
 - Deletion order is explicit: windows (→ pages) first, profiles second.
 - `WebPage` centralizes page policy: certificates, permissions,
   popups→tabs, HTTP auth, history recording.
-- The privacy engine (`FilterRule`/`AdBlockClient`) is pure QtCore and
-  unit-tested without WebEngine.
+- The ad-block domain (`src/adblock`) is pure QtCore + QtNetwork and is
+  unit-tested without WebEngine; the Rust C ABI never leaves the module.
+- UI components receive their services through `UiContext`
+  (constructor injection) — they never include window/engine headers.
 
 ---
 
@@ -296,6 +411,7 @@ nor-browser/
 | Action | Shortcut |
 |---|---|
 | New tab / close tab | `Ctrl+T` / `Ctrl+W` |
+| Reopen closed tab | `Ctrl+Shift+T` |
 | New window / private window | `Ctrl+N` / `Ctrl+Shift+P` |
 | Duplicate tab | `Ctrl+Shift+K` |
 | Select tab 1–8 / last | `Ctrl+1..8` / `Ctrl+9` |
@@ -314,8 +430,20 @@ nor-browser/
 ## 6. Documentation index
 
 - `README.ar.md` — هذا الملف بالعربية.
+- `docs/ARCHITECTURE.md` — the module/layering architecture, dependency
+  rules, threading model, ownership — and the v1.2 audit that motivated
+  the modularization.
+- `docs/MODULES.md` — per-module responsibilities and public interfaces.
+- `docs/DEPENDENCIES.md` — module dependency rules + third-party
+  components and licenses.
+- `docs/BUILD.md` — build system guide: targets, options, incremental
+  builds, troubleshooting (Linux and Windows).
 - `docs/FILTER_RULES.md` — supported ad-block rule syntax and limits.
 - `docs/PRIVACY.md` — exactly what the browser does and does not store.
+- `docs/TRANSLATION.md` — setting up page/selection translation
+  (bring-your-own LibreTranslate-compatible service).
+- `docs/SECURITY_AUDIT.md` — the v1.2 security audit: 17 findings,
+  all confirmed issues fixed, verification and regression coverage.
 - `docs/ADD_LANGUAGE.md` — adding a new UI language.
 - `docs/WINDOWS_BUILD.md` — Windows build & packaging guide.
 - `docs/DEPENDENCIES.md` — third-party components and licenses.

@@ -6,28 +6,45 @@
 
 Includes the full source tree plus smoke-test screenshots as evidence,
 excluding build outputs, local caches and checkpoint archives.
+
+Usage: scripts/make_release.py [build-dir]   (default: build)
 """
 import os
+import sys
 import zipfile
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
 RELEASE = os.path.join(ROOT, "release")
 ARCHIVE = os.path.join(RELEASE, "NOR-Browser-source.zip")
+BUILD = os.path.normpath(os.path.join(ROOT, sys.argv[1] if len(sys.argv) > 1 else "build"))
 
-EXCLUDE_DIRS = {"build", "checkpoints", "release", ".git", "__pycache__", "test-data"}
+EXCLUDE_DIRS = {"build", "build-release", "checkpoints", "release", ".git", "__pycache__", "test-data"}
 EXCLUDE_FILES = {".gitignore"}
 
 # Smoke-test screenshots (evidence) copied from the build dir.
 SCREENSHOTS = [
-    ("build/smoke-navigation.png", "screenshots/smoke-navigation.png"),
-    ("build/newtab-ar.png", "screenshots/newtab-ar.png"),
-    ("build/newtab-fr.png", "screenshots/newtab-fr.png"),
+    ("smoke-navigation.png", "screenshots/smoke-navigation.png"),
+    ("newtab-ar.png", "screenshots/newtab-ar.png"),
+    ("newtab-fr.png", "screenshots/newtab-fr.png"),
+    # Settings Center (this upgrade): General page, full Privacy &
+    # Security page and the Arabic RTL rendering.
+    ("chrome-shots/chrome-settings.png", "screenshots/settings-general.png"),
+    ("chrome-shots/chrome-settings-privacy.png", "screenshots/settings-privacy.png"),
+    ("chrome-shots/chrome-settings-ar.png", "screenshots/settings-ar-rtl.png"),
+    ("chrome-shots/chrome-newtab.png", "screenshots/newtab-current.png"),
+    # v1.2 upgrade evidence: translation-enabled toolbar + new-tab,
+    # the expanded customize panel (categories + fit), the Toolbar and
+    # Translation settings sections, and the Arabic RTL toolbar.
+    ("shots-v12/chrome-newtab.png", "screenshots/v12-toolbar-newtab.png"),
+    ("shots-v12/newtab-customize.png", "screenshots/v12-customize-panel.png"),
+    ("shots-v12/chrome-settings.png", "screenshots/v12-settings-toolbar.png"),
+    ("shots-v12/chrome-ar.png", "screenshots/v12-arabic-rtl.png"),
 ]
 
 # Real measured performance numbers (evidence).
 EVIDENCE = [
-    ("build/perf-measurements.txt", "perf-measurements.txt"),
-    ("build/BASELINE-v1.0.0.txt", "baseline/BASELINE-v1.0.0.txt"),
+    ("perf-measurements.txt", "perf-measurements.txt"),
+    ("BASELINE-v1.0.0.txt", "baseline/BASELINE-v1.0.0.txt"),
 ]
 
 
@@ -37,6 +54,9 @@ def main() -> None:
         os.remove(ARCHIVE)
 
     count = 0
+    refreshed = {os.path.join("nor-browser", dst)
+                 for src, dst in SCREENSHOTS
+                 if os.path.exists(os.path.join(BUILD, src))}
     with zipfile.ZipFile(ARCHIVE, "w", zipfile.ZIP_DEFLATED) as zf:
         for dirpath, dirnames, filenames in os.walk(ROOT):
             dirnames[:] = [d for d in dirnames if d not in EXCLUDE_DIRS]
@@ -47,15 +67,21 @@ def main() -> None:
                     continue
                 full = os.path.join(dirpath, name)
                 rel = os.path.relpath(full, ROOT)
-                zf.write(full, os.path.join("nor-browser", rel))
+                arcname = os.path.join("nor-browser", rel)
+                if arcname in refreshed:
+                    continue  # evidence copy below supersedes the stale one
+                zf.write(full, arcname)
                 count += 1
+        seen = set()
         for src, dst in SCREENSHOTS:
-            full = os.path.join(ROOT, src)
+            full = os.path.join(BUILD, src)
             if os.path.exists(full):
-                zf.write(full, os.path.join("nor-browser", dst))
+                arcname = os.path.join("nor-browser", dst)
+                seen.add(arcname)
+                zf.write(full, arcname)
                 count += 1
         for src, dst in EVIDENCE:
-            full = os.path.join(ROOT, src)
+            full = os.path.join(BUILD, src)
             if os.path.exists(full):
                 zf.write(full, os.path.join("nor-browser", dst))
                 count += 1
@@ -70,12 +96,33 @@ def main() -> None:
         assert bad is None, f"corrupt member: {bad}"
         required = [
             "nor-browser/CMakeLists.txt",
-            "nor-browser/src/main.cpp",
-            "nor-browser/src/browser/BrowserWindow.cpp",
-            "nor-browser/src/privacy/FilterRule.cpp",
-            "nor-browser/src/privacy/RustAdblockBackend.cpp",
-            "nor-browser/src/core/FilterListManager.cpp",
-            "nor-browser/src/browser/AddressBarSuggestions.cpp",
+            "nor-browser/src/app/main.cpp",
+            "nor-browser/src/app/BrowserWindow.cpp",
+            "nor-browser/src/app/BrowserApplication.cpp",
+            "nor-browser/src/app/BrowserApplicationSmoke.cpp",
+            "nor-browser/src/adblock/FilterRule.cpp",
+            "nor-browser/src/adblock/RustAdblockBackend.cpp",
+            "nor-browser/src/adblock/AdBlockClient.cpp",
+            "nor-browser/src/adblock/FilterListManager.cpp",
+            "nor-browser/src/ui/AddressBarSuggestions.cpp",
+            "nor-browser/src/ui/UiContext.h",
+            "nor-browser/src/ui/SettingsDialog.cpp",
+            "nor-browser/src/engine/ProfileManager.cpp",
+            "nor-browser/src/downloads/DownloadManager.cpp",
+            "nor-browser/src/data/HistoryStore.cpp",
+            "nor-browser/src/privacy/RequestInterceptor.cpp",
+            "nor-browser/src/core/AppConfig.cpp",
+            "nor-browser/src/core/CMakeLists.txt",
+            "nor-browser/src/data/CMakeLists.txt",
+            "nor-browser/src/adblock/CMakeLists.txt",
+            "nor-browser/src/privacy/CMakeLists.txt",
+            "nor-browser/src/downloads/CMakeLists.txt",
+            "nor-browser/src/ui/CMakeLists.txt",
+            "nor-browser/src/engine/CMakeLists.txt",
+            "nor-browser/src/app/CMakeLists.txt",
+            "nor-browser/docs/ARCHITECTURE.md",
+            "nor-browser/docs/MODULES.md",
+            "nor-browser/docs/BUILD.md",
             "nor-browser/adblock-sys/Cargo.toml",
             "nor-browser/adblock-sys/src/lib.rs",
             "nor-browser/adblock-sys/include/nor_adblock.h",

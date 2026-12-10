@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The NØR Browser authors
-#include "HistoryDialog.h"
+#include <ui/HistoryDialog.h>
 
-#include "BrowserApplication.h"
-#include "HistoryStore.h"
-#include "LanguageManager.h"
+#include <ui/UiContext.h>
+#include <data/HistoryStore.h>
+#include <core/LanguageManager.h>
 
 #include <QDateTime>
+#include <QLocale>
+#include <QUrl>
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QLineEdit>
@@ -17,9 +19,9 @@
 
 using namespace std::chrono_literals;
 
-HistoryDialog::HistoryDialog(BrowserApplication *app, QWidget *parent)
+HistoryDialog::HistoryDialog(const UiContext &services, QWidget *parent)
     : QDialog(parent)
-    , m_app(app)
+    , m_services(services)
 {
     setModal(true);
     setMinimumSize(720, 480);
@@ -58,7 +60,7 @@ HistoryDialog::HistoryDialog(BrowserApplication *app, QWidget *parent)
     layout->addWidget(m_table, 1);
     layout->addWidget(buttons);
 
-    connect(m_app->history(), &HistoryStore::historyChanged, this, &HistoryDialog::refresh);
+    connect(m_services.history, &HistoryStore::historyChanged, this, &HistoryDialog::refresh);
     refresh();
 }
 
@@ -66,8 +68,8 @@ void HistoryDialog::refresh()
 {
     const QString needle = m_search->text().trimmed();
     const QVector<HistoryEntry> entries =
-        needle.isEmpty() ? m_app->history()->recent(500) : m_app->history()->search(needle);
-    const QLocale locale = m_app->languages()->locale();
+        needle.isEmpty() ? m_services.history->recent(500) : m_services.history->search(needle);
+    const QLocale locale = m_services.languages->locale();
 
     m_table->setRowCount(entries.size());
     for (int i = 0; i < entries.size(); ++i) {
@@ -104,7 +106,7 @@ void HistoryDialog::removeSelected()
         return;
     const QTableWidgetItem *item = m_table->item(row, 0);
     const qint64 id = item->data(Qt::UserRole).toLongLong();
-    m_app->history()->removeEntry(id);
+    m_services.history->removeEntry(id);
 }
 
 void HistoryDialog::clearAll()
@@ -114,7 +116,7 @@ void HistoryDialog::clearAll()
         tr("Delete the entire browsing history stored on this device?"),
         QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
     if (answer == QMessageBox::Yes)
-        m_app->history()->clearAll();
+        m_services.history->clearAll();
 }
 
 void HistoryDialog::keyPressEvent(QKeyEvent *event)

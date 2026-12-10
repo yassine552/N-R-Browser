@@ -74,16 +74,31 @@ struct Palette
 namespace Metrics
 {
 constexpr int TabRowHeight = 38;        // one tab strip incl. padding
-constexpr int NavRowHeight = 46;        // navigation row incl. padding
+constexpr int NavRowHeight = 46;        // navigation row incl. padding ("comfortable")
 constexpr int BookmarksRowHeight = 34;
-constexpr int ControlHeight = 32;       // buttons / address field content
-constexpr int IconSize = 18;            // toolbar icons
+constexpr int ControlHeight = 32;       // buttons / address field content ("comfortable")
+constexpr int IconSize = 18;            // toolbar icons ("comfortable")
 constexpr int TabIconSize = 16;
 constexpr int TabMinWidth = 92;
 constexpr int TabMaxWidth = 220;
 constexpr int RadiusControl = 6;
 constexpr int RadiusField = 8;
 constexpr int RadiusMenu = 10;
+}
+
+// ---- toolbar density (Settings > Toolbar) -----------------------------------
+// The comfortable values ARE Metrics::NavRowHeight/ControlHeight/IconSize;
+// compact/spacious scale around them. Read from settings with the same
+// deliberate early-binding pattern as the scheme key (Theme resolves
+// before any AppConfig exists; keep the keys in sync with AppConfig).
+namespace Toolbar
+{
+int navRowHeight();   // compact 40 / comfortable 46 / spacious 54
+int controlHeight();  // compact 28 / comfortable 32 / spacious 38
+int iconSize();       // 16 / 18 / 22 (user choice)
+// Address bar corner radius: 8 ("rounded") or controlHeight/2 ("pill").
+int addressRadius();
+void refresh();       // re-read the settings (called from apply())
 }
 
 // ---- scheme ----------------------------------------------------------------
@@ -93,6 +108,25 @@ void setSchemeKey(const QString &key);  // persists + re-applies live
 Scheme scheme();                        // resolved (System -> effective)
 bool isDark();
 const Palette &palette();
+
+// ---- accent ----------------------------------------------------------------
+// The one accent stays subtle by design; users may still pick its hue
+// (Settings > Appearance). Curated set — violet is the NØR default.
+struct AccentOption
+{
+    QString key;    // settings value
+    QString name;   // translatable display name (kept English here;
+                    // SettingsDialog retranslates)
+    QColor dark;    // accent for the dark palette
+    QColor light;   // accent for the light palette
+};
+const QList<AccentOption> &accentOptions();
+QString accentKey();                     // persisted key ("violet" default)
+void setAccentKey(const QString &key);   // persists + re-applies live
+
+// UI font scale (Settings > Appearance): percent of the 9.5pt base.
+int fontScale();
+void setFontScale(int percent);          // persists + re-applies live
 
 // Effective page background: every QWebEnginePage is painted with this so a
 // tab switch never flashes white (Chromium paints the page background

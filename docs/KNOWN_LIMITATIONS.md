@@ -1,20 +1,43 @@
 # Known Limitations
 
-An honest list of what NØR Browser does not (yet) do, updated for the
-verified-integration release. Items resolved during this upgrade are
-listed at the bottom for the record.
+An honest list of what NØR Browser does not (yet) do. Items resolved
+during this upgrade are listed at the bottom for the record.
 
 ## Current limitations
 
-1. **Fingerprinting protection is partial (engine-level limit).** Canvas,
-   WebGL, audio and font fingerprints remain measurable by any site that
-   gets JavaScript to run: Qt WebEngine offers no API to randomize
-   ("farble") those surfaces, so NØR does not pretend to. What IS done:
-   the `QtWebEngine/x.y` User-Agent tag is removed (unified plain-Chromium
-   agent), WebRTC local-interface enumeration is blocked, DNT/GPC signals
-   are sent, and the tracking scripts that perform fingerprinting are
-   blocked by EasyList/EasyPrivacy before they load. See
-   `docs/PRIVACY.md#fingerprinting-what-is-mitigated-and-what-is-not`.
+1. **Fingerprinting protection is partial — honest scope.** The shield
+   now covers **six surfaces** (all verified end-to-end by
+   `--smoke-fingerprint`, 23 checks): canvas readback
+   (toDataURL/toBlob/getImageData, incl. OffscreenCanvas), WebGL
+   `readPixels`, the `WEBGL_debug_renderer_info` GPU strings (hidden,
+   WebGL stays enabled), WebAudio readbacks (AudioBuffer +
+   AnalyserNode, per-site amplitude factor), the navigator hardware
+   hints (`hardwareConcurrency`, `deviceMemory`) and structured local
+   font enumeration (`queryLocalFonts`, denied by default). What
+   remains measurable: CSS font probing against system fonts (unless
+   the Linux font-whitelist option is on), screen metrics via CSS
+   media queries, timezone (unless the UTC experiment is on),
+   languages, platform hints, AudioWorklet internals, and the general
+   WebGL parameter set (`MAX_TEXTURE_SIZE`, …) unless software
+   rendering is on. Known caveats of the shields themselves: a
+   determined script can detect that readback is perturbed (it cannot
+   recover the raw values); scripts running in dedicated *workers*
+   (WorkerNavigator, OffscreenCanvas in workers, AudioWorklet) see the
+   true values — user scripts cannot reach worker contexts, an
+   engine-level capability only a Chromium fork would give; readbacks
+   through WebGL pixel-buffer objects are not covered; on the very
+   first navigation of a freshly created tab the wrappers may land
+   through the post-load safety net rather than at document creation
+   (main frame only in that case). NØR is not fingerprint-proof and
+   does not claim to be. Also still done: the `QtWebEngine/x.y`
+   User-Agent tag is removed (and the Sec-CH-UA client hints are kept
+   consistent with the User-Agent by the request interceptor), WebRTC
+   local-interface enumeration is blocked, DNT/GPC signals are sent,
+   and tracking scripts are blocked by EasyList/EasyPrivacy before
+   they load. See
+   `docs/PRIVACY.md#fingerprinting-what-is-mitigated-and-what-is-not`
+   and `docs/NOR_Fingerprinting_Research_Report.pdf` for the
+   source-verified study behind every technique.
 2. **Cosmetic filtering: CSS-only, no scriptlets.** Filter-list
    scriptlets (`##^script:...`, `$redirect=...`, `injected_script`
    resources) are intentionally never executed — that would run
@@ -63,9 +86,86 @@ listed at the bottom for the record.
     cookie filter applies browser-wide (matching what Chromium does with
     its own third-party-cookie setting); there is no per-site exception
     UI for cookies yet.
+13. **Translation is dynamic-content-unaware.** A full-page translation
+    pass snapshots the text nodes present at translate time; content
+    added afterwards (infinite scroll, SPA route changes) stays in the
+    original language until you translate again. Images of text, canvas
+    content and videos are never translated. Translating inherently
+    sends the page's text to the configured service (see
+    `docs/TRANSLATION.md`); use a local LibreTranslate instance to keep
+    it on-device. Public instance availability and translation quality
+    are outside NØR's control.
+14. **Translation requires a configured service.** NØR deliberately
+    ships no default endpoint and no offline model (offline neural
+    translation such as Bergamot would add hundreds of MB of models and
+    a separate engine integration). Until a service is configured the
+    feature refuses with an actionable message.
+15. **Toolbar customization covers the optional buttons.** Back,
+    forward, reload and the menu cannot be hidden or reordered (they are
+    the core navigation set); density and icon size offer three steps
+    each. The bookmarks bar remains a single row.
+16. **Rendering diagnostics on software-GPU sessions.** QA observed
+    `Compositor returned null texture` on the console in some sessions.
+    v1.2 investigation: the string lives inside `libQt6WebEngineCore`
+    (Qt WebEngine 6.8.2, `render_widget_host_view_qt_delegate_client.cpp`
+    — Chromium's compositor answered a frame readback request with an
+    empty shared-texture mailbox). It is emitted by Qt, not by NØR code,
+    and is triggered by environment combinations (software GPUs /
+    Xvfb / Wayland sessions without DMA-BUF sharing) rather than by any
+    navigable page. In the verified test matrix (Xvfb + llvmpipe with
+    the GPU process running: 18 dispatched smoke modes, 131 checks,
+    including accelerated canvas `toDataURL`/`getImageData`/WebGL
+    `readPixels` round-trips in `--smoke-fingerprint`) the message does
+    not occur and every rendering path works. Because the evidence does
+    not support a code defect, v1.2 deliberately does NOT disable GPU
+    acceleration globally (that would kill WebGL — this Qt build ships
+    no SwiftShader — and would ignore Windows compatibility). Users on
+    affected setups can flip the existing, targeted "Software rendering"
+    option (Settings → Privacy & Security, applies `--disable-gpu` on
+    restart); WebGL-dependent fingerprinting surfaces also fall back as
+    documented in `docs/PRIVACY.md`.
 
 ## Resolved in this release (for the record)
 
+- ✅ **Tab management (v1.2).** Every tab now has a real X close button
+  (a `QToolButton` placed in the tab bar's right slot — the QTabBar
+  close-button subcontrol could not be styled without turning
+  invisible), middle-click closes a tab (or opens one on the empty
+  strip), `Ctrl+T` / `Ctrl+W` / `Ctrl+Shift+T` (reopen stack of 10)
+  work everywhere, closing selects the right neighbor, closing the
+  last tab closes the window but never the application, and close
+  buttons are explicitly freed on tab removal (QTabBar does not delete
+  tab widgets itself). Verified by the new `--smoke-tabs` E2E mode
+  (12 checks over real mouse/key events) — see also the
+  `tabs/js-console-clean` guarantee.
+- ✅ **JavaScript console observability (v1.2).** Every page error and
+  warning is surfaced on stderr with a `JSCONSOLE` prefix
+  (`NOR_JS_CONSOLE=verbose` adds info/log). The `--smoke-console` E2E
+  mode pins the contract with a real-jQuery legacy fixture: the
+  site-side `$.isArray` / `.selectmenu` errors (obsolete APIs on
+  jQuery 4.x) must be surfaced — never swallowed — while the page's
+  native fallbacks keep working, and NØR's own `nor://newtab` stays
+  error-free.
+- ✅ **Restart persistence E2E (v1.2).** The `--smoke-persist`
+  seed/verify pair drives the real New Tab page UI to pin a shortcut
+  and choose a background, restarts the browser process on the same
+  profile home, and asserts both survived.
+- ✅ **The newtab title-sync flake.** The pre-existing deterministic
+  title-sync failure in `--smoke-newtab` no longer reproduces; the
+  four title-sync checks (loaded / newtab / switch-back / failed-load)
+  pass as part of the 18-check newtab matrix.
+- ✅ **Settings Center.** The old 4-tab dialog became a full sidebar
+  settings page (General / Appearance / Search / Privacy & Security /
+  Permissions / Performance / Downloads / Languages / About) with
+  settings search, restore defaults, per-site permission and privacy
+  exceptions, clear descriptions and restart-required indicators —
+  every control wired to `AppConfig`, covered by `tst_settings`.
+- ✅ **WebAudio / navigator / local-font fingerprinting** (research
+  phases 1–3a) shipped on by default; per-site fingerprint exceptions
+  (phase-3 compatibility hatch) shipped; WebGL 2 reduction, letterboxing,
+  software rendering, UTC mode and the Linux font whitelist shipped as
+  off-by-default options (`tst_chromiumflags`, `tst_fingerprint`,
+  `--smoke-fingerprint` phases 4–5, `--smoke-webgl2`).
 - ✅ v1.1 #1 *EasyPrivacy was silently discarded as "implausible content"*
   → the download validator now recognizes bare URL-substring rules
   ("-tracker.", ".beacon.min.js", "&ev=PageView&"…) that dominate

@@ -20,7 +20,33 @@ with your data.
   `easylist.to` directly (filter-list updater user agent, no cookies,
   no identifiers) and only when automatic updates are enabled.
 - The **new-tab shortcuts** are a static curated list plus "frequently
-  visited" tiles computed from your **local** history.
+  visited" tiles computed from your **local** history. Deriving tiles
+  from history can be switched off entirely (Settings → Appearance:
+  "Base shortcuts on browsing history" — only pinned shortcuts remain).
+
+## Translation (explicit, bring-your-own-service)
+
+Page and selection translation are **opt-in per action** and powered by
+a **service you configure** (see `docs/TRANSLATION.md`):
+
+- **No default endpoint.** Until you configure one, the feature is inert
+  and nothing is ever sent.
+- **Text leaves the device only when you explicitly click Translate**
+  (or change the target language of the selection popup). The optional
+  "offer to translate" prompt reads only the page's declared `lang`
+  attribute — no detection request, no page content — and still needs
+  your click.
+- **HTTPS enforced with default certificate validation**; plain `http`
+  is accepted only for `localhost`/loopback (local self-hosted
+  instances). No API key is ever hardcoded; yours is stored only in the
+  local settings file and sent only to the service you configured.
+- **Translation history is metadata only:** the page address (query
+  string stripped) and the language pair, capped at 100 entries, kept
+  locally, clearable and disable-able. Pages translated in private
+  windows are never recorded.
+- Recommended for maximum privacy: run LibreTranslate locally
+  (`http://localhost:5000`) — every translated byte then stays on your
+  machine.
 
 ## Privacy hardening (Settings → Privacy)
 
@@ -75,13 +101,85 @@ Honest assessment (see also `docs/KNOWN_LIMITATIONS.md`):
   enumeration; hyperlink-audit beacons; a large share of the tracking
   scripts that would run fingerprinting code in the first place
   (EasyList + EasyPrivacy block the loader before it executes).
-- **NOT mitigated (a Chromium hard-fork would be required):** canvas,
-  WebGL, audio and font fingerprints remain measurable by any site that
-  gets its JavaScript to run. Qt WebEngine exposes no API to farble
-  (randomize) those APIs the way Brave/Firefox RFP do. Screen size,
-  timezone, languages and platform hints are likewise reported by the
-  engine. Any browser claiming otherwise on this engine would be
-  lying; NØR prefers to reduce and unify what it honestly can.
+- **Reduced — canvas readback farbling (this release):** every canvas
+  readback (`toDataURL`, `toBlob`, `getImageData`, including
+  `OffscreenCanvas`) receives deterministic, visually imperceptible
+  noise (at most 24 single-channel values change by exactly 1). The
+  per-session seed and the profile key material are generated natively
+  in C++; the per-site key is computed inside the page at runtime from
+  the frame's hostname, so the injected script is identical for every
+  site. The same content read twice in one session yields the same
+  result, so ordinary websites keep working; the result changes across
+  sessions, across sites and in private windows, so a canvas hash cannot
+  link sessions. Cross-origin ("tainted") canvases keep throwing their
+  security errors — only successful readbacks are perturbed.
+- **Reduced — WebGL masking (this release):** the
+  `WEBGL_debug_renderer_info` extension (unmasked GPU vendor/renderer
+  strings, e.g. `ANGLE (Intel, Mesa Intel HD Graphics …)`) is hidden —
+  `getExtension()` returns `null` and the extension is absent from
+  `getSupportedExtensions()`, exactly like browsers that never shipped
+  it. Nothing is faked: WebGL itself stays fully enabled, all GL
+  parameters keep their real values, and `readPixels` gets the same
+  deterministic noise as canvas readback (tiny picking-style reads
+  under 16 pixels stay bit-exact).
+- **Reduced — WebAudio farbling (this release):** every
+  `AudioBuffer.getChannelData`/`copyFromChannel` readback and the
+  `AnalyserNode` frequency/time-domain readouts are multiplied by a
+  per-site, per-session amplitude factor in `[0.999, 1.000)` — the same
+  model Brave ships to every user at its default level. The worst-case
+  change is a -0.1% amplitude shift (inaudible; playback keeps working,
+  the live-view contract of `getChannelData` is preserved by scaling
+  each buffer exactly once), but the exact float samples of an
+  oscillator-plus-compressor render stop hashing to a machine-specific
+  value. Deterministic within a session on one site; different across
+  sites, sessions and private windows (verified end-to-end).
+- **Reduced — navigator hardware hints (this release):**
+  `navigator.hardwareConcurrency` is clamped into `[4, real]` (machines
+  with 4 or fewer threads stay truthful) and `navigator.deviceMemory`
+  reports a value from `{2, 4, 8, 16, 32}` GB never above the truth —
+  both derived deterministically from the per-site key, so they are
+  stable within a session and useless as cross-site identifiers.
+  Dedicated workers expose the true values (documented limitation).
+- **Reduced — local font enumeration (this release):** the Local Font
+  Access permission (`queryLocalFonts()`) is **denied by default,
+  without a prompt** — the structured installed-font list never reaches
+  a page unless you explicitly switch a site to Allow in
+  Settings → Permissions. CSS font probing is unaffected (opt-in
+  mitigations below).
+- **Optional — font whitelist (Linux, off by default, restart):** a
+  fontconfig profile hides *user-installed* font collections
+  (`~/.fonts`, `~/.local/share/fonts`) from the browser while keeping
+  every system font and all rendering settings — the classic
+  font-probing entropy (rare personal fonts) disappears, web fonts and
+  normal rendering are untouched.
+- **Optional — strict WebGL (off by default, restart):** disables
+  WebGL 2 while keeping WebGL 1 enabled (Tor Browser's browser-wide
+  posture) — removes the WebGL 2 surface including its extra parameters.
+- **Experimental (each off by default):** letterboxing (the page
+  viewport is padded so its size snaps to 200×100 buckets — Tor's
+  technique as pure application layout; suspended automatically in
+  fullscreen), software rendering (`--disable-gpu`, uniform but slower)
+  and UTC timezone (`TZ=UTC`, Linux; download timestamps follow UTC).
+- **Per-site escape hatch:** every fingerprint protection can be
+  disabled for individual sites (Settings → Privacy → “Sites exempt
+  from fingerprint protection”) — the compatibility hatch Brave and
+  Firefox also ship; an exempted site gets no shield script at all.
+- **NOT mitigated (a Chromium hard-fork would be required):**
+  AudioWorklet internals, CSS font-probing against system fonts (unless
+  the Linux font whitelist is on), screen size via CSS media queries,
+  timezone (unless the UTC experiment is on), languages and platform
+  hints remain measurable by any site that gets its JavaScript to run;
+  the general WebGL parameter set (`MAX_TEXTURE_SIZE`, precision
+  formats, …) still reflects the real GPU (unless software rendering is
+  on). The shields are also *detectable* — a determined script can tell
+  that readback is perturbed (as with every farbling browser); it
+  cannot, however, recover the unperturbed values, and the perturbation
+  itself changes per site, per session and in private windows. NØR is
+  not fingerprint-proof and does not claim to be; it reduces and
+  destabilizes what can be measured, within the limits of the engine it
+  is built on. The design follows the source-verified study in
+  `docs/NOR_Fingerprinting_Research_Report.pdf` (Brave/Firefox/Tor
+  mechanisms reimplemented, no upstream code copied).
 
 ## Data deletion
 

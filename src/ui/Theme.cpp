@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The NØR Browser authors
-#include "Theme.h"
+#include <ui/Theme.h>
 
-#include "Translucency.h"
+#include <ui/Translucency.h>
 
 #include <QApplication>
 #include <QFile>
@@ -20,6 +20,46 @@ static const char *kSchemeKey = "ui/theme";
 namespace {
 constexpr qreal kHeaderAlpha = 0.96;   // translucency when a compositor runs
 
+struct AccentSpec
+{
+    const char *key;
+    const char *name;
+    QRgb dark;     // accent for the dark palette
+    QRgb light;    // accent for the light palette
+};
+// Curated accents (Settings > Appearance). All chosen for AA contrast on
+// both graphite and paper surfaces; violet is the shipped default.
+const AccentSpec kAccents[] = {
+    { "violet",   "N\u00d8R violet", 0xff8b5cf6, 0xff7442e8 },
+    { "blue",     "Cobalt blue",   0xff4f7df9, 0xff2f5fd0 },
+    { "teal",     "Teal",          0xff2fb8a6, 0xff0f8a7a },
+    { "rose",     "Rose",          0xfff0567b, 0xffd02957 },
+    { "amber",    "Amber",         0xffe0a13c, 0xffc07d12 },
+    { "graphite", "Graphite",      0xff9aa0ab, 0xff5a6070 },
+};
+constexpr int kAccentCount = sizeof(kAccents) / sizeof(kAccents[0]);
+
+const AccentSpec *accentSpecForKey(const QString &key)
+{
+    for (int i = 0; i < kAccentCount; ++i)
+        if (QLatin1String(kAccents[i].key) == key)
+            return &kAccents[i];
+    return &kAccents[0];
+}
+
+// Re-derives the accent family (hover/dim/text) from one base color, the
+// same relationships makeDark/makeLight encode for the default violet.
+void applyAccent(Theme::Palette &p, const QColor &accent, bool dark)
+{
+    p.accent = accent;
+    p.accentHover = dark ? accent.lighter(110) : accent.darker(110);
+    p.accentDim = QColor(accent.red(), accent.green(), accent.blue(),
+                         dark ? 82 : 64);
+    // A readable "accent-colored text": lighter on dark surfaces, deeper
+    // on light ones.
+    p.accentText = dark ? accent.lighter(128) : accent.darker(118);
+}
+
 Theme::Palette makeDark()
 {
     Theme::Palette p;
@@ -36,11 +76,8 @@ Theme::Palette makeDark()
     p.textMuted   = QColor(0x6d, 0x71, 0x78);
     p.line        = QColor(255, 255, 255, 20);      // ~8%
     p.lineStrong  = QColor(255, 255, 255, 36);      // ~14%
-    // The one accent: NØR violet.
-    p.accent      = QColor(0x8b, 0x5c, 0xf6);
-    p.accentHover = QColor(0x9b, 0x76, 0xf8);
-    p.accentDim   = QColor(139, 92, 246, 82);       // ~32%
-    p.accentText  = QColor(0xc3, 0xb1, 0xff);
+    // The one accent: NØR violet (replaced by the user's choice below).
+    applyAccent(p, QColor(0x8b, 0x5c, 0xf6), true);
     p.danger      = QColor(0xe0, 0x6c, 0x75);
     p.icon        = QColor(0xc5, 0xc9, 0xd1);
     p.iconActive  = QColor(0xf1, 0xf2, 0xf6);
@@ -62,11 +99,9 @@ Theme::Palette makeLight()
     p.textMuted   = QColor(0x84, 0x86, 0x8c);
     p.line        = QColor(0, 0, 0, 26);            // ~10%
     p.lineStrong  = QColor(0, 0, 0, 41);            // ~16%
-    // Deeper violet keeps AA contrast on white surfaces.
-    p.accent      = QColor(0x74, 0x42, 0xe8);
-    p.accentHover = QColor(0x63, 0x36, 0xd2);
-    p.accentDim   = QColor(116, 66, 232, 64);
-    p.accentText  = QColor(0x63, 0x36, 0xd2);
+    // Deeper violet keeps AA contrast on white surfaces (replaced by the
+    // user's choice below).
+    applyAccent(p, QColor(0x74, 0x42, 0xe8), false);
     p.danger      = QColor(0xc6, 0x38, 0x3f);
     p.icon        = QColor(0x45, 0x48, 0x4e);
     p.iconActive  = QColor(0x1d, 0x1e, 0x22);
@@ -105,6 +140,66 @@ Palette s_dark = makeDark();
 Palette s_light = makeLight();
 Scheme s_forced = Scheme::System;
 bool s_resolved = false;
+bool s_accentApplied = false;
+} // namespace
+
+namespace Toolbar
+{
+namespace {
+int s_navRow = 0;
+int s_ctrl = 0;
+int s_icon = 0;
+int s_addressRadius = 0;
+} // namespace
+
+void refresh()
+{
+    // Keys duplicated from AppConfig (same deliberate pattern as the
+    // scheme key above — see the note in Theme.h).
+    QSettings settings;
+    const QString density = settings.value(QStringLiteral("ui/toolbarDensity"),
+                                            QStringLiteral("comfortable")).toString();
+    if (density == QLatin1String("compact")) {
+        s_navRow = 40;
+        s_ctrl = 28;
+    } else if (density == QLatin1String("spacious")) {
+        s_navRow = 54;
+        s_ctrl = 38;
+    } else {
+        s_navRow = Metrics::NavRowHeight;
+        s_ctrl = Metrics::ControlHeight;
+    }
+    const int icon = settings.value(QStringLiteral("ui/toolbarIconSize"),
+                                     Metrics::IconSize).toInt();
+    s_icon = (icon == 16 || icon == 22) ? icon : Metrics::IconSize;
+    const QString addressStyle = settings.value(QStringLiteral("ui/addressBarStyle"),
+                                                 QStringLiteral("rounded")).toString();
+    s_addressRadius = addressStyle == QLatin1String("pill")
+                          ? s_ctrl / 2 : Metrics::RadiusField;
+}
+
+int navRowHeight() { if (!s_navRow) refresh(); return s_navRow; }
+int controlHeight() { if (!s_ctrl) refresh(); return s_ctrl; }
+int iconSize() { if (!s_icon) refresh(); return s_icon; }
+int addressRadius() { if (!s_addressRadius) refresh(); return s_addressRadius; }
+} // namespace Toolbar
+
+namespace {
+
+// Re-derives the accent family on both palettes from the persisted
+// choice (once per process; setAccentKey re-runs it explicitly).
+void applyUserAccentOnce()
+{
+    if (s_accentApplied)
+        return;
+    s_accentApplied = true;
+    QSettings settings;
+    const AccentSpec *spec = accentSpecForKey(
+        settings.value(QStringLiteral("ui/accentColor"),
+                       QStringLiteral("violet")).toString());
+    applyAccent(s_dark, QColor(spec->dark), true);
+    applyAccent(s_light, QColor(spec->light), false);
+}
 } // namespace
 
 QString schemeKey()
@@ -140,7 +235,59 @@ Scheme scheme()
 
 bool isDark() { return scheme() == Scheme::Dark; }
 
-const Palette &palette() { return isDark() ? s_dark : s_light; }
+const Palette &palette()
+{
+    applyUserAccentOnce();
+    return isDark() ? s_dark : s_light;
+}
+
+const QList<AccentOption> &accentOptions()
+{
+    static const QList<AccentOption> options = [] {
+        QList<AccentOption> list;
+        for (int i = 0; i < kAccentCount; ++i)
+            list.append(AccentOption{ QString::fromLatin1(kAccents[i].key),
+                                      QString::fromUtf8(kAccents[i].name),
+                                      QColor(kAccents[i].dark),
+                                      QColor(kAccents[i].light) });
+        return list;
+    }();
+    return options;
+}
+
+QString accentKey()
+{
+    QSettings settings;
+    return accentSpecForKey(settings.value(QStringLiteral("ui/accentColor"),
+                                            QStringLiteral("violet")).toString())->key;
+}
+
+void setAccentKey(const QString &key)
+{
+    const AccentSpec *spec = accentSpecForKey(key);
+    QSettings settings;
+    settings.setValue(QStringLiteral("ui/accentColor"),
+                      QString::fromLatin1(spec->key));
+    settings.sync();
+    applyAccent(s_dark, QColor(spec->dark), true);
+    applyAccent(s_light, QColor(spec->light), false);
+    s_accentApplied = true;
+    apply();            // live re-style of every window
+}
+
+int fontScale()
+{
+    QSettings settings;
+    return qBound(85, settings.value(QStringLiteral("ui/fontScale"), 100).toInt(), 130);
+}
+
+void setFontScale(int percent)
+{
+    QSettings settings;
+    settings.setValue(QStringLiteral("ui/fontScale"), qBound(85, percent, 130));
+    settings.sync();
+    apply();
+}
 
 QColor webBackground()
 {
@@ -214,10 +361,12 @@ void applyStyleSheet()
     qss.replace("%SEL_BG%", argb(p.accentDim));
     qss.replace("%SEL_FG%", rgba(p.text));
     // --- metrics -----------------------------------------------------------------
+    Toolbar::refresh();
     qss.replace("%TAB_ROW%", QString::number(Metrics::TabRowHeight));
-    qss.replace("%NAV_ROW%", QString::number(Metrics::NavRowHeight));
-    qss.replace("%CTRL_H%", QString::number(Metrics::ControlHeight));
-    qss.replace("%ICON%", QString::number(Metrics::IconSize));
+    qss.replace("%NAV_ROW%", QString::number(Toolbar::navRowHeight()));
+    qss.replace("%CTRL_H%", QString::number(Toolbar::controlHeight()));
+    qss.replace("%ICON%", QString::number(Toolbar::iconSize()));
+    qss.replace("%ADDR_RADIUS%", QString::number(Toolbar::addressRadius()));
     qss.replace("%R_CTRL%", QString::number(Metrics::RadiusControl));
     qss.replace("%R_FIELD%", QString::number(Metrics::RadiusField));
     qss.replace("%R_MENU%", QString::number(Metrics::RadiusMenu));
@@ -235,11 +384,13 @@ void apply()
     applyStyleSheet();
 
     // One family, clear in EN/FR/AR (Noto Sans + Arabic fallback bundled).
+    // The point size follows the user's UI font scale (Settings >
+    // Appearance), clamped to a readable range.
     QFont font = qApp->font();
     font.setFamilies({ QStringLiteral("Noto Sans"), QStringLiteral("Noto Sans Arabic"),
                        QStringLiteral("Noto Sans SC"), QStringLiteral("DejaVu Sans"),
                        QStringLiteral("Segoe UI") });
-    font.setPointSizeF(9.5);
+    font.setPointSizeF(9.5 * fontScale() / 100.0);
     qApp->setFont(font);
 }
 

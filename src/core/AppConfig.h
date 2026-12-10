@@ -94,6 +94,57 @@ public:
     // Default: on.
     bool webrtcPublicIpOnly() const;
     void setWebrtcPublicIpOnly(bool restrict);
+    // Canvas fingerprinting protection: deterministic, visually
+    // imperceptible noise on every canvas readback (toDataURL, toBlob,
+    // getImageData), keyed per session and per site. Default: on.
+    bool canvasReadbackProtection() const;
+    void setCanvasReadbackProtection(bool enabled);
+    // WebGL fingerprinting protection: hide the WEBGL_debug_renderer_info
+    // extension (unmasked GPU vendor/renderer strings) and perturb WebGL
+    // readPixels. WebGL itself stays fully enabled. Default: on.
+    bool webglFingerprintProtection() const;
+    void setWebglFingerprintProtection(bool enabled);
+    // WebAudio fingerprinting protection: per-site, per-session amplitude
+    // factor in [0.999, 1.000) on AudioBuffer and AnalyserNode readbacks
+    // (Brave's default-level model). Playback is preserved. Default: on.
+    bool audioFingerprintProtection() const;
+    void setAudioFingerprintProtection(bool enabled);
+    // Navigator hardware-hint clamping: hardwareConcurrency into [4, real],
+    // deviceMemory to {2,4,8,16,32} GB not above the truth, derived from
+    // the per-site key (main thread only; workers keep the true values).
+    // Default: on.
+    bool navigatorClampProtection() const;
+    void setNavigatorClampProtection(bool enabled);
+    // Deny the Local Font Access permission (queryLocalFonts) by default
+    // — no prompt, plain denial; per-site "Allow" remains possible via
+    // Settings > Permissions. Default: on.
+    bool denyLocalFontEnumeration() const;
+    void setDenyLocalFontEnumeration(bool deny);
+    // Linux-only, restart required: restrict fontconfig to system-installed
+    // fonts (user-installed font collections stay visible to the desktop,
+    // hidden from the browser's font enumeration). Default: off.
+    bool fontWhitelistEnabled() const;
+    void setFontWhitelistEnabled(bool enabled);
+    // Reduce the WebGL surface: disable WebGL 2 while keeping WebGL 1
+    // enabled (Tor Browser's browser-wide posture). Restart required.
+    // Default: off.
+    bool disableWebgl2() const;
+    void setDisableWebgl2(bool disabled);
+    // Experimental (each off by default):
+    //  - letterboxing: round the page viewport to 200x100 buckets (live).
+    bool letterboxingEnabled() const;
+    void setLetterboxingEnabled(bool enabled);
+    //  - uniform software rendering via --disable-gpu (restart required).
+    bool softwareRenderingEnabled() const;
+    void setSoftwareRenderingEnabled(bool enabled);
+    //  - report UTC everywhere via TZ (restart required, Linux only; the
+    //    browser UI has no clock, but pages and downloads timestamps change).
+    bool utcTimezoneEnabled() const;
+    void setUtcTimezoneEnabled(bool enabled);
+    // Sites exempt from ALL fingerprint shielding (the compatibility
+    // escape hatch; matches host or any subdomain).
+    QStringList fingerprintExceptions() const;
+    void setFingerprintExceptions(const QStringList &hosts);
 
     // ---- search ----------------------------------------------------------
     QString searchEnginesJson() const;           // [{"name":..,"url":..}]
@@ -108,7 +159,7 @@ public:
     void removePermission(const QString &origin);
     QStringList permissionOrigins() const;
 
-    // ---- ui ---------------------------------------------------------------
+    // ---- ui ----------------------------------------------------------------
     bool bookmarksBarVisible() const;            // default: true
     void setBookmarksBarVisible(bool visible);
     // Appearance: "system" (recommended, default), "dark", "light".
@@ -116,6 +167,16 @@ public:
     // AppConfig instance exists) — keep the key in sync.
     QString uiTheme() const;                     // default: "system"
     void setUiTheme(const QString &theme);
+    // Accent color key: "violet" (default), "blue", "teal", "rose",
+    // "amber", "graphite".
+    QString accentColor() const;
+    void setAccentColor(const QString &key);
+    // UI font scale in percent, 85..130 (100 = 9.5pt base). Applied live.
+    int uiFontScale() const;
+    void setUiFontScale(int percent);
+    // Startup behavior: "newtab" (default) or "homepage".
+    QString startBehavior() const;
+    void setStartBehavior(const QString &mode);
     QByteArray windowGeometry() const;
     void setWindowGeometry(const QByteArray &geometry);
 
@@ -134,11 +195,79 @@ public:
     void setNewTabSearchOpacity(int percent);
     bool newTabShowTopSites() const;                  // default: true
     void setNewTabShowTopSites(bool show);
+    // Number of Most Visited shortcuts on the New Tab page, 8..24
+    // (default 12). Layout adapts automatically.
+    int newTabTopSitesCount() const;
+    void setNewTabTopSitesCount(int count);
+    // Derive Most Visited shortcuts from browsing history (default: true).
+    // When off, only pinned shortcuts appear — nothing is derived from
+    // history at all.
+    bool newTabTopSitesFromHistory() const;
+    void setNewTabTopSitesFromHistory(bool fromHistory);
+    // Background image fit: "cover" (default), "contain", "tile".
+    QString newTabBackgroundFit() const;
+    void setNewTabBackgroundFit(const QString &fit);
+    // Background anchor for cover/contain: "center" (default), "top",
+    // "bottom".
+    QString newTabBackgroundPosition() const;
+    void setNewTabBackgroundPosition(const QString &position);
+    // Pick a fresh random background on every New Tab (default: false).
+    bool newTabBackgroundRandomEach() const;
+    void setNewTabBackgroundRandomEach(bool randomEach);
     // Reset every New Tab customization to the shipped defaults.
     void resetNewTabCustomization();
 
+    // ---- Translation -------------------------------------------------------
+    // Base URL of a LibreTranslate-compatible service ("" = not configured;
+    // nothing is ever sent anywhere in that state). Plain HTTP is only
+    // allowed for loopback hosts (locally self-hosted instances).
+    QString translationEndpoint() const;
+    void setTranslationEndpoint(const QString &url);
+    // Optional API key for the configured service, stored only in the
+    // local settings file. Never hardcoded, never sent anywhere else.
+    QString translationApiKey() const;
+    void setTranslationApiKey(const QString &key);
+    // Preferred target language code ("" = follow the UI language).
+    QString translationTargetLanguage() const;
+    void setTranslationTargetLanguage(const QString &code);
+    // Offer to translate pages that appear to be in another language
+    // (default: false — an explicit click is always required before any
+    // text leaves the device).
+    bool translationOfferPages() const;
+    void setTranslationOfferPages(bool offer);
+    // Keep translation history (URL + language pair only, never page text).
+    bool translationKeepHistory() const;
+    void setTranslationKeepHistory(bool keep);
+    // JSON array of {url, from, to, t} entries (see TranslationService).
+    QString translationHistory() const;
+    void setTranslationHistory(const QString &json);
+
+    // ---- Toolbar customization ----------------------------------------------
+    // Density: "compact", "comfortable" (default), "spacious".
+    QString toolbarDensity() const;
+    void setToolbarDensity(const QString &density);
+    // Toolbar icon size in px: 16, 18 (default) or 22.
+    int toolbarIconSize() const;
+    void setToolbarIconSize(int size);
+    // Address bar placement: "centered" (default, classic NØR) or "left".
+    QString toolbarLayout() const;
+    void setToolbarLayout(const QString &layout);
+    // Optional trailing buttons, in user order, from {"home","star",
+    // "downloads","translate"}; back/forward/reload/menu are always shown.
+    QStringList toolbarButtons() const;
+    void setToolbarButtons(const QStringList &buttons);
+    // Address bar shape: "rounded" (default) or "pill".
+    QString addressBarStyle() const;
+    void setAddressBarStyle(const QString &style);
+
     void sync();
     QString filePath() const;
+
+    // Restore every setting to its shipped default. Deliberately KEPT
+    // (usability, not preference): the UI language, the window geometry,
+    // per-site permissions and custom filter lists (user data). Everything
+    // else — privacy, appearance, search, new tab, downloads — is reset.
+    void resetToDefaults();
 
 signals:
     // Emitted after any persisted change (emitted once per setter).

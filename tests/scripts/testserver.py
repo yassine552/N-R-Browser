@@ -8,6 +8,7 @@ Serves simple pages with predictable titles and a redirect. The browser's
 
 Usage: python3 tests/scripts/testserver.py [port]
 """
+import json
 import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -84,6 +85,32 @@ class Handler(BaseHTTPRequestHandler):
             self._send(
                 f"<html><head><title>NOR Smoke Target</title>{STYLE}</head>"
                 "<body><h1>Target reached</h1></body></html>")
+        elif path == "/legacy-jquery":
+            # Legacy-site fixture for the JavaScript console E2E mode:
+            # real jQuery 3.7.1 + the two obsolete calls ($.isArray,
+            # .selectmenu) that produce the console errors QA observed
+            # while browsing older websites. See the file header.
+            fixtures = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                   "..", "fixtures", "legacy")
+            with open(os.path.join(fixtures, "legacy-jquery.html"), "rb") as f:
+                payload = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+        elif path == "/assets/jquery-4.1.0.min.js":
+            fixtures = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                   "..", "fixtures", "legacy")
+            with open(os.path.join(fixtures, "jquery-4.1.0.min.js"), "rb") as f:
+                payload = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
         elif path == "/download":
             payload = b"NOR smoke download payload v1\n"
             self.send_response(200)
@@ -253,6 +280,238 @@ class Handler(BaseHTTPRequestHandler):
                 '<iframe id="tp" src="https://127.0.0.1:%d/tp-cookie-set" '
                 'width="10" height="10"></iframe>'
                 "</body></html>" % (self.server.server_address[1] + 1))
+        elif path == "/fingerprint":
+            # Fingerprint-shield self-test page. Runs 250ms after load
+            # (after the browser's late-apply safety net) and reports a
+            # JSON object in window.__nor:
+            #   canvas:   determinism + noise statistics of getImageData
+            #             and of a decoded toDataURL PNG
+            #   webgl:    context usable, debug-renderer extension hidden,
+            #             readPixels determinism/noise, tiny-read exactness
+            #   audio:    copyFromChannel factor bounds + determinism,
+            #             OfflineAudioContext render determinism
+            #   nav:      hardwareConcurrency/deviceMemory stability+shape
+            #   fonts:    queryLocalFonts default-deny probe
+            #   taint:    cross-origin image readback must still throw
+            # The taint image comes from the self-signed TLS listener: a
+            # different origin, so drawing it must taint the canvas.
+            self._send(
+                "<html><head><title>NOR Smoke Fingerprint</title></head>"
+                "<body><script>"
+                "window.__nor={done:false};"
+                "window.__norTaintUrl='https://127.0.0.1:%d/pixel.png';"
+                "setTimeout(function(){"
+                "var N=window.__nor;"
+                "function audioNavPart(){"
+                " try{"
+                "  var AC=window.OfflineAudioContext"
+                "   ||window.webkitOfflineAudioContext;"
+                "  if(!AC){N.audio='unavailable';navPart();return;}"
+                # (a) manual-buffer copyFromChannel probe: the wrapper
+                # scales every copied sample by the per-site factor in
+                # [0.999, 1.000) — written 0.5s must read back in
+                # [0.4995, 0.5), identically twice.
+                "  var ctxA=new AC(1,4096,44100);"
+                "  var bufA=ctxA.createBuffer(1,512,44100);"
+                "  var w=bufA.getChannelData(0);"
+                "  for(var wi=0;wi<512;wi=wi+1)w[wi]=0.5;"
+                "  var d1=new Float32Array(512);"
+                "  bufA.copyFromChannel(d1,0);"
+                "  var d2=new Float32Array(512);"
+                "  bufA.copyFromChannel(d2,0);"
+                "  var mn=1,mx=0,det=true,scaled=false;"
+                "  for(var di=0;di<512;di=di+1){"
+                "   if(d1[di]!==d2[di])det=false;"
+                "   if(d1[di]<mn)mn=d1[di];"
+                "   if(d1[di]>mx)mx=d1[di];"
+                "   if(d1[di]<0.5)scaled=true;"
+                "  }"
+                "  N.audioCopyDeterministic=det;"
+                "  N.audioCopyScaled=scaled;"
+                "  N.audioCopyMin=mn;N.audioCopyMax=mx;"
+                # (b) the classic fingerprint graph (oscillator through
+                # a compressor) rendered twice: identical sums in-session.
+                "  var render=function(cb){"
+                "   var ctx=new AC(1,5000,44100);"
+                "   var osc=ctx.createOscillator();"
+                "   osc.type='triangle';osc.frequency.value=10000;"
+                "   var comp=ctx.createDynamicsCompressor();"
+                "   comp.threshold.value=-50;comp.knee.value=40;"
+                "   comp.ratio.value=12;comp.attack.value=0;"
+                "   comp.release.value=0.25;"
+                "   osc.connect(comp);comp.connect(ctx.destination);"
+                "   osc.start(0);"
+                "   ctx.startRendering().then(function(rendered){"
+                "    var ch=rendered.getChannelData(0);"
+                "    var sum=0;"
+                "    for(var si=0;si<ch.length;si=si+1)sum=sum+Math.abs(ch[si]);"
+                "    cb(sum);"
+                "   },function(){cb(NaN);});"
+                "  };"
+                "  render(function(sumA){"
+                "   render(function(sumB){"
+                "    N.audioRenderSum=sumA;"
+                "    N.audioRenderDeterministic=(sumA===sumB);"
+                "    navPart();"
+                "   });"
+                "  });"
+                " }catch(eAudio){N.audioError=String(eAudio);navPart();}"
+                "}"
+                "function navPart(){"
+                " try{"
+                "  var hc1=navigator.hardwareConcurrency;"
+                "  var hc2=navigator.hardwareConcurrency;"
+                "  N.navHwConcurrency=hc1;"
+                "  N.navHwStable=(hc1===hc2);"
+                "  N.navHwPlausible=(typeof hc1==='number'&&hc1>=1"
+                "   &&hc1===Math.floor(hc1));"
+                "  var dm=navigator.deviceMemory;"
+                "  N.navDeviceMemory=(dm===undefined)?null:dm;"
+                "  if(typeof dm==='number')"
+                "   N.navMemPlausible=[2,4,8,16,32].indexOf(dm)>=0||dm<2;"
+                "  fontsPart();"
+                " }catch(eNav){N.navError=String(eNav);fontsPart();}"
+                "}"
+                "function fontsPart(){"
+                " try{"
+                "  if(typeof window.queryLocalFonts!=='function')"
+                "   {N.localFonts='unavailable';taintPart();return;}"
+                "  window.queryLocalFonts().then(function(fonts){"
+                "   N.localFonts=(fonts&&fonts.length)?'granted':'granted-empty';"
+                "   taintPart();"
+                "  },function(err){"
+                "   N.localFonts='denied';"
+                "   taintPart();"
+                "  });"
+                " }catch(eF){N.localFonts='error';taintPart();}"
+                "}"
+                "function taintPart(){"
+                " try{"
+                "  var src=window.__norTaintUrl;"
+                "  if(!src){N.taint='unavailable';N.done=true;return;}"
+                "  var im=new Image();"
+                "  im.onload=function(){"
+                "   try{"
+                "    var c4=document.createElement('canvas');"
+                "    c4.width=8;c4.height=8;"
+                "    var x4=c4.getContext('2d');"
+                "    x4.drawImage(im,0,0);"
+                "    try{c4.toDataURL();N.taint='no-throw';}"
+                "    catch(e4){N.taint='throws';}"
+                "    N.done=true;"
+                "   }catch(e5){N.taint='error';N.done=true;}};"
+                "  im.onerror=function(){N.taint='unavailable';N.done=true;};"
+                "  im.src=src;"
+                " }catch(err3){N.taint='error';N.done=true;}"
+                "}"
+                "function webglPart(){"
+                " try{"
+                "  var c3=document.createElement('canvas');"
+                "  c3.width=64;c3.height=64;"
+                "  var gl=c3.getContext('webgl')||c3.getContext('experimental-webgl');"
+                "  if(!gl){N.webgl='unavailable';audioNavPart();return;}"
+                "  N.webgl='ok';"
+                "  N.webglVersion=String(gl.getParameter(gl.VERSION));"
+                "  var ext=gl.getExtension('WEBGL_debug_renderer_info');"
+                "  var sup=gl.getSupportedExtensions()||[];"
+                "  N.debugExtNull=(ext===null||ext===undefined||ext===false);"
+                "  N.debugExtInSupported=sup.indexOf('WEBGL_debug_renderer_info')>=0;"
+                "  N.someOtherExt=sup.length>0;"
+                "  gl.clearColor(0.25,0.5,0.75,1.0);"
+                "  gl.clear(gl.COLOR_BUFFER_BIT);"
+                # Reference from an unperturbed tiny read (reads below 16
+                # pixels stay exact by design), NOT from a hard-coded byte
+                # value: GL float->byte rounding must not matter here.
+                "  var one=new Uint8Array(4);"
+                "  gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,one);"
+                "  var nine=new Uint8Array(36);"
+                "  gl.readPixels(0,0,3,3,gl.RGBA,gl.UNSIGNED_BYTE,nine);"
+                "  var tinyExact=true;"
+                "  for(var q=0;q<9;q++){"
+                "   if(nine[q*4]!==one[0]||nine[q*4+1]!==one[1]"
+                "    ||nine[q*4+2]!==one[2]||nine[q*4+3]!==one[3])"
+                "   {tinyExact=false;break;}}"
+                "  N.tinyReadExact=tinyExact;"
+                "  var p1=new Uint8Array(64*64*4);"
+                "  gl.readPixels(0,0,64,64,gl.RGBA,gl.UNSIGNED_BYTE,p1);"
+                "  var p2=new Uint8Array(64*64*4);"
+                "  gl.readPixels(0,0,64,64,gl.RGBA,gl.UNSIGNED_BYTE,p2);"
+                "  var rsame=true;"
+                "  for(var i2=0;i2<p1.length;i2++)"
+                "   if(p1[i2]!==p2[i2]){rsame=false;break;}"
+                "  N.readPixelsDeterministic=rsame;"
+                "  var wdev=0,wmax=0,woffs=[];"
+                "  for(var j2=0;j2<p1.length;j2++){"
+                "   var e2=Math.abs(p1[j2]-one[j2&3]);"
+                "   if(e2>0){wdev++;if(e2>wmax)wmax=e2;woffs.push(j2);}}"
+                "  N.webglDevCount=wdev;N.webglMaxDev=wmax;"
+                "  var gl2=c3.getContext('webgl2');"
+                "  if(gl2){N.webgl2Usable=true;"
+                "   N.webgl2DebugExtNull=gl2.getExtension('WEBGL_debug_renderer_info')===null;}"
+                " }catch(err2){N.webglError=String(err2);}"
+                " audioNavPart();"
+                "}"
+                "try{"
+                "  var c=document.createElement('canvas');"
+                "  c.width=300;c.height=150;"
+                "  var ctx=c.getContext('2d',{willReadFrequently:true});"
+                "  ctx.fillStyle='#c0ffee';"
+                "  ctx.fillRect(0,0,300,150);"
+                "  var d1=c.toDataURL(),d2=c.toDataURL();"
+                "  N.canvasDeterministic=(d1===d2);"
+                "  var g1=ctx.getImageData(0,0,300,150);"
+                "  var g2=ctx.getImageData(0,0,300,150);"
+                "  var gsame=g1.data.length===g2.data.length;"
+                "  if(gsame)for(var i=0;i<g1.data.length;i++)"
+                "   if(g1.data[i]!==g2.data[i]){gsame=false;break;}"
+                "  N.getImageDataDeterministic=gsame;"
+                "  var base=[192,255,238,255];"
+                "  var dev=0,maxd=0,offs=[];"
+                "  for(var j=0;j<g1.data.length;j++){"
+                "   var e=Math.abs(g1.data[j]-base[j&3]);"
+                "   if(e>0){dev++;if(e>maxd)maxd=e;offs.push(j);}}"
+                "  N.canvasDevCount=dev;N.canvasMaxDev=maxd;"
+                "  N.canvasOffsets=offs.join(',');"
+                "  var img=new Image();"
+                "  img.onload=function(){"
+                "   try{"
+                "    var c2=document.createElement('canvas');"
+                "    c2.width=300;c2.height=150;"
+                "    var x2=c2.getContext('2d');"
+                "    x2.drawImage(img,0,0);"
+                "    var gg=x2.getImageData(0,0,300,150);"
+                "    var d3=0,m3=0;"
+                "    for(var k=0;k<gg.data.length;k++){"
+                "     var e3=Math.abs(gg.data[k]-base[k&3]);"
+                "     if(e3>0){d3++;if(e3>m3)m3=e3;}}"
+                "    N.encodedDevCount=d3;N.encodedMaxDev=m3;"
+                "    N.encodedDeterministic=(c.toDataURL()===d1);"
+                "    webglPart();"
+                "   }catch(err){N.encodedError=String(err);webglPart();}};"
+                "  img.onerror=function(){N.encodedError='decode-failed';webglPart();};"
+                "  img.src=d1;"
+                " }catch(err){N.canvasError=String(err);webglPart();}"
+                "},250);"
+                "</script></body></html>" % (self.server.server_address[1] + 1))
+        elif path == "/translate-page":
+            # Full-page translation probe: an English page with several
+            # text nodes, one translate="no" island (must stay original),
+            # one <code> block (skipped by design) and a declared lang.
+            self._send(
+                "<html lang=\"en\"><head><title>Translation Smoke Page</title>"
+                + STYLE + "</head><body>"
+                "<h1 id=\"head\">Smoke translation headline</h1>"
+                "<p id=\"para\">This paragraph carries the probe marker.</p>"
+                "<p id=\"keep\"><span translate=\"no\">DO NOT TRANSLATE ME</span></p>"
+                "<pre><code>code stays untouched</code></pre>"
+                "</body></html>")
+        elif path == "/languages":
+            # LibreTranslate-compatible language list.
+            self._send_json([
+                {"code": "en", "name": "English"},
+                {"code": "fr", "name": "French"},
+                {"code": "ar", "name": "Arabic"},
+            ])
         elif path == "/shorts":
             # YouTube-Shorts-like viewport probe: a full-height dark stage
             # with a description panel pinned to the very bottom of the
@@ -283,6 +542,45 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._send("<html><head><title>NOR Smoke 404</title></head>"
                        "<body><h1>Not found</h1></body></html>", code=404)
+
+    def do_POST(self):
+        # LibreTranslate-compatible mock: POST /translate implements the
+        # documented queued-input shape ("q" as an array) and answers an
+        # aligned array plus the detected language. Each segment is echoed
+        # with a marker suffix so the E2E smoke test can verify that the
+        # exact text node made it to the service and back.
+        path = urlparse(self.path).path
+        if path == "/translate":
+            length = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(length) if length else b"{}"
+            try:
+                payload = json.loads(raw.decode("utf-8"))
+            except ValueError:
+                payload = {}
+            q = payload.get("q")
+            target = str(payload.get("target", ""))
+            if isinstance(q, list):
+                out = [str(s) + "-" + target.upper() for s in q]
+            elif isinstance(q, str):
+                out = q + "-" + target.upper()
+            else:
+                self._send_json({"error": "missing q"}, code=400)
+                return
+            self._send_json({
+                "translatedText": out,
+                "detectedLanguage": {"language": "en", "confidence": 0.98},
+            })
+        else:
+            self._send_json({"error": "not found"}, code=404)
+
+    def _send_json(self, obj, code: int = 200):
+        payload = json.dumps(obj).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
 
 
 def main():

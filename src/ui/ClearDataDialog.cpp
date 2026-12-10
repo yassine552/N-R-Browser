@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The NØR Browser authors
-#include "ClearDataDialog.h"
+#include <ui/ClearDataDialog.h>
 
-#include "AdBlockClient.h"
-#include "BrowserApplication.h"
-#include "FaviconStore.h"
-#include "HistoryStore.h"
-#include "Paths.h"
-#include "ProfileManager.h"
-#include "TopSitesStore.h"
+#include <adblock/AdBlockClient.h>
+#include <ui/UiContext.h>
+#include <data/FaviconStore.h>
+#include <data/HistoryStore.h>
+#include <core/Paths.h>
+#include <data/TopSitesStore.h>
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -18,9 +17,9 @@
 
 using namespace std::chrono_literals;
 
-ClearDataDialog::ClearDataDialog(BrowserApplication *app, QWidget *parent)
+ClearDataDialog::ClearDataDialog(const UiContext &services, QWidget *parent)
     : QDialog(parent)
-    , m_app(app)
+    , m_services(services)
 {
     setModal(true);
     setWindowTitle(tr("Clear browsing data"));
@@ -70,23 +69,23 @@ void ClearDataDialog::clearNow()
     QStringList cleared;
 
     if (m_historyCheck->isChecked()) {
-        if (m_app->history()->clearAll()) {
+        if (m_services.history->clearAll()) {
             // Derived-from-history data must go with it: the favicon cache
             // (its host set IS browsing data) and the Top-Sites dismissal
             // list. Explicitly pinned sites survive, like bookmarks.
-            if (m_app->favicons())
-                m_app->favicons()->clearAll();
+            if (m_services.favicons)
+                m_services.favicons->clearAll();
             cleared << tr("history");
         }
     }
     if (m_cookiesCheck->isChecked()) {
-        m_app->profiles()->clearCookiesNow();
-        m_app->adBlock()->resetBlockedTotal();
+        emit clearCookiesRequested();
+        m_services.adBlock->resetBlockedTotal();
         cleared << tr("cookies");
     }
     if (m_cacheCheck->isChecked()) {
-        m_app->profiles()->clearHttpCacheNow();
-        m_app->profiles()->clearVisitedLinksNow();
+        emit clearHttpCacheRequested();
+        emit clearVisitedLinksRequested();
         cleared << tr("cache");
     }
     if (m_storageCheck->isChecked()) {
