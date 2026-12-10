@@ -4,8 +4,8 @@
 // RTL direction, and persistence of the language preference.
 #include <QtTest>
 
-#include "AppConfig.h"
-#include "LanguageManager.h"
+#include <core/AppConfig.h>
+#include <core/LanguageManager.h>
 
 class TestLanguage : public QObject
 {

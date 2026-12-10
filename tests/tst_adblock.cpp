@@ -4,9 +4,9 @@
 // exceptions, options, allowlisting, and client decisions.
 #include <QtTest>
 
-#include "AdBlockClient.h"
-#include "AppConfig.h"
-#include "FilterRule.h"
+#include <adblock/AdBlockClient.h>
+#include <core/AppConfig.h>
+#include <adblock/FilterRule.h>
 
 class TestAdBlock : public QObject
 {
@@ -263,8 +263,20 @@ void TestAdBlock::contentTypeExcludesOthers()
 static std::unique_ptr<AdBlockClient> makeClient(AppConfig *config, const QString &listText)
 {
     QTemporaryFile list;
-    list.open();
-    list.write(listText.toUtf8());
+    if (!list.open()) {
+        // Fail loudly instead of writing to a file we cannot open: a
+        // silent failure would produce an empty/absent list file and the
+        // tests below would "pass" against a client that never loaded
+        // any rules.
+        qWarning("makeClient: could not create a temporary filter list "
+                 "(%s)", qPrintable(list.errorString()));
+        return nullptr;
+    }
+    const qint64 written = list.write(listText.toUtf8());
+    if (written != listText.toUtf8().size()) {
+        qWarning("makeClient: short write to the temporary filter list");
+        return nullptr;
+    }
     list.close();
     config->setCustomFilterLists({ list.fileName() });
     auto client = std::make_unique<AdBlockClient>(*config);
@@ -276,6 +288,7 @@ void TestAdBlock::clientBlocksTracker()
 {
     AppConfig config(m_dir.filePath("a.ini"));
     auto client = makeClient(&config, "||tracker.example^\n");
+    QVERIFY2(client != nullptr, "temporary filter-list file could not be prepared");
     const FilterDecision d = client->decide(QUrl("https://tracker.example/pixel"),
                                              QUrl("https://news.example.org/article"), 0);
     QVERIFY(d.block);
@@ -286,6 +299,7 @@ void TestAdBlock::clientExceptionWhitelists()
 {
     AppConfig config(m_dir.filePath("b.ini"));
     auto client = makeClient(&config, "||cdn.com^\n@@||cdn.com/ok/\n");
+    QVERIFY2(client != nullptr, "temporary filter-list file could not be prepared");
     const FilterDecision blocked = client->decide(QUrl("https://cdn.com/ad.js"),
                                                   QUrl("https://x.org/"), 0);
     QVERIFY(blocked.block);
@@ -299,6 +313,7 @@ void TestAdBlock::clientSiteAllowlist()
     AppConfig config(m_dir.filePath("c.ini"));
     config.setAdBlockAllowlist({ QStringLiteral("friendly.example") });
     auto client = makeClient(&config, "||ads.example^\n");
+    QVERIFY2(client != nullptr, "temporary filter-list file could not be prepared");
     const FilterDecision d = client->decide(QUrl("https://ads.friendly.example/x"),
                                              QUrl("https://friendly.example/"), 0);
     QVERIFY(!d.block);
@@ -313,6 +328,7 @@ void TestAdBlock::clientDisabledBlocksNothing()
     AppConfig config(m_dir.filePath("d.ini"));
     config.setAdBlockEnabled(false);
     auto client = makeClient(&config, "||tracker.example^\n");
+    QVERIFY2(client != nullptr, "temporary filter-list file could not be prepared");
     const FilterDecision d = client->decide(QUrl("https://tracker.example/pixel"),
                                              QUrl("https://x.org/"), 0);
     QVERIFY(!d.block);
@@ -322,6 +338,7 @@ void TestAdBlock::clientCountsBlocked()
 {
     AppConfig config(m_dir.filePath("e.ini"));
     auto client = makeClient(&config, "||tracker.example^\n");
+    QVERIFY2(client != nullptr, "temporary filter-list file could not be prepared");
     QCOMPARE(client->blockedTotal(), 0);
     client->decide(QUrl("https://tracker.example/p"), QUrl("https://x.org/"), 0);
     client->noteBlocked();
@@ -356,6 +373,7 @@ void TestAdBlock::clientCustomList()
                              "example.com##.ad\n"
                              "/banner/\n"
                              "@@||ok.com^\n");
+    QVERIFY2(client != nullptr, "temporary filter-list file could not be prepared");
     QCOMPARE(client->blockRuleCount(), 2);
     QCOMPARE(client->exceptionRuleCount(), 1);
 #ifdef NOR_HAVE_RUST_ADBLOCK

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The NØR Browser authors
-#include "Translucency.h"
+#include <ui/Translucency.h>
 
 #include <QCoreApplication>
 #include <QDebug>

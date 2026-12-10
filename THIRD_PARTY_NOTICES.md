@@ -29,7 +29,15 @@ ICU license). See `docs/DEPENDENCIES.md` for the per-module breakdown
 and binary-distribution obligations.
 
 ## Bundled assets
+## Test fixtures
 
+| Component | Version | Source | License |
+|---|---|---|---|
+| jQuery | 4.1.0 | https://jquery.com/ | MIT |
+
+jQuery is included only as a test fixture for legacy-page compatibility.
+Copyright OpenJS Foundation and other contributors.
+The MIT license text is available at https://jquery.com/license.
 | Asset | Source | License |
 |---|---|---|
 | Noto Sans Arabic (Regular) | Noto project — https://github.com/notofonts (hinted/ttf/NotoSansArabic) | SIL Open Font License 1.1 — full text in `resources/fonts/OFL.txt` |

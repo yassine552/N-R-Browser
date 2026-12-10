@@ -29,6 +29,7 @@
     <file>icons/star.svg</file>
     <file>icons/stop.svg</file>
     <file>icons/tab-new.svg</file>
+    <file>icons/translate.svg</file>
     <file>icons/warning.svg</file>
     <file>backgrounds/nor-aurora.jpg</file>
     <file>backgrounds/nor-nebula.jpg</file>
@@ -38,6 +39,18 @@
     <file>backgrounds/nor-slate.jpg</file>
     <file>backgrounds/nor-dune.jpg</file>
     <file>backgrounds/nor-graphite.jpg</file>
+    <file>backgrounds/nor-obsidian.jpg</file>
+    <file>backgrounds/nor-carbon.jpg</file>
+    <file>backgrounds/nor-fjord.jpg</file>
+    <file>backgrounds/nor-tundra.jpg</file>
+    <file>backgrounds/nor-pine.jpg</file>
+    <file>backgrounds/nor-orbital.jpg</file>
+    <file>backgrounds/nor-facets.jpg</file>
+    <file>backgrounds/nor-evening.jpg</file>
+    <file>backgrounds/nor-morning.jpg</file>
+    <file>backgrounds/nor-violet-tide.jpg</file>
+    <file>backgrounds/nor-amethyst.jpg</file>
+    <file>backgrounds/nor-lilac.jpg</file>
     <file>backgrounds/thumbs/nor-aurora.jpg</file>
     <file>backgrounds/thumbs/nor-nebula.jpg</file>
     <file>backgrounds/thumbs/nor-ridge.jpg</file>
@@ -46,6 +59,18 @@
     <file>backgrounds/thumbs/nor-slate.jpg</file>
     <file>backgrounds/thumbs/nor-dune.jpg</file>
     <file>backgrounds/thumbs/nor-graphite.jpg</file>
+    <file>backgrounds/thumbs/nor-obsidian.jpg</file>
+    <file>backgrounds/thumbs/nor-carbon.jpg</file>
+    <file>backgrounds/thumbs/nor-fjord.jpg</file>
+    <file>backgrounds/thumbs/nor-tundra.jpg</file>
+    <file>backgrounds/thumbs/nor-pine.jpg</file>
+    <file>backgrounds/thumbs/nor-orbital.jpg</file>
+    <file>backgrounds/thumbs/nor-facets.jpg</file>
+    <file>backgrounds/thumbs/nor-evening.jpg</file>
+    <file>backgrounds/thumbs/nor-morning.jpg</file>
+    <file>backgrounds/thumbs/nor-violet-tide.jpg</file>
+    <file>backgrounds/thumbs/nor-amethyst.jpg</file>
+    <file>backgrounds/thumbs/nor-lilac.jpg</file>
     <file>backgrounds/README.md</file>
   </qresource>
 </RCC>

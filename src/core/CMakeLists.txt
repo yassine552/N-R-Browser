@@ -1,22 +1,27 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The NØR Browser authors
-# NorCore: pure-logic library shared by the browser UI and the unit tests.
-# It must NOT depend on QtWebEngine so that the ad-block engine, settings and
-# storage logic can be tested headlessly (QT_QPA_PLATFORM=offscreen).
-
-qt_add_library(NorCore STATIC
-    AppConfig.h
-    AppConfig.cpp
-    PrivacyFilter.h
-    PrivacyFilter.cpp
-    SearchEngines.h
-    SearchEngines.cpp
+# nor-core: foundation services with no WebEngine and no UI dependency.
+qt_add_library(nor-core STATIC
+    Paths.h             Paths.cpp
+    AppConfig.h         AppConfig.cpp
+    ChromiumFlags.h     ChromiumFlags.cpp
+    LanguageManager.h   LanguageManager.cpp
+    SearchEngines.h     SearchEngines.cpp
+    TranslationService.h TranslationService.cpp
+    BackgroundStore.h   BackgroundStore.cpp
 )
 
-target_link_libraries(NorCore
-    PUBLIC Qt6::Core Qt6::Sql
-)
+target_include_directories(nor-core PUBLIC ${NOR_SRC_ROOT})
 
-target_include_directories(NorCore
-    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
+# Developer runs: LanguageManager probes the build tree for fresh .qm
+# files (the installed app uses the compiled-in :/translations resource).
+target_compile_definitions(nor-core PRIVATE NOR_BUILD_TRANSLATIONS_DIR="${CMAKE_BINARY_DIR}")
+
+target_link_libraries(nor-core
+    PUBLIC Qt6::Core Qt6::Gui
+    # .cpp-only users (kept PRIVATE so consumers stay lean):
+    #  TranslationService.cpp -> QNetworkAccessManager  (Qt6::Network)
+    #  BackgroundStore.cpp    -> QImageReader            (Qt6::Gui, above)
+    #  LanguageManager.cpp    -> QApplication/topLevelWidgets (Qt6::Widgets)
+    PRIVATE Qt6::Network Qt6::Widgets
 )

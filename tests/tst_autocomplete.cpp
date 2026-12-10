@@ -6,10 +6,10 @@
 // they can never be suggested).
 #include <QtTest>
 
-#include "AddressBarSuggestions.h"
-#include "AppConfig.h"
-#include "BookmarkStore.h"
-#include "HistoryStore.h"
+#include <ui/AddressBarSuggestions.h>
+#include <core/AppConfig.h>
+#include <data/BookmarkStore.h>
+#include <data/HistoryStore.h>
 
 #include <QTemporaryDir>
 

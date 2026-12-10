@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The NØR Browser authors
-#include "BookmarksDialog.h"
+#include <ui/BookmarksDialog.h>
 
-#include "BookmarkStore.h"
-#include "BrowserApplication.h"
+#include <data/BookmarkStore.h>
+#include <ui/UiContext.h>
 
 #include <QHeaderView>
+#include <QUrl>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTableWidget>
@@ -13,9 +14,9 @@
 
 using namespace std::chrono_literals;
 
-BookmarksDialog::BookmarksDialog(BrowserApplication *app, QWidget *parent)
+BookmarksDialog::BookmarksDialog(const UiContext &services, QWidget *parent)
     : QDialog(parent)
-    , m_app(app)
+    , m_services(services)
 {
     setModal(true);
     setMinimumSize(640, 420);
@@ -48,14 +49,14 @@ BookmarksDialog::BookmarksDialog(BrowserApplication *app, QWidget *parent)
     layout->addWidget(m_table, 1);
     layout->addWidget(buttons);
 
-    connect(m_app->bookmarks(), &BookmarkStore::bookmarksChanged, this, &BookmarksDialog::refresh);
+    connect(m_services.bookmarks, &BookmarkStore::bookmarksChanged, this, &BookmarksDialog::refresh);
     refresh();
 }
 
 void BookmarksDialog::refresh()
 {
     m_loading = true;
-    const QVector<Bookmark> marks = m_app->bookmarks()->bookmarks();
+    const QVector<Bookmark> marks = m_services.bookmarks->bookmarks();
     m_table->setRowCount(marks.size());
     for (int i = 0; i < marks.size(); ++i) {
         auto *title = new QTableWidgetItem(marks.at(i).title);
@@ -70,7 +71,7 @@ void BookmarksDialog::refresh()
 
 void BookmarksDialog::addBookmark()
 {
-    m_app->bookmarks()->addBookmark(tr("New bookmark"), QStringLiteral("https://"));
+    m_services.bookmarks->addBookmark(tr("New bookmark"), QStringLiteral("https://"));
     // The table refreshes through bookmarksChanged; start editing the title.
     const int last = m_table->rowCount() - 1;
     if (last >= 0) {
@@ -85,7 +86,7 @@ void BookmarksDialog::removeSelected()
         return;
     const QTableWidgetItem *item = m_table->item(row, 0);
     const qint64 id = item->data(Qt::UserRole).toLongLong();
-    m_app->bookmarks()->removeBookmark(id);
+    m_services.bookmarks->removeBookmark(id);
 }
 
 void BookmarksDialog::openSelected()
@@ -117,5 +118,5 @@ void BookmarksDialog::onItemChanged(int row, int column)
         refresh();
         return;
     }
-    m_app->bookmarks()->updateBookmark(id, title.trimmed(), url.trimmed());
+    m_services.bookmarks->updateBookmark(id, title.trimmed(), url.trimmed());
 }

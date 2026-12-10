@@ -8,11 +8,11 @@
 // (tests/scripts/testserver.py), started on a free port by this test.
 #include <QtTest>
 
-#include "AdBlockClient.h"
-#include "AdblockBackend.h"
-#include "AppConfig.h"
-#include "FilterListManager.h"
-#include "Paths.h"
+#include <adblock/AdBlockClient.h>
+#include <adblock/AdblockBackend.h>
+#include <core/AppConfig.h>
+#include <adblock/FilterListManager.h>
+#include <core/Paths.h>
 
 #include <QDir>
 #include <QElapsedTimer>
@@ -383,6 +383,17 @@ void TestFilterLists::staleUrlCacheRemoved()
 
 void TestFilterLists::engineCacheSpeedsUpStartup()
 {
+    // The serialized engine cache is an adblock-rust feature: the built-in
+    // C++ fallback engine has no serialization (documented in
+    // docs/ADBLOCK_ENGINE.md), so this scenario cannot run against it.
+    {
+        AppConfig probe(m_dir.filePath("cache-probe.ini"));
+        AdBlockClient probeClient(probe);
+        if (!probeClient.engineCacheSupported())
+            QSKIP("engine cache requires the Rust ad-block backend; the "
+                  "built-in engine (NOR_ADBLOCK_BACKEND=BuiltIn) has no "
+                  "serialization support");
+    }
     removeCachedLists();
     AppConfig config(m_dir.filePath("cache.ini"));
     config.setAdBlockListUrls({ m_baseUrl + "/filterlist/good" });
@@ -424,6 +435,15 @@ void TestFilterLists::engineCacheSpeedsUpStartup()
 
 void TestFilterLists::corruptEngineCacheFallsBack()
 {
+    // Same backend capability check as engineCacheSpeedsUpStartup.
+    {
+        AppConfig probe(m_dir.filePath("badcache-probe.ini"));
+        AdBlockClient probeClient(probe);
+        if (!probeClient.engineCacheSupported())
+            QSKIP("engine cache requires the Rust ad-block backend; the "
+                  "built-in engine (NOR_ADBLOCK_BACKEND=BuiltIn) has no "
+                  "serialization support");
+    }
     removeCachedLists();
     AppConfig config(m_dir.filePath("badcache.ini"));
     config.setAdBlockListUrls({ m_baseUrl + "/filterlist/good" });

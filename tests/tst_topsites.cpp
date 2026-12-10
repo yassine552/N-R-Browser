@@ -6,9 +6,9 @@
 // hostile-host sanitization that guards the cache directory).
 #include <QtTest>
 
-#include "FaviconStore.h"
-#include "HistoryStore.h"
-#include "TopSitesStore.h"
+#include <data/FaviconStore.h>
+#include <data/HistoryStore.h>
+#include <data/TopSitesStore.h>
 
 #include <QColor>
 #include <QDir>
@@ -55,6 +55,13 @@ private slots:
     void removePinHidesByUrl();
     void editDerivedBecomesPin();
     void editReplacesExistingPin();
+
+    // ---- manual order (drag & drop) + history opt-out ----------------------
+    void manualOrderReordersTiles();
+    void manualOrderSurvivesReopen();
+    void manualOrderIgnoresUnknownEntries();
+    void manualOrderRejectsNonWebSchemes();
+    void includeHistoryOffShowsPinsOnly();
 
     // ---- persistence -------------------------------------------------------
     void statePersistsAcrossReopen();
@@ -546,6 +553,104 @@ void TestTopSites::editReplacesExistingPin()
 }
 
 // ---------------------------------------------------- persistence ----
+
+void TestTopSites::manualOrderReordersTiles()
+{
+    QScopedPointer<HistoryStore> h(makeHistory());
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    // Three sites with clearly decreasing scores: a > b > c.
+    seed(h.data(), "https://a.example/", "A", 30, now - 86400);
+    seed(h.data(), "https://b.example/", "B", 20, now - 86400);
+    seed(h.data(), "https://c.example/", "C", 10, now - 86400);
+    TopSitesStore store(h.data(), statePath());
+    QVector<TopSite> top = store.topSites(10);
+    QCOMPARE(top.at(0).host, QStringLiteral("a.example"));
+    QCOMPARE(top.at(1).host, QStringLiteral("b.example"));
+    QCOMPARE(top.at(2).host, QStringLiteral("c.example"));
+
+    // Drag & drop: put C first, A second; B keeps its relative position.
+    QVERIFY(store.setManualOrder(QStringList{
+        QStringLiteral("https://c.example/"),
+        QStringLiteral("https://a.example/")}));
+    top = store.topSites(10);
+    QCOMPARE(top.size(), 3);
+    QCOMPARE(top.at(0).host, QStringLiteral("c.example"));
+    QCOMPARE(top.at(1).host, QStringLiteral("a.example"));
+    QCOMPARE(top.at(2).host, QStringLiteral("b.example"));
+
+    // An empty order restores the default ranking.
+    QVERIFY(store.setManualOrder({}));
+    top = store.topSites(10);
+    QCOMPARE(top.at(0).host, QStringLiteral("a.example"));
+}
+
+void TestTopSites::manualOrderSurvivesReopen()
+{
+    QScopedPointer<HistoryStore> h(makeHistory());
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    seed(h.data(), "https://a.example/", "A", 30, now - 86400);
+    seed(h.data(), "https://b.example/", "B", 20, now - 86400);
+    {
+        TopSitesStore store(h.data(), statePath());
+        store.setManualOrder({ QStringLiteral("https://b.example/"),
+                               QStringLiteral("https://a.example/") });
+    }
+    TopSitesStore reopened(h.data(), statePath());
+    QCOMPARE(reopened.manualOrder(),
+             QStringList({ QStringLiteral("https://b.example/"),
+                           QStringLiteral("https://a.example/") }));
+    const QVector<TopSite> top = reopened.topSites(10);
+    QCOMPARE(top.at(0).host, QStringLiteral("b.example"));
+    QCOMPARE(top.at(1).host, QStringLiteral("a.example"));
+}
+
+void TestTopSites::manualOrderIgnoresUnknownEntries()
+{
+    QScopedPointer<HistoryStore> h(makeHistory());
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    seed(h.data(), "https://a.example/", "A", 30, now - 86400);
+    TopSitesStore store(h.data(), statePath());
+    // Unknown URLs are dropped silently; the known one still applies.
+    QVERIFY(store.setManualOrder({ QStringLiteral("https://never-visited.example/"),
+                                   QStringLiteral("https://a.example/") }));
+    QCOMPARE(store.manualOrder().size(), 2);
+    const QVector<TopSite> top = store.topSites(10);
+    QCOMPARE(top.size(), 1);
+    QCOMPARE(top.at(0).host, QStringLiteral("a.example"));
+}
+
+void TestTopSites::manualOrderRejectsNonWebSchemes()
+{
+    QScopedPointer<HistoryStore> h(makeHistory());
+    TopSitesStore store(h.data(), statePath());
+    QVERIFY(store.setManualOrder({ QStringLiteral("javascript:alert(1)"),
+                                   QStringLiteral("file:///etc/passwd"),
+                                   QStringLiteral("https://ok.example/") }));
+    QCOMPARE(store.manualOrder(),
+             QStringList{ QStringLiteral("https://ok.example/") });
+}
+
+void TestTopSites::includeHistoryOffShowsPinsOnly()
+{
+    QScopedPointer<HistoryStore> h(makeHistory());
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    seed(h.data(), "https://a.example/", "A", 30, now - 86400);
+    seed(h.data(), "https://b.example/", "B", 20, now - 86400);
+    TopSitesStore store(h.data(), statePath());
+    store.pinSite(QUrl(QStringLiteral("https://p.example/")), QStringLiteral("P"));
+    QCOMPARE(store.topSites(10).size(), 3);
+
+    // "Disable frequently visited tracking": derived tiles vanish, pins stay.
+    store.setIncludeHistory(false);
+    const QVector<TopSite> top = store.topSites(10);
+    QCOMPARE(top.size(), 1);
+    QCOMPARE(top.at(0).host, QStringLiteral("p.example"));
+    QVERIFY(top.at(0).pinned);
+
+    // Toggling back restores the derived tiles.
+    store.setIncludeHistory(true);
+    QCOMPARE(store.topSites(10).size(), 3);
+}
 
 void TestTopSites::statePersistsAcrossReopen()
 {

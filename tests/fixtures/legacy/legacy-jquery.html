@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>NOR Legacy jQuery Fixture</title>
+<!--
+SPDX-License-Identifier: GPL-3.0-or-later
+SPDX-FileCopyrightText: 2026 The NØR Browser authors
+
+QA fixture reproducing the two JavaScript console errors observed while
+browsing legacy websites with NØR Browser:
+
+  B) Uncaught TypeError: $.isArray is not a function
+     $.isArray was deprecated in jQuery 3.2 and REMOVED in jQuery 4.0
+     (jQuery 3.x still shipped it — only 4.x throws); pages written for
+     older jQuery still call it on modern jQuery builds.
+  C) Uncaught TypeError: $(...).selectmenu is not a function
+     .selectmenu() is a jQuery UI widget; pages that load only core
+     jQuery (or fail to load jQuery UI) still call it.
+
+The browser-side investigation (v1.2) established that NØR's own pages and
+injected scripts contain no jQuery at all (the New Tab page is plain
+vanilla JavaScript), so these errors can only originate from the visited
+site. This fixture lets the E2E suite verify that the browser SURFACES
+such errors in its JavaScript console and that the pages keep working
+through their native fallbacks (a plain <select> and Array.isArray).
+-->
+<style>
+  body { font-family: sans-serif; background: #14121a; color: #e8e4f0; padding: 40px; }
+  select { font-size: 14px; padding: 4px 8px; }
+  #log { margin-top: 20px; white-space: pre; font-family: monospace; }
+</style>
+</head>
+<body>
+<h1>Legacy jQuery compatibility fixture</h1>
+<p>Menu (native select control):</p>
+<select id="menu">
+  <option value="alpha">Alpha</option>
+  <option value="beta">Beta</option>
+  <option value="gamma">Gamma</option>
+</select>
+<div id="log">not-run</div>
+
+<script src="/assets/jquery-4.1.0.min.js"></script>
+<script>
+(function () {
+  var out = document.getElementById("log");
+  var lines = [];
+
+  // 0) The two obsolete calls, EXACTLY as legacy sites issue them: bare,
+  //    uncaught. Each produces the console error QA observed:
+  //    "Uncaught TypeError: $.isArray is not a function" and
+  //    "Uncaught TypeError: $(...).selectmenu is not a function".
+  //    Deferred so the diagnostic section below always runs first.
+  setTimeout(function () { $.isArray([1, 2, 3]); }, 0);
+  setTimeout(function () { $("#menu").selectmenu(); }, 0);
+
+  // 1) The same two calls wrapped for diagnostics: the page verifies
+  //    (and reports) which APIs threw and that the alternatives work.
+  try {
+    $.isArray([1, 2, 3]);
+    lines.push("legacy $.isArray: unexpectedly available");
+  } catch (e) {
+    lines.push("legacy $.isArray threw: " + e.message);
+  }
+
+  // 2) The compatible alternative that site code should use.
+  lines.push("Array.isArray([1,2,3]) = " + Array.isArray([1, 2, 3]));
+
+  // 3) The jQuery UI widget call without jQuery UI loaded. It throws on
+  //    core jQuery only; the console must show:
+  //    "Uncaught TypeError: $(...).selectmenu is not a function"
+  try {
+    $("#menu").selectmenu();
+    lines.push("legacy .selectmenu(): unexpectedly available");
+  } catch (e) {
+    lines.push("legacy .selectmenu threw: " + e.message);
+  }
+
+  // 4) The native control keeps working regardless (the menu the page
+  //    falls back to when the widget layer is missing).
+  var menu = document.getElementById("menu");
+  menu.value = "beta";
+  lines.push("native select works: " + (menu.value === "beta"));
+
+  out.textContent = lines.join("\n");
+  // Machine-readable marker for the E2E harness: the page itself loaded
+  // and executed to completion despite the two site-side errors.
+  window.__norLegacyFixtureDone = true;
+})();
+</script>
+</body>
+</html>

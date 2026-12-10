@@ -1,8 +1,26 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The NØR Browser authors
+#
+# NØR Browser — root build orchestration.
+#
+# The project is a layered set of CMake static libraries plus one thin
+# executable (see docs/ARCHITECTURE.md):
+#
+#   nor-core      src/core       foundation services (no WebEngine)
+#   nor-data      src/data       SQLite stores (no WebEngine)
+#   nor-adblock   src/adblock    ad-block domain incl. the Rust FFI
+#   nor-privacy   src/privacy    WebEngine privacy enforcement
+#   nor-downloads src/downloads  WebEngine download lifecycle
+#   nor-ui        src/ui         theme + dialogs (no window layer)
+#   nor-engine    src/engine     profiles, nor:// scheme, page translator
+#   nor-browser   src/app        executable: composition root + chrome
+#
+# Modules only depend downwards; the target graph is acyclic. Sources
+# include each other module-qualified (#include <core/AppConfig.h>),
+# so only src/ is exported on the include path.
 cmake_minimum_required(VERSION 3.21)
 
-project(nor-browser VERSION 1.0.0 LANGUAGES CXX)
+project(nor-browser VERSION 1.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,6 +37,10 @@ set(APP_NAME    "NOR Browser")
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets WebEngineWidgets WebEngineCore Sql Network Test Svg LinguistTools)
 qt_standard_project_setup()
+
+# Exported to every module: the single include root (headers are always
+# included module-qualified from here).
+set(NOR_SRC_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 # --------------------------------------------- Rust ad-block backend (optional)
 # NOR_ADBLOCK_BACKEND: Auto (default) | Rust | BuiltIn
@@ -69,7 +91,7 @@ if(NOR_HAVE_RUST_ADBLOCK)
   set(NOR_RUST_STATIC_LIB "${NOR_RUST_TARGET_DIR}/release/libnor_adblock_sys.a")
   add_custom_command(
     OUTPUT "${NOR_RUST_STATIC_LIB}"
-    COMMAND "${NOR_CARGO_EXECUTABLE}" build --release --target-dir "${NOR_RUST_TARGET_DIR}"
+    COMMAND "${NOR_CARGO_EXECUTABLE}" build --release --locked --target-dir "${NOR_RUST_TARGET_DIR}"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/adblock-sys"
     DEPENDS adblock-sys/src/lib.rs
             adblock-sys/Cargo.toml
@@ -83,85 +105,15 @@ else()
   message(STATUS "Ad-block backend: built-in C++ engine (Rust toolchain not found or disabled)")
 endif()
 
-# ------------------------------------------------------------------ sources
-# Absolute paths so subdirectories (tests/) can reuse the lists.
-set(NOR_SRC ${CMAKE_CURRENT_SOURCE_DIR})
-
-set(NOR_CORE_SOURCES
-  ${NOR_SRC}/src/core/Paths.h             ${NOR_SRC}/src/core/Paths.cpp
-  ${NOR_SRC}/src/core/AppConfig.h         ${NOR_SRC}/src/core/AppConfig.cpp
-  ${NOR_SRC}/src/core/BackgroundStore.h   ${NOR_SRC}/src/core/BackgroundStore.cpp
-  ${NOR_SRC}/src/core/FilterListManager.h ${NOR_SRC}/src/core/FilterListManager.cpp
-  ${NOR_SRC}/src/core/LanguageManager.h   ${NOR_SRC}/src/core/LanguageManager.cpp
-  ${NOR_SRC}/src/core/SearchEngines.h     ${NOR_SRC}/src/core/SearchEngines.cpp
-  ${NOR_SRC}/src/core/BookmarkStore.h     ${NOR_SRC}/src/core/BookmarkStore.cpp
-  ${NOR_SRC}/src/core/HistoryStore.h      ${NOR_SRC}/src/core/HistoryStore.cpp
-  ${NOR_SRC}/src/core/TopSitesStore.h     ${NOR_SRC}/src/core/TopSitesStore.cpp
-  ${NOR_SRC}/src/core/FaviconStore.h      ${NOR_SRC}/src/core/FaviconStore.cpp
-  ${NOR_SRC}/src/core/DownloadManager.h   ${NOR_SRC}/src/core/DownloadManager.cpp
-)
-
-set(NOR_PRIVACY_SOURCES
-  ${NOR_SRC}/src/privacy/AdblockBackend.h
-  ${NOR_SRC}/src/privacy/BuiltInAdblockBackend.h  ${NOR_SRC}/src/privacy/BuiltInAdblockBackend.cpp
-  ${NOR_SRC}/src/privacy/FilterRule.h     ${NOR_SRC}/src/privacy/FilterRule.cpp
-  ${NOR_SRC}/src/privacy/AdBlockClient.h  ${NOR_SRC}/src/privacy/AdBlockClient.cpp
-  ${NOR_SRC}/src/privacy/RequestInterceptor.h ${NOR_SRC}/src/privacy/RequestInterceptor.cpp
-)
-if(NOR_HAVE_RUST_ADBLOCK)
-  list(APPEND NOR_PRIVACY_SOURCES
-    ${NOR_SRC}/src/privacy/RustAdblockBackend.h
-    ${NOR_SRC}/src/privacy/RustAdblockBackend.cpp)
-endif()
-
-set(NOR_BROWSER_SOURCES
-  ${NOR_SRC}/src/browser/ProfileManager.h     ${NOR_SRC}/src/browser/ProfileManager.cpp
-  ${NOR_SRC}/src/browser/WebPage.h            ${NOR_SRC}/src/browser/WebPage.cpp
-  ${NOR_SRC}/src/browser/WebView.h            ${NOR_SRC}/src/browser/WebView.cpp
-  ${NOR_SRC}/src/browser/TabWidget.h          ${NOR_SRC}/src/browser/TabWidget.cpp
-  ${NOR_SRC}/src/browser/AddressBar.h         ${NOR_SRC}/src/browser/AddressBar.cpp
-  ${NOR_SRC}/src/browser/AddressBarSuggestions.h ${NOR_SRC}/src/browser/AddressBarSuggestions.cpp
-  ${NOR_SRC}/src/browser/FindBar.h            ${NOR_SRC}/src/browser/FindBar.cpp
-  ${NOR_SRC}/src/browser/NewTabSchemeHandler.h ${NOR_SRC}/src/browser/NewTabSchemeHandler.cpp
-  ${NOR_SRC}/src/browser/BrowserWindow.h      ${NOR_SRC}/src/browser/BrowserWindow.cpp
-  ${NOR_SRC}/src/browser/BrowserApplication.h ${NOR_SRC}/src/browser/BrowserApplication.cpp
-)
-
-set(NOR_UI_SOURCES
-  ${NOR_SRC}/src/ui/Theme.h               ${NOR_SRC}/src/ui/Theme.cpp
-  ${NOR_SRC}/src/ui/Translucency.h        ${NOR_SRC}/src/ui/Translucency.cpp
-  ${NOR_SRC}/src/ui/IconProvider.h        ${NOR_SRC}/src/ui/IconProvider.cpp
-  ${NOR_SRC}/src/ui/SettingsDialog.h      ${NOR_SRC}/src/ui/SettingsDialog.cpp
-  ${NOR_SRC}/src/ui/HistoryDialog.h       ${NOR_SRC}/src/ui/HistoryDialog.cpp
-  ${NOR_SRC}/src/ui/BookmarksDialog.h     ${NOR_SRC}/src/ui/BookmarksDialog.cpp
-  ${NOR_SRC}/src/ui/DownloadsDialog.h     ${NOR_SRC}/src/ui/DownloadsDialog.cpp
-  ${NOR_SRC}/src/ui/ClearDataDialog.h     ${NOR_SRC}/src/ui/ClearDataDialog.cpp
-)
-
-# Subset needed by the profile lifecycle test (no main window dependency).
-set(NOR_PROFILE_SOURCES
-  ${NOR_SRC}/src/browser/ProfileManager.h       ${NOR_SRC}/src/browser/ProfileManager.cpp
-  ${NOR_SRC}/src/browser/NewTabSchemeHandler.h  ${NOR_SRC}/src/browser/NewTabSchemeHandler.cpp
-  ${NOR_SRC}/src/core/TopSitesStore.h           ${NOR_SRC}/src/core/TopSitesStore.cpp
-  ${NOR_SRC}/src/core/FaviconStore.h            ${NOR_SRC}/src/core/FaviconStore.cpp
-)
-
-qt_add_executable(${APP_TARGET}
-  src/main.cpp
-  resources/resources.qrc
-  ${NOR_CORE_SOURCES}
-  ${NOR_PRIVACY_SOURCES}
-  ${NOR_BROWSER_SOURCES}
-  ${NOR_UI_SOURCES}
-)
-
-target_include_directories(${APP_TARGET} PRIVATE
-  ${CMAKE_CURRENT_SOURCE_DIR}/src
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/core
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/browser
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/privacy
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/ui
-)
+# -------------------------------------------------------------------- modules
+add_subdirectory(src/core)
+add_subdirectory(src/data)
+add_subdirectory(src/adblock)
+add_subdirectory(src/privacy)
+add_subdirectory(src/downloads)
+add_subdirectory(src/ui)
+add_subdirectory(src/engine)
+add_subdirectory(src/app)
 
 # ------------------------------------------------------------- translations
 set(TS_FILES
@@ -179,31 +131,6 @@ target_compile_definitions(${APP_TARGET} PRIVATE
   NOR_BUILD_TRANSLATIONS_DIR="${CMAKE_CURRENT_BINARY_DIR}"
   NOR_VERSION="${PROJECT_VERSION}"
 )
-
-target_link_libraries(${APP_TARGET} PRIVATE
-  Qt6::Widgets
-  Qt6::WebEngineWidgets
-  Qt6::WebEngineCore
-  Qt6::Sql
-  Qt6::Network
-  Qt6::Test
-  Qt6::Svg
-  ${CMAKE_DL_LIBS}
-)
-if(NOR_HAVE_RUST_ADBLOCK)
-  target_include_directories(${APP_TARGET} PRIVATE ${NOR_SRC}/adblock-sys/include)
-  target_compile_definitions(${APP_TARGET} PRIVATE NOR_HAVE_RUST_ADBLOCK=1)
-  target_link_libraries(${APP_TARGET} PRIVATE ${NOR_RUST_STATIC_LIB} ${CMAKE_DL_LIBS} m)
-  add_dependencies(${APP_TARGET} nor_adblock_sys)
-endif()
-set_target_properties(${APP_TARGET} PROPERTIES
-  OUTPUT_NAME nor-browser
-)
-
-if(WIN32)
-  target_sources(${APP_TARGET} PRIVATE packaging/windows/nor-browser.rc)
-  set_target_properties(${APP_TARGET} PROPERTIES WIN32_EXECUTABLE TRUE)
-endif()
 
 # -------------------------------------------------------------------- tests
 enable_testing()

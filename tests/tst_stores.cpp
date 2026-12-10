@@ -5,11 +5,11 @@
 // deferred site-storage wipe.
 #include <QtTest>
 
-#include "AppConfig.h"
-#include "BookmarkStore.h"
-#include "HistoryStore.h"
-#include "Paths.h"
-#include "RequestInterceptor.h"
+#include <core/AppConfig.h>
+#include <data/BookmarkStore.h>
+#include <data/HistoryStore.h>
+#include <core/Paths.h>
+#include <privacy/RequestInterceptor.h>
 
 #include <QDir>
 #include <QFile>

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The NØR Browser authors
-#include "DownloadsDialog.h"
+#include <ui/DownloadsDialog.h>
 
-#include "BrowserApplication.h"
-#include "DownloadManager.h"
-#include "LanguageManager.h"
+#include <ui/UiContext.h>
+#include <downloads/DownloadManager.h>
+#include <core/LanguageManager.h>
 
 #include <QFileInfo>
 #include <QFrame>
@@ -18,9 +18,9 @@
 
 using namespace std::chrono_literals;
 
-DownloadsDialog::DownloadsDialog(BrowserApplication *app, QWidget *parent)
+DownloadsDialog::DownloadsDialog(const UiContext &services, QWidget *parent)
     : QDialog(parent)
-    , m_app(app)
+    , m_services(services)
 {
     setModal(true);
     setMinimumSize(620, 380);
@@ -53,14 +53,14 @@ DownloadsDialog::DownloadsDialog(BrowserApplication *app, QWidget *parent)
     buttonsLayout->addWidget(m_clearButton);
     layout->addWidget(buttons);
 
-    connect(m_app->downloads(), &DownloadManager::itemsChanged, this, &DownloadsDialog::refresh);
+    connect(m_services.downloads, &DownloadManager::itemsChanged, this, &DownloadsDialog::refresh);
     refresh();
 }
 
 void DownloadsDialog::refresh()
 {
-    const QVector<DownloadItem *> items = m_app->downloads()->items();
-    const QLocale locale = m_app->languages()->locale();
+    const QVector<DownloadItem *> items = m_services.downloads->items();
+    const QLocale locale = m_services.languages->locale();
     const int selected = m_list->currentRow();
 
     m_list->clear();
@@ -143,5 +143,5 @@ void DownloadsDialog::cancelSelected()
 
 void DownloadsDialog::clearFinished()
 {
-    m_app->downloads()->clearFinished();
+    m_services.downloads->clearFinished();
 }

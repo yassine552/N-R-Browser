@@ -65,20 +65,28 @@ QTabBar#tabBar::tab:selected {
     border-bottom: 2px solid %ACCENT%;
 }
 
-QTabBar#tabBar::close-button {
-    subcontrol-position: right;
+/* The per-tab close button is a REAL QToolButton widget (QTabBar::setTabButton,
+   see TabWidget::attachCloseButton) — NOT the QTabBar::close-button subcontrol:
+   styling that subcontrol from QSS replaces the default glyph, and without
+   an `image:` rule the buttons rendered INVISIBLE. The widget keeps the
+   NØR icon set and styles like every other chrome control. */
+QToolButton#tabCloseButton {
     background: transparent;
     border: none;
     border-radius: %R_CTRL%;
-    margin: 0 6px 0 4px;
-    padding: 1px;
+    margin: 0;
+    padding: 0;
+    min-width: 22px;
+    min-height: 22px;
+    max-width: 22px;
+    max-height: 22px;
 }
 
-QTabBar#tabBar::close-button:hover {
-    background: %ACTIVE%;
+QToolButton#tabCloseButton:hover {
+    background: %HOVER%;
 }
 
-QTabBar#tabBar::close-button:pressed {
+QToolButton#tabCloseButton:pressed {
     background: %DANGER%;
 }
 
@@ -150,7 +158,7 @@ QWidget#navRow QToolButton:disabled {
 QLineEdit#addressField {
     background: %SURFACE%;
     border: 1px solid %FIELD_LINE%;
-    border-radius: %R_FIELD%;
+    border-radius: %ADDR_RADIUS%;
     padding: 0 12px;
     min-height: %CTRL_H%;
     max-height: %CTRL_H%;
@@ -230,6 +238,71 @@ QProgressBar::chunk {
 QWidget#findBar {
     background: %ELEVATED%;
     border-top: 1px solid %LINE%;
+}
+
+/* ---- translation bar (full-page translation) -------------------------------- */
+
+QWidget#translationBar {
+    background: %ELEVATED%;
+    border-top: 1px solid %LINE%;
+}
+
+QLabel#translationLabel {
+    color: %TEXT_DIM%;
+    font-size: 9.5pt;
+}
+
+QComboBox#translationLanguage {
+    min-height: 26px;
+    padding: 2px 8px;
+}
+
+QPushButton#translationAction {
+    font-weight: 600;
+}
+
+QWidget#translationBar QToolButton {
+    background: transparent;
+    color: %TEXT_DIM%;
+    border: none;
+    border-radius: %R_CTRL%;
+    padding: 4px 8px;
+    min-height: 26px;
+}
+
+QWidget#translationBar QToolButton:hover {
+    background: %HOVER%;
+    color: %TEXT%;
+}
+
+/* ---- selection translation popup ---------------------------------------------- */
+
+QWidget#selectionTranslationPopup {
+    background: %ELEVATED%;
+    border: 1px solid %LINE_STRONG%;
+    border-radius: %R_FIELD%;
+}
+
+QLabel#stTitle {
+    color: %TEXT%;
+    font-weight: 600;
+    font-size: 10pt;
+}
+
+QLabel#stSource {
+    color: %TEXT_MUTED%;
+    font-size: 9pt;
+}
+
+QLabel#stResult {
+    color: %TEXT%;
+    font-size: 10pt;
+}
+
+QLabel#stStatus {
+    color: %TEXT_MUTED%;
+    font-style: italic;
+    font-size: 9pt;
 }
 
 QWidget#findBar QLineEdit {
@@ -368,6 +441,137 @@ QDialog QTabBar::tab:hover {
 QDialog QTabBar::tab:selected {
     color: %TEXT%;
     border-bottom: 2px solid %ACCENT%;
+}
+
+/* ---- settings center ------------------------------------------------------ */
+
+#settingsDialog {
+    background: %WINDOW%;
+}
+
+#settingsHeader {
+    background: %HEADER%;
+    border-bottom: 1px solid %LINE%;
+}
+
+#settingsTitle {
+    color: %TEXT%;
+    background: transparent;
+}
+
+#settingsSearch {
+    background: %SURFACE%;
+    border: 1px solid %FIELD_LINE%;
+    border-radius: %R_FIELD%;
+    padding: 6px 12px;
+    min-height: 20px;
+    color: %TEXT%;
+    selection-background-color: %ACCENT_DIM%;
+}
+
+#settingsSearch:focus {
+    border-color: %ACCENT%;
+}
+
+#settingsSidebar {
+    background: %HEADER%;
+    border-right: 1px solid %LINE%;
+    border-radius: 0;
+    outline: none;
+    padding: 8px 6px;
+}
+
+#settingsSidebar::item {
+    color: %TEXT_DIM%;
+    background: transparent;
+    border-radius: %R_CTRL%;
+    padding: 8px 12px;
+    margin: 1px 2px;
+}
+
+#settingsSidebar::item:hover {
+    color: %TEXT%;
+    background: %HOVER%;
+}
+
+#settingsSidebar::item:selected {
+    color: %TEXT%;
+    background: %ACTIVE%;
+    border-left: none;
+}
+
+#settingsFooter {
+    background: %HEADER%;
+    border-top: 1px solid %LINE%;
+}
+
+#settingsRestartNotice {
+    color: %ACCENT_TEXT%;
+    background: transparent;
+}
+
+#settingsRestartBadge {
+    color: %ACCENT_TEXT%;
+    background: transparent;
+    font-size: 8.5pt;
+    padding: 2px 6px;
+    border: 1px solid %ACCENT_DIM%;
+    border-radius: 4px;
+}
+
+/* Rows: highlight flash when a search result jumps to a setting. */
+#settingsRow {
+    background: transparent;
+    border-radius: %R_CTRL%;
+    padding: 2px 6px;
+    margin: 1px 0;
+}
+
+#settingsRow[settingsHighlight="true"] {
+    background: %ACCENT_DIM%;
+}
+
+/* Scroll pages: keep the dialog's window color behind the groups (the
+   default viewport would paint the palette's light base color). */
+#settingsDialog QScrollArea {
+    background: %WINDOW%;
+    border: none;
+}
+
+#settingsDialog QScrollArea > QWidget > QWidget {
+    background: transparent;
+}
+
+QDialog QGroupBox {
+    background: %ELEVATED%;
+    border: 1px solid %LINE%;
+    border-radius: %R_FIELD%;
+    margin-top: 20px;
+    padding: 14px 14px 14px 14px;
+    font-weight: 600;
+    color: %TEXT_DIM%;
+}
+
+QDialog QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    left: 12px;
+    padding: 0 6px;
+    color: %TEXT_DIM%;
+    font-size: 9pt;
+    background: %WINDOW%;
+}
+
+#settingsDescription {
+    color: %TEXT_MUTED%;
+    background: transparent;
+    font-size: 8.5pt;
+}
+
+#aboutText {
+    color: %TEXT%;
+    background: transparent;
+    font-size: 9.5pt;
 }
 
 QPushButton {

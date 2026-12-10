@@ -69,7 +69,9 @@ Key properties:
   function.
 - **No coupling to the shipped binary**: the shim is a plain C ABI
   (`adblock-sys/include/nor_adblock.h`); replacing or removing the Rust
-  backend requires no changes outside `src/privacy/`.
+  backend requires no changes outside `src/adblock/` (the FFI include
+  directory and the `NOR_HAVE_RUST_ADBLOCK` definition are private to
+  the `nor-adblock` CMake target).
 
 ## 3. Build integration
 

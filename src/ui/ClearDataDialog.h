@@ -4,7 +4,7 @@
 
 #include <QDialog>
 
-class BrowserApplication;
+#include <ui/UiContext.h>
 class QCheckBox;
 class QLabel;
 
@@ -15,13 +15,20 @@ class ClearDataDialog : public QDialog
 {
     Q_OBJECT
 public:
-    explicit ClearDataDialog(BrowserApplication *app, QWidget *parent = nullptr);
+    explicit ClearDataDialog(const UiContext &services, QWidget *parent = nullptr);
+
+signals:
+    // Engine-level operations, connected to ProfileManager by the
+    // window layer (the UI module never touches the engine).
+    void clearCookiesRequested();
+    void clearHttpCacheRequested();
+    void clearVisitedLinksRequested();
 
 private slots:
     void clearNow();
 
 private:
-    BrowserApplication *m_app;
+    UiContext m_services;
     QCheckBox *m_historyCheck = nullptr;
     QCheckBox *m_cookiesCheck = nullptr;
     QCheckBox *m_cacheCheck = nullptr;
