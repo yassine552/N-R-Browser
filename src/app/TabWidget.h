@@ -21,6 +21,10 @@ class QWebEngineProfile;
 // The standalone tab strip used by every window (a QTabBar subclass that
 // adds the classic middle-click gestures: closing a tab and opening a new
 // one from the empty strip area).
+//
+// VISUALS: the strip paints a conventional raised active tab and quiet
+// inactive tabs. QTabBar owns layout, size hints, drag-moving, scrolling
+// and the per-tab close-button widgets.
 class TabStrip : public QTabBar
 {
     Q_OBJECT
@@ -34,6 +38,13 @@ signals:
 
 protected:
     void mouseReleaseEvent(QMouseEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void leaveEvent(QEvent *event) override;
+
+private:
+    void paintTab(QPainter &p, int index);
+    int m_hoverIndex = -1;
 };
 
 // The tab container of a browser window.

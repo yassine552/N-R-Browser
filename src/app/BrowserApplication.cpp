@@ -102,6 +102,7 @@ void BrowserApplication::createServices()
     // "Base shortcuts on browsing history" (Settings > Appearance): when
     // off, only pinned shortcuts appear — nothing is derived from history.
     m_topSites->setIncludeHistory(m_config->newTabTopSitesFromHistory());
+    m_topSites->setManualOrderEnabled(m_config->newTabTopSitesManualOrder());
     // Search-engine result pages must never become "Top Sites": their
     // titles ("x at DuckDuckGo") are queries, not destinations, and they
     // outrank everything a user actually MEANT to visit. Pattern-based
@@ -161,6 +162,10 @@ void BrowserApplication::connectServices()
     // search-pattern exclusion set the Top-Sites ranking uses.
     connect(m_search, &SearchEngines::enginesChanged, this, [this]() {
         m_topSites->setEngineUrlTemplates(searchEngineUrlTemplates());
+    });
+    connect(m_config, &AppConfig::newTabCustomizationChanged, this, [this]() {
+        m_topSites->setIncludeHistory(m_config->newTabTopSitesFromHistory());
+        m_topSites->setManualOrderEnabled(m_config->newTabTopSitesManualOrder());
     });
 }
 
@@ -264,10 +269,6 @@ void BrowserApplication::onSettingsChanged()
     // Engine toggle / allowlist snapshot (thread-safe for the IO thread).
     m_adBlock->refreshConfigCache();
     m_profiles->applyWebAttributes();
-
-    // "Base shortcuts on browsing history" may have been toggled in
-    // Settings: the store reacts by dropping/keeping derived tiles.
-    m_topSites->setIncludeHistory(m_config->newTabTopSitesFromHistory());
 
     // Fingerprint shield: refresh the option snapshot and re-assert the
     // script on every live page. The script is site-independent (per-site

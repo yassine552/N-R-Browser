@@ -1039,7 +1039,11 @@ Configurez-en un dans Paramètres &gt; Traduction.</translation>
             <source>Lilac Haze</source>
             <translation>Brume lilas</translation>
         </message>
-    </context>
+        <message>
+        <source>This website is already in Top Sites.</source>
+        <translation>Ce site figure déjà dans Top Sites.</translation>
+    </message>
+</context>
     <context>
         <name>PageTranslator</name>
         <message>
@@ -2067,7 +2071,55 @@ Le texte que vous traduisez est envoyé à ce service, et UNIQUEMENT lorsque vou
             <source>Deny</source>
             <translation>Refuser</translation>
         </message>
-    </context>
+        <message>
+        <source>Automatically add recently visited websites from local history</source>
+        <translation>Ajouter automatiquement les sites récemment visités depuis l’historique local</translation>
+    </message>
+    <message>
+        <source>Grid columns</source>
+        <translation>Colonnes de la grille</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatique</translation>
+    </message>
+    <message>
+        <source>Card size</source>
+        <translation>Taille des cartes</translation>
+    </message>
+    <message>
+        <source>Standard</source>
+        <translation>Standard</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>Grande</translation>
+    </message>
+    <message>
+        <source>Sorting</source>
+        <translation>Tri</translation>
+    </message>
+    <message>
+        <source>Automatic (most visited)</source>
+        <translation>Automatique (les plus visités)</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manuel</translation>
+    </message>
+    <message>
+        <source>Show website names</source>
+        <translation>Afficher les noms des sites</translation>
+    </message>
+    <message>
+        <source>Show website icons</source>
+        <translation>Afficher les icônes des sites</translation>
+    </message>
+    <message>
+        <source>Enable hover effects</source>
+        <translation>Activer les effets au survol</translation>
+    </message>
+</context>
     <context>
         <name>TabWidget</name>
         <message>

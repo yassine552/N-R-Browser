@@ -3,6 +3,8 @@
 #include <core/AppConfig.h>
 
 #include <QSettings>
+
+#include <limits>
 #include <QStandardPaths>
 #include <QUrl>
 
@@ -69,6 +71,12 @@ constexpr const char *kKeyNtSearchOpacity = "newtab/searchOpacity";
 constexpr const char *kKeyNtShowTopSites = "newtab/showTopSites";
 constexpr const char *kKeyNtTopSitesCount = "newtab/topSitesCount";
 constexpr const char *kKeyNtTopSitesFromHistory = "newtab/topSitesFromHistory";
+constexpr const char *kKeyNtTopSitesColumns = "newtab/topSitesColumns";
+constexpr const char *kKeyNtTopSitesCardSize = "newtab/topSitesCardSize";
+constexpr const char *kKeyNtTopSitesShowNames = "newtab/topSitesShowNames";
+constexpr const char *kKeyNtTopSitesShowIcons = "newtab/topSitesShowIcons";
+constexpr const char *kKeyNtTopSitesHoverEffects = "newtab/topSitesHoverEffects";
+constexpr const char *kKeyNtTopSitesManualOrder = "newtab/topSitesManualOrder";
 constexpr const char *kKeyNtBgFit = "newtab/bgFit";
 constexpr const char *kKeyNtBgPosition = "newtab/bgPosition";
 constexpr const char *kKeyNtBgRandomEach = "newtab/bgRandomEach";
@@ -174,25 +182,42 @@ void AppConfig::initDefaults()
         m_settings->setValue(kKeySoftwareRendering, false);
     if (!m_settings->contains(kKeyUtcTimezone))
         m_settings->setValue(kKeyUtcTimezone, false);
-    // New Tab customization defaults: calm graphite background image on,
+    // New Tab customization defaults: Mokka Tree background image on,
     // blur on, medium glass, Top Sites visible.
     if (!m_settings->contains(kKeyNtBgEnabled))
         m_settings->setValue(kKeyNtBgEnabled, true);
-    if (!m_settings->contains(kKeyNtBgId))
-        m_settings->setValue(kKeyNtBgId, QStringLiteral("nor-graphite"));
+    if (!m_settings->contains(kKeyNtBgId)) {
+        m_settings->setValue(kKeyNtBgId, QStringLiteral("nor-mokka-tree"));
+    } else if (m_settings->value(kKeyNtBgId).toString() == QLatin1String("nor-graphite")) {
+        // Migrate profiles that still store the previous shipped default,
+        // while leaving any wallpaper explicitly chosen by the user alone.
+        m_settings->setValue(kKeyNtBgId, QStringLiteral("nor-mokka-tree"));
+    }
     if (!m_settings->contains(kKeyNtBlur))
         m_settings->setValue(kKeyNtBlur, true);
     if (!m_settings->contains(kKeyNtSearchOpacity))
         m_settings->setValue(kKeyNtSearchOpacity, 48);
     if (!m_settings->contains(kKeyNtShowTopSites))
         m_settings->setValue(kKeyNtShowTopSites, true);
-    // Most Visited: 12 shortcuts derived from history by default; the
-    // count is user-configurable (8..24) and history-based derivation can
-    // be switched off entirely (pins remain).
+    // Top Sites defaults: 12 cards, responsive columns, standard cards,
+    // names/icons/hover enabled. Manual order defaults on to preserve any
+    // drag order saved by older versions.
     if (!m_settings->contains(kKeyNtTopSitesCount))
         m_settings->setValue(kKeyNtTopSitesCount, 12);
     if (!m_settings->contains(kKeyNtTopSitesFromHistory))
         m_settings->setValue(kKeyNtTopSitesFromHistory, true);
+    if (!m_settings->contains(kKeyNtTopSitesColumns))
+        m_settings->setValue(kKeyNtTopSitesColumns, 0);
+    if (!m_settings->contains(kKeyNtTopSitesCardSize))
+        m_settings->setValue(kKeyNtTopSitesCardSize, 1);
+    if (!m_settings->contains(kKeyNtTopSitesShowNames))
+        m_settings->setValue(kKeyNtTopSitesShowNames, true);
+    if (!m_settings->contains(kKeyNtTopSitesShowIcons))
+        m_settings->setValue(kKeyNtTopSitesShowIcons, true);
+    if (!m_settings->contains(kKeyNtTopSitesHoverEffects))
+        m_settings->setValue(kKeyNtTopSitesHoverEffects, true);
+    if (!m_settings->contains(kKeyNtTopSitesManualOrder))
+        m_settings->setValue(kKeyNtTopSitesManualOrder, true);
     // Background fit/position and per-tab randomization default to the
     // classic look: cover-fill, centered, one fixed choice.
     if (!m_settings->contains(kKeyNtBgFit))
@@ -633,7 +658,7 @@ void AppConfig::setNewTabBackgroundEnabled(bool enabled) { m_settings->setValue(
 
 QString AppConfig::newTabBackgroundId() const
 {
-    return m_settings->value(kKeyNtBgId, QStringLiteral("nor-graphite")).toString();
+    return m_settings->value(kKeyNtBgId, QStringLiteral("nor-mokka-tree")).toString();
 }
 void AppConfig::setNewTabBackgroundId(const QString &id) { m_settings->setValue(kKeyNtBgId, id); emit newTabCustomizationChanged(); }
 
@@ -656,12 +681,95 @@ void AppConfig::setNewTabShowTopSites(bool show) { m_settings->setValue(kKeyNtSh
 
 int AppConfig::newTabTopSitesCount() const
 {
-    // Clamp to the supported shortcut counts (grid stays tidy).
-    return qBound(8, m_settings->value(kKeyNtTopSitesCount, 12).toInt(), 24);
+    const int stored = m_settings->value(kKeyNtTopSitesCount, 12).toInt();
+    const int supported[] = { 4, 6, 8, 10, 12, 16, 20, 24 };
+    int nearest = 12;
+    int distance = std::numeric_limits<int>::max();
+    for (int candidate : supported) {
+        const int nextDistance = qAbs(stored - candidate);
+        if (nextDistance < distance) {
+            nearest = candidate;
+            distance = nextDistance;
+        }
+    }
+    return nearest;
 }
 void AppConfig::setNewTabTopSitesCount(int count)
 {
-    m_settings->setValue(kKeyNtTopSitesCount, qBound(8, count, 24));
+    const int supported[] = { 4, 6, 8, 10, 12, 16, 20, 24 };
+    int nearest = 12;
+    int distance = std::numeric_limits<int>::max();
+    for (int candidate : supported) {
+        const int nextDistance = qAbs(count - candidate);
+        if (nextDistance < distance) {
+            nearest = candidate;
+            distance = nextDistance;
+        }
+    }
+    m_settings->setValue(kKeyNtTopSitesCount, nearest);
+    emit newTabCustomizationChanged();
+}
+
+int AppConfig::newTabTopSitesColumns() const
+{
+    const int value = m_settings->value(kKeyNtTopSitesColumns, 0).toInt();
+    return value == 3 || value == 4 || value == 5 || value == 6 ? value : 0;
+}
+void AppConfig::setNewTabTopSitesColumns(int columns)
+{
+    const int value = columns == 3 || columns == 4 || columns == 5 || columns == 6
+        ? columns : 0;
+    m_settings->setValue(kKeyNtTopSitesColumns, value);
+    emit newTabCustomizationChanged();
+}
+
+int AppConfig::newTabTopSitesCardSize() const
+{
+    return qBound(0, m_settings->value(kKeyNtTopSitesCardSize, 1).toInt(), 2);
+}
+void AppConfig::setNewTabTopSitesCardSize(int size)
+{
+    m_settings->setValue(kKeyNtTopSitesCardSize, qBound(0, size, 2));
+    emit newTabCustomizationChanged();
+}
+
+bool AppConfig::newTabTopSitesShowNames() const
+{
+    return m_settings->value(kKeyNtTopSitesShowNames, true).toBool();
+}
+void AppConfig::setNewTabTopSitesShowNames(bool show)
+{
+    m_settings->setValue(kKeyNtTopSitesShowNames, show);
+    emit newTabCustomizationChanged();
+}
+
+bool AppConfig::newTabTopSitesShowIcons() const
+{
+    return m_settings->value(kKeyNtTopSitesShowIcons, true).toBool();
+}
+void AppConfig::setNewTabTopSitesShowIcons(bool show)
+{
+    m_settings->setValue(kKeyNtTopSitesShowIcons, show);
+    emit newTabCustomizationChanged();
+}
+
+bool AppConfig::newTabTopSitesHoverEffects() const
+{
+    return m_settings->value(kKeyNtTopSitesHoverEffects, true).toBool();
+}
+void AppConfig::setNewTabTopSitesHoverEffects(bool enabled)
+{
+    m_settings->setValue(kKeyNtTopSitesHoverEffects, enabled);
+    emit newTabCustomizationChanged();
+}
+
+bool AppConfig::newTabTopSitesManualOrder() const
+{
+    return m_settings->value(kKeyNtTopSitesManualOrder, true).toBool();
+}
+void AppConfig::setNewTabTopSitesManualOrder(bool enabled)
+{
+    m_settings->setValue(kKeyNtTopSitesManualOrder, enabled);
     emit newTabCustomizationChanged();
 }
 
@@ -716,12 +824,18 @@ void AppConfig::setNewTabBackgroundRandomEach(bool randomEach)
 void AppConfig::resetNewTabCustomization()
 {
     m_settings->setValue(kKeyNtBgEnabled, true);
-    m_settings->setValue(kKeyNtBgId, QStringLiteral("nor-graphite"));
+    m_settings->setValue(kKeyNtBgId, QStringLiteral("nor-mokka-tree"));
     m_settings->setValue(kKeyNtBlur, true);
     m_settings->setValue(kKeyNtSearchOpacity, 48);
     m_settings->setValue(kKeyNtShowTopSites, true);
     m_settings->setValue(kKeyNtTopSitesCount, 12);
     m_settings->setValue(kKeyNtTopSitesFromHistory, true);
+    m_settings->setValue(kKeyNtTopSitesColumns, 0);
+    m_settings->setValue(kKeyNtTopSitesCardSize, 1);
+    m_settings->setValue(kKeyNtTopSitesShowNames, true);
+    m_settings->setValue(kKeyNtTopSitesShowIcons, true);
+    m_settings->setValue(kKeyNtTopSitesHoverEffects, true);
+    m_settings->setValue(kKeyNtTopSitesManualOrder, true);
     m_settings->setValue(kKeyNtBgFit, QStringLiteral("cover"));
     m_settings->setValue(kKeyNtBgPosition, QStringLiteral("center"));
     m_settings->setValue(kKeyNtBgRandomEach, false);

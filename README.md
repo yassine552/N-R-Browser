@@ -33,7 +33,10 @@ adding more languages.
   a new one on the empty strip), and `Ctrl+W` / `Ctrl+T` /
   **`Ctrl+Shift+T` (reopen closed tab)** work everywhere. Closing a tab
   selects its right neighbor; closing the last tab closes the window
-  but never quits the application while other windows are open.
+  but never quits the application while other windows are open. The
+  tab design is the *vector tab*: the active tab is an elevated card
+  carrying a violet ribbon (the Ø-slash stood upright), inactive tabs
+  are quiet rows between hairline rules — fully mirrored in RTL.
 - The window deliberately has **no permanent status bar**: the page keeps
   the full viewport (link-hover URLs appear in a small floating overlay
   that takes no layout space). Every page is painted with the theme
@@ -42,13 +45,16 @@ adding more languages.
   the classic menu bar is replaced by a hamburger menu, and the address
   bar is the centerpiece of the navigation row. The bookmarks row only
   appears when bookmarks exist.
-- **Design system ("calm graphite, one violet pulse")**: every color,
-  metric and radius is a design token in `src/ui/Theme.h`; Dark and Light
-  themes are generated from one QSS template (`chrome.qss.in`). Choose
-  *Match my desktop theme / Dark / Light* in Settings. On KDE/X11 with a
-  compositor the header strip gets real blur-behind translucency; without
-  one the browser stays fully opaque (no guessing, no artifacts).
-  Icons are recolored per theme from one homogeneous SVG set.
+- **Original NØR visual identity ("Modern Premium")**: an ownable brand
+  mark — the *Vector N* (two graphite stems, one violet diagonal that
+  passes through, right stem sheared at 45°) — plus a custom wordmark,
+  application icon set and an editorial New Tab page. Every color,
+  metric and radius is a design token in `src/ui/Theme.h` (`docs/DESIGN.md`
+  is the full spec); Dark and Light themes are generated from one QSS
+  template (`chrome.qss.in`). Choose *Match my desktop theme / Dark /
+  Light* in Settings. On KDE/X11 with a compositor the header strip gets
+  real blur-behind translucency; without one the browser stays fully
+  opaque. Icons are recolored per theme from one homogeneous SVG set.
 - Navigation: back / forward / reload / stop / home, history-aware button
   states, thin progress bar.
 - Address bar: URL vs. search detection, international (Unicode/IDN)
@@ -56,14 +62,20 @@ adding more languages.
 - Search: **DuckDuckGo is the default engine**; Google, Bing and Wikipedia
   are preconfigured. Engines are fully editable (name + URL template) in
   Settings → Search, including the default choice.
-- Custom new-tab page (`nor://newtab`): search field plus **Top Sites** —
-  a Firefox-style grid of the sites you actually visit most, derived from
-  the local history with a frecency ranking (visit count with a 14-day
-  half-life), grouped one tile per host. Pin, unpin, edit and remove are
-  available from each tile's context menu; sites without a favicon get a
-  clean letter tile. No fixed/curated shortcuts, no external service:
-  everything is computed from local data, and private windows render the
-  list read-only so a private session can never change it.
+- Custom new-tab page (`nor://newtab`) — **the editorial "Quiet Page"**:
+  a masthead (wordmark — hairline — localized date), a serif greeting
+  with two-weight contrast, an under-rule search field wired to the
+  configured engine, and **Top Sites as a numbered index** — the sites
+  you actually visit most, derived from the local history with a frecency
+  ranking (visit count with a 14-day half-life), grouped one row per
+  host. Pin, unpin, edit and remove are available from each row's
+  context menu; drag reorders; sites without a favicon get a clean
+  letter tile; long names truncate gracefully with the full name on
+  hover. No fixed/curated shortcuts, no external service: everything is
+  computed from local data, and private windows render the list
+  read-only so a private session can never change it. Backgrounds are
+  fully customizable (bundled gallery, imports, fit/position, random) —
+  all rendered without glass or blur, just a flat contrast veil.
 - Find-in-page bar with live match counter (`Ctrl+F`).
 - Zoom: `Ctrl+Plus/Minus/0` and Ctrl+wheel; the current zoom level shows
   as a small button next to the address bar (click to reset).

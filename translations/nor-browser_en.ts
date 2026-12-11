@@ -1038,6 +1038,10 @@ Set one up in Settings &gt; Translation.</source>
         <source>Lilac Haze</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>This website is already in Top Sites.</source>
+        <translation>This website is already in Top Sites.</translation>
+    </message>
 </context>
 <context>
     <name>PageTranslator</name>
@@ -2062,6 +2066,54 @@ Text you translate is sent to this service, and ONLY when you explicitly choose 
         <location filename="../src/ui/SettingsDialog.cpp" line="2674"/>
         <source>Deny</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatically add recently visited websites from local history</source>
+        <translation>Automatically add recently visited websites from local history</translation>
+    </message>
+    <message>
+        <source>Grid columns</source>
+        <translation>Grid columns</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatic</translation>
+    </message>
+    <message>
+        <source>Card size</source>
+        <translation>Card size</translation>
+    </message>
+    <message>
+        <source>Standard</source>
+        <translation>Standard</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>Large</translation>
+    </message>
+    <message>
+        <source>Sorting</source>
+        <translation>Sorting</translation>
+    </message>
+    <message>
+        <source>Automatic (most visited)</source>
+        <translation>Automatic (most visited)</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manual</translation>
+    </message>
+    <message>
+        <source>Show website names</source>
+        <translation>Show website names</translation>
+    </message>
+    <message>
+        <source>Show website icons</source>
+        <translation>Show website icons</translation>
+    </message>
+    <message>
+        <source>Enable hover effects</source>
+        <translation>Enable hover effects</translation>
     </message>
 </context>
 <context>

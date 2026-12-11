@@ -30,6 +30,7 @@ struct BundledInfo
 };
 
 const BundledInfo kBundled[] = {
+    { "nor-mokka-tree",  QT_TRANSLATE_NOOP("NewTabPage", "Mokka Tree"),    true,  "nature"    },
     { "nor-aurora",      QT_TRANSLATE_NOOP("NewTabPage", "Aurora"),        true,  "purple"    },
     { "nor-nebula",      QT_TRANSLATE_NOOP("NewTabPage", "Deep Space"),    true,  "dark"      },
     { "nor-ridge",       QT_TRANSLATE_NOOP("NewTabPage", "Night Ridge"),   true,  "nature"    },

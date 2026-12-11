@@ -9,7 +9,7 @@
 class QGuiApplication;
 
 // ---------------------------------------------------------------------------
-// NØR design system — "Calm graphite, one violet pulse."
+// NØR design system — cinematic graphite with violet and teal accents.
 //
 // Every color, metric and radius used by the browser chrome lives HERE as a
 // design token. The QSS shipped in resources/style/chrome.qss.in is a
@@ -21,12 +21,10 @@ class QGuiApplication;
 // by NewTabSchemeHandler, so page and chrome always match.
 //
 // Rules encoded by this system:
-//   * Neutral graphite surfaces (no purple-tinted grays).
-//   * ONE accent (NØR violet) reserved for: focus, selection, the brand
-//     mark. It must never paint large fills.
-//   * Hierarchy through elevation (window < header < elevated < surface),
-//     not through borders and cards.
-//   * Hover/active states are white/black overlays, never new colors.
+//   * Deep violet graphite surfaces for the dark scheme.
+//   * Violet carries focus and selection; teal is a restrained secondary
+//     accent for active details and progress.
+//   * Elevation, color and spacing keep the browser chrome readable.
 // ---------------------------------------------------------------------------
 
 namespace Theme
@@ -59,6 +57,7 @@ struct Palette
     QColor accentHover;
     QColor accentDim;   // translucent accent: focus rings, subtle fills
     QColor accentText;  // accent-readable text on surfaces
+    QColor accentSecondary; // teal detail accent, distinct from user accent
 
     // Rare semantic colors (success/danger only where they mean something).
     QColor danger;

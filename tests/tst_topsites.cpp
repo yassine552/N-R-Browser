@@ -50,6 +50,8 @@ private slots:
     // ---- pins / removals / edits ------------------------------------------
     void pinSurvivesRankingAndClear();
     void pinIdempotentTitleUpdate();
+    void pinWebsiteUrlsAreValidatedAndUnique();
+    void editRejectsDuplicatePinnedUrl();
     void unpinReturnsToOrganic();
     void removeDerivedHidesWholeHost();
     void removePinHidesByUrl();
@@ -61,6 +63,7 @@ private slots:
     void manualOrderSurvivesReopen();
     void manualOrderIgnoresUnknownEntries();
     void manualOrderRejectsNonWebSchemes();
+    void manualOrderModePreservesPinsWhenRankingChanges();
     void includeHistoryOffShowsPinsOnly();
 
     // ---- persistence -------------------------------------------------------
@@ -475,6 +478,43 @@ void TestTopSites::pinIdempotentTitleUpdate()
     QCOMPARE(top.at(0).title, QStringLiteral("Two"));
 }
 
+void TestTopSites::pinWebsiteUrlsAreValidatedAndUnique()
+{
+    QScopedPointer<HistoryStore> h(makeHistory());
+    TopSitesStore store(h.data(), statePath());
+    QVERIFY(!store.pinSite(QUrl(QStringLiteral("ftp://example.com/")),
+                           QStringLiteral("FTP")));
+    QVERIFY(!store.pinSite(QUrl(QStringLiteral("https:///missing-host")),
+                           QStringLiteral("Invalid")));
+
+    QVERIFY(store.pinSite(QUrl(QStringLiteral("HTTPS://Example.com#home")),
+                          QStringLiteral("First")));
+    QVERIFY(store.pinSite(QUrl(QStringLiteral("https://example.com/")),
+                          QStringLiteral("Updated")));
+    const QVector<TopSite> top = store.topSites(10);
+    QCOMPARE(top.size(), 1);
+    QCOMPARE(top.first().url, QStringLiteral("https://example.com/"));
+    QCOMPARE(top.first().title, QStringLiteral("Updated"));
+    QVERIFY(top.first().pinned);
+}
+
+void TestTopSites::editRejectsDuplicatePinnedUrl()
+{
+    QScopedPointer<HistoryStore> h(makeHistory());
+    TopSitesStore store(h.data(), statePath());
+    QVERIFY(store.pinSite(QUrl(QStringLiteral("https://a.example/")),
+                          QStringLiteral("A")));
+    QVERIFY(store.pinSite(QUrl(QStringLiteral("https://b.example/")),
+                          QStringLiteral("B")));
+    QVERIFY(!store.editSite(QUrl(QStringLiteral("https://a.example/")),
+                            QUrl(QStringLiteral("https://b.example/")),
+                            QStringLiteral("Duplicate")));
+    const QVector<TopSite> top = store.topSites(10);
+    QCOMPARE(top.size(), 2);
+    QCOMPARE(top.at(0).url, QStringLiteral("https://a.example/"));
+    QCOMPARE(top.at(1).url, QStringLiteral("https://b.example/"));
+}
+
 void TestTopSites::unpinReturnsToOrganic()
 {
     QScopedPointer<HistoryStore> h(makeHistory());
@@ -628,6 +668,35 @@ void TestTopSites::manualOrderRejectsNonWebSchemes()
                                    QStringLiteral("https://ok.example/") }));
     QCOMPARE(store.manualOrder(),
              QStringList{ QStringLiteral("https://ok.example/") });
+}
+
+void TestTopSites::manualOrderModePreservesPinsWhenRankingChanges()
+{
+    QScopedPointer<HistoryStore> h(makeHistory());
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    seed(h.data(), "https://a.example/", "A", 30, now - 86400);
+    seed(h.data(), "https://b.example/", "B", 20, now - 86400);
+    TopSitesStore store(h.data(), statePath());
+    QVERIFY(store.pinSite(QUrl(QStringLiteral("https://pin.example/")),
+                          QStringLiteral("Pinned")));
+    QVERIFY(store.setManualOrder({ QStringLiteral("https://a.example/"),
+                                   QStringLiteral("https://pin.example/"),
+                                   QStringLiteral("https://b.example/") }));
+    QCOMPARE(store.topSites(10).first().host, QStringLiteral("a.example"));
+
+    // Automatic sorting ignores the saved drag order and keeps pins first
+    // when a newly visited site changes the frecency ranking.
+    store.setManualOrderEnabled(false);
+    seed(h.data(), "https://c.example/", "C", 80, now);
+    const QVector<TopSite> automatic = store.topSites(10);
+    QCOMPARE(automatic.first().host, QStringLiteral("pin.example"));
+    QCOMPARE(automatic.at(1).host, QStringLiteral("c.example"));
+
+    // The persisted manual order is retained and becomes active again.
+    store.setManualOrderEnabled(true);
+    const QVector<TopSite> manual = store.topSites(10);
+    QCOMPARE(manual.at(0).host, QStringLiteral("a.example"));
+    QCOMPARE(manual.at(1).host, QStringLiteral("pin.example"));
 }
 
 void TestTopSites::includeHistoryOffShowsPinsOnly()

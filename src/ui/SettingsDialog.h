@@ -87,6 +87,12 @@ private slots:
     void toggleNewTabTopSites(bool show);
     void applyNewTabTopSitesCount(int index);
     void toggleNewTabTopSitesFromHistory(bool fromHistory);
+    void applyNewTabTopSitesColumns(int index);
+    void applyNewTabTopSitesCardSize(int index);
+    void applyNewTabTopSitesSort(int index);
+    void toggleNewTabTopSitesNames(bool show);
+    void toggleNewTabTopSitesIcons(bool show);
+    void toggleNewTabTopSitesHover(bool enabled);
     void resetNewTabCustomization();
 
     // ---- Search ----
@@ -274,6 +280,15 @@ private:
     QComboBox *m_ntCountCombo = nullptr;
     QLabel *m_ntCountLabel = nullptr;
     QCheckBox *m_ntFromHistoryCheck = nullptr;
+    QComboBox *m_ntColumnsCombo = nullptr;
+    QLabel *m_ntColumnsLabel = nullptr;
+    QComboBox *m_ntCardSizeCombo = nullptr;
+    QLabel *m_ntCardSizeLabel = nullptr;
+    QComboBox *m_ntSortCombo = nullptr;
+    QLabel *m_ntSortLabel = nullptr;
+    QCheckBox *m_ntNamesCheck = nullptr;
+    QCheckBox *m_ntIconsCheck = nullptr;
+    QCheckBox *m_ntHoverCheck = nullptr;
     QPushButton *m_ntResetButton = nullptr;
 
     // Search.

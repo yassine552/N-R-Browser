@@ -21,6 +21,13 @@ NØR Browser is a Qt 6.8 Widgets application on top of Qt WebEngine
 built-in C++ engine as fallback. C++17, GPL-3.0-or-later, Linux and
 Windows builds.
 
+**Visual identity.** The whole product shares one design system —
+"Modern Premium", specified in `docs/DESIGN.md`: design tokens in
+`Theme` drive both the chrome QSS template and the New Tab page
+palette, the tab strip paints its own "vector tab" visuals
+(`TabStrip::paintEvent`), and the brand mark (the *Vector N*) ships as
+`resources/icons/app.svg` + `wordmark.svg` with packaging rasters.
+
 The codebase is organized as a **layered architecture of CMake static
 libraries** plus one thin executable target. Modules may only depend
 downwards; the dependency graph is acyclic and is enforced by the CMake

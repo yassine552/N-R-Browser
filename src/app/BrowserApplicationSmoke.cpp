@@ -42,6 +42,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QColor>
+#include <QComboBox>
 #include <QFont>
 #include <QIcon>
 #include <QImage>
@@ -50,6 +51,8 @@
 #include <QPixmap>
 #include <QJsonDocument>
 #include <QListWidget>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QMouseEvent>
@@ -1761,7 +1764,7 @@ int BrowserApplication::runSmokeTopSites(const QString &baseUrl, const QString &
     shot(QStringLiteral("tab-switch.png"));
 
     // ------------------------------------------------------------------
-    // 9b) RESIZE: the tile flow re-wraps (centered rows, no stretched
+    // 9b) RESIZE: the card grid reflows (no stretched
     //     tiles, no horizontal overflow) at smaller window sizes.
     // ------------------------------------------------------------------
     int resizeOkCount = 0;
@@ -1829,6 +1832,183 @@ int BrowserApplication::runSmokeTopSites(const QString &baseUrl, const QString &
     rtlOk ? ++pass : ++fail;
     shot(QStringLiteral("newtab-ar.png"));
     m_languages->setLanguage(QStringLiteral("en"));
+
+    // ------------------------------------------------------------------
+    // 11) GRID OPTIONS: count, columns, card scale, labels, icons and
+    //     hover preferences are applied to the local New Tab document.
+    // ------------------------------------------------------------------
+    const int savedCount = m_config->newTabTopSitesCount();
+    const int savedColumns = m_config->newTabTopSitesColumns();
+    const int savedCardSize = m_config->newTabTopSitesCardSize();
+    const bool savedNames = m_config->newTabTopSitesShowNames();
+    const bool savedIcons = m_config->newTabTopSitesShowIcons();
+    const bool savedHover = m_config->newTabTopSitesHoverEffects();
+    const bool savedManualOrder = m_config->newTabTopSitesManualOrder();
+    for (int i = 0; i < 20; ++i) {
+        const QByteArray url = QStringLiteral("https://grid-%1.example/")
+                                   .arg(i).toLatin1();
+        const QByteArray title = QStringLiteral("Grid Site %1").arg(i + 1).toLatin1();
+        seed(url.constData(), title.constData(), 3 + (i % 8), now - 3600 * i);
+    }
+    QTest::qWait(500);
+
+    int countChecks = 0;
+    for (const int count : { 4, 12, 24 }) {
+        m_config->setNewTabTopSitesCount(count);
+        m_config->setNewTabTopSitesColumns(6);
+        m_config->setNewTabTopSitesCardSize(1);
+        m_config->setNewTabTopSitesShowNames(true);
+        m_config->setNewTabTopSitesShowIcons(true);
+        m_config->setNewTabTopSitesHoverEffects(true);
+        goToNewTab(window);
+        waitForLoad(window->currentView(), 20000);
+        QTest::qWait(450);
+        j = probeJson(window->currentView(),
+            QStringLiteral("(function(){var g=document.querySelector('#site-grid');"
+                           "return JSON.stringify({count:document.querySelectorAll('a.site:not(.add-tile)').length,"
+                           "cols:g?getComputedStyle(g).gridTemplateColumns.split(' ').length:0,"
+                           "names:!!document.querySelector('a.site:not(.add-tile) .label'),"
+                           "icons:!!document.querySelector('a.site:not(.add-tile) .icon')});})()"));
+        const bool countOk = jsonField(j, "count").toInt(-1) == count
+                             && jsonField(j, "cols").toInt(-1) == 6
+                             && jsonField(j, "names").toBool()
+                             && jsonField(j, "icons").toBool();
+        if (countOk)
+            ++countChecks;
+        shot(QStringLiteral("topsites-%1.png").arg(count));
+        if (count == 24) {
+            pageAction(window, QStringLiteral(
+                "window.scrollTo(0, document.documentElement.scrollHeight);"));
+            QTest::qWait(250);
+            shot(QStringLiteral("topsites-24-bottom.png"));
+        }
+    }
+
+    int columnChecks = 0;
+    for (const int columns : { 3, 4, 5, 6 }) {
+        m_config->setNewTabTopSitesCount(12);
+        m_config->setNewTabTopSitesColumns(columns);
+        m_config->setNewTabTopSitesCardSize(1);
+        goToNewTab(window);
+        waitForLoad(window->currentView(), 20000);
+        QTest::qWait(350);
+        j = probeJson(window->currentView(),
+            QStringLiteral("(function(){var g=document.querySelector('#site-grid');"
+                           "return JSON.stringify({cols:g?getComputedStyle(g)"
+                           ".gridTemplateColumns.split(' ').length:0});})()"));
+        if (jsonField(j, "cols").toInt() == columns)
+            ++columnChecks;
+    }
+
+    m_config->setNewTabTopSitesCount(12);
+    m_config->setNewTabTopSitesColumns(0);
+    m_config->setNewTabTopSitesCardSize(0);
+    goToNewTab(window);
+    waitForLoad(window->currentView(), 20000);
+    QTest::qWait(450);
+    shot(QStringLiteral("topsites-compact.png"));
+    j = probeJson(window->currentView(),
+        QStringLiteral("(function(){var t=document.getElementById('topsites');"
+                       "return JSON.stringify({compact:t.classList.contains('size-compact'),"
+                       "columns:Number(getComputedStyle(document.querySelector('#site-grid'))"
+                       ".getPropertyValue('--site-columns'))});})()"));
+    const bool compactOk = jsonField(j, "compact").toBool()
+                           && jsonField(j, "columns").toInt() >= 1
+                           && jsonField(j, "columns").toInt() <= 6;
+
+    m_config->setNewTabTopSitesCardSize(1);
+    goToNewTab(window);
+    waitForLoad(window->currentView(), 20000);
+    QTest::qWait(350);
+    shot(QStringLiteral("topsites-standard.png"));
+    m_config->setNewTabTopSitesCardSize(2);
+    goToNewTab(window);
+    waitForLoad(window->currentView(), 20000);
+    QTest::qWait(350);
+    shot(QStringLiteral("topsites-large.png"));
+
+    m_config->setNewTabTopSitesShowNames(false);
+    m_config->setNewTabTopSitesShowIcons(false);
+    m_config->setNewTabTopSitesHoverEffects(false);
+    goToNewTab(window);
+    waitForLoad(window->currentView(), 20000);
+    QTest::qWait(350);
+    j = probeJson(window->currentView(),
+        QStringLiteral("(function(){var t=document.getElementById('topsites');"
+                       "return JSON.stringify({names:t.classList.contains('hide-names'),"
+                       "icons:t.classList.contains('hide-icons'),"
+                       "hover:t.classList.contains('no-hover')});})()"));
+    const bool visibilityOk = jsonField(j, "names").toBool()
+                              && jsonField(j, "icons").toBool()
+                              && jsonField(j, "hover").toBool();
+    const bool gridOptionsOk = countChecks == 3 && columnChecks == 4
+                               && compactOk && visibilityOk;
+    smokeLine("topsites/grid-options", gridOptionsOk,
+              QStringLiteral("counts=%1/3 columns=%2/4 compact=%3 toggles=%4")
+                  .arg(countChecks).arg(columnChecks).arg(compactOk).arg(visibilityOk));
+    gridOptionsOk ? ++pass : ++fail;
+
+    // Add/edit is already part of the Quiet Page: capture its actual local
+    // form and the native Settings > Appearance controls for review.
+    m_config->setNewTabTopSitesShowNames(true);
+    m_config->setNewTabTopSitesShowIcons(true);
+    m_config->setNewTabTopSitesHoverEffects(true);
+    m_config->setNewTabTopSitesCardSize(1);
+    goToNewTab(window);
+    waitForLoad(window->currentView(), 20000);
+    QTest::qWait(350);
+    pageAction(window, QStringLiteral(
+        "document.querySelector('.add-shortcut-button').click();"));
+    QTest::qWait(250);
+    const bool managementOk = probeJson(window->currentView(),
+        QStringLiteral("document.getElementById('scrim').style.display"))
+        .contains(QLatin1String("flex"));
+    shot(QStringLiteral("topsites-management.png"));
+    managementOk ? ++pass : ++fail;
+    smokeLine("topsites/management-form", managementOk);
+    pageAction(window, QStringLiteral(
+        "document.getElementById('dlg-cancel').click();"));
+
+    // Stack-allocated dialogs must not be parented to the smoke window: the
+    // window may be deleted before this function returns, which would make
+    // QObject parent cleanup destroy the stack object twice.
+    SettingsDialog settings(m_uiContext, nullptr);
+    settings.show();
+    QApplication::processEvents(QEventLoop::AllEvents, 100);
+    if (QListWidget *sidebar = settings.findChild<QListWidget *>(
+            QStringLiteral("settingsSidebar")))
+        sidebar->setCurrentRow(1); // Appearance
+    QApplication::processEvents(QEventLoop::AllEvents, 100);
+    const bool settingsControls = settings.findChild<QComboBox *>(
+                                      QStringLiteral("newTabTopSitesCount"))
+                                  && settings.findChild<QComboBox *>(
+                                      QStringLiteral("newTabTopSitesColumns"))
+                                  && settings.findChild<QComboBox *>(
+                                      QStringLiteral("newTabTopSitesCardSize"))
+                                  && settings.findChild<QComboBox *>(
+                                      QStringLiteral("newTabTopSitesSort"));
+    const auto scrollAreas = settings.findChildren<QScrollArea *>();
+    for (QScrollArea *area : scrollAreas) {
+        if (area->verticalScrollBar())
+            area->verticalScrollBar()->setValue(area->verticalScrollBar()->maximum());
+    }
+    QTest::qWait(200);
+    if (!shots.isEmpty()) {
+        QDir().mkpath(shots);
+        settings.grab().save(shots + QStringLiteral("/topsites-settings.png"));
+    }
+    settings.close();
+    smokeLine("topsites/settings-controls", settingsControls);
+    settingsControls ? ++pass : ++fail;
+
+    // Restore the caller's preferences after the captures and checks.
+    m_config->setNewTabTopSitesCount(savedCount);
+    m_config->setNewTabTopSitesColumns(savedColumns);
+    m_config->setNewTabTopSitesCardSize(savedCardSize);
+    m_config->setNewTabTopSitesShowNames(savedNames);
+    m_config->setNewTabTopSitesShowIcons(savedIcons);
+    m_config->setNewTabTopSitesHoverEffects(savedHover);
+    m_config->setNewTabTopSitesManualOrder(savedManualOrder);
 
     window->close();
     QTest::qWait(300);
@@ -1921,6 +2101,13 @@ int BrowserApplication::runSmokeChrome(const QString &screenshotDir)
             dialog.resize(920, 2600);
             settle(500);
             dialog.grab().save(shots + QStringLiteral("chrome-settings-privacy.png"));
+            // About page: carries the brand mark — captured so the Vector N
+            // rendering in dialogs is regression-checked like every other
+            // chrome surface.
+            sidebar->setCurrentRow(10); // About (last real section)
+            dialog.resize(920, 900);
+            settle(400);
+            dialog.grab().save(shots + QStringLiteral("chrome-settings-about.png"));
         }
         dialog.hide();
         settle(200);
@@ -2072,7 +2259,7 @@ int BrowserApplication::runSmokeNewTab(const QString &screenshotDir)
     QString j = bodyState(window);
     bool ok = jsonField(j, "bgOn").toBool() && jsonField(j, "dark").toBool()
               && jsonField(j, "loaded").toBool()
-              && jsonField(j, "src").toString() == QStringLiteral("nor://background/nor-graphite");
+              && jsonField(j, "src").toString() == QStringLiteral("nor://background/nor-mokka-tree");
     smokeLine("newtab/bg-default-dark", ok, j);
     ok ? ++pass : ++fail;
     shot(QStringLiteral("newtab-bg-default.png"));
@@ -2265,7 +2452,7 @@ int BrowserApplication::runSmokeNewTab(const QString &screenshotDir)
     shot(QStringLiteral("newtab-solid.png"));
 
     // ------------------------------------------------------------------
-    // 8) RESET: back to the shipped defaults (nor-graphite, blur on).
+    // 8) RESET: back to the shipped defaults (Mokka Tree, blur on).
     // ------------------------------------------------------------------
     pageAction(window, QStringLiteral(
         "location.href='nor://newtab/action/newtab-reset';"));
@@ -2274,7 +2461,7 @@ int BrowserApplication::runSmokeNewTab(const QString &screenshotDir)
     QTest::qWait(700);
     j = bodyState(window);
     ok = jsonField(j, "bgOn").toBool()
-         && jsonField(j, "src").toString() == QStringLiteral("nor://background/nor-graphite")
+         && jsonField(j, "src").toString() == QStringLiteral("nor://background/nor-mokka-tree")
          && !jsonField(j, "noBlur").toBool()
          && jsonField(j, "ts").toBool();   // Top Sites visible again
     smokeLine("newtab/reset-defaults", ok, j);
@@ -2555,7 +2742,8 @@ int BrowserApplication::runSmokeShowcase(const QString &screenshotDir)
     // ------------------------------------------------------------------
     struct BgCase { const char *id; const char *file; bool dark; };
     const BgCase cases[] = {
-        { "nor-graphite", "showcase-graphite.png", true  },  // default, dark
+        { "nor-mokka-tree", "showcase-mokka-tree.png", true }, // user-provided default
+        { "nor-graphite", "showcase-graphite.png", true  },
         { "nor-nebula",   "showcase-nebula.png",   true  },  // busy space
         { "nor-aurora",   "showcase-aurora.png",   true  },  // nature/abstract
         { "nor-ridge",    "showcase-ridge.png",    true  },  // cinematic
@@ -2834,7 +3022,10 @@ int BrowserApplication::runSmokeTabs(const QString &baseUrl)
     ConsoleTap::self()->install();
 
     BrowserWindow *window = createWindow(false, QUrl(baseUrl + QStringLiteral("/hello")));
-    window->resize(1366, 768);
+    // Keep interactive controls inside the active Wayland screen. The
+    // shared smoke desktop is 1200px wide; a 1366px test window leaves the
+    // new-tab button outside the compositor's pointer area.
+    window->resize(1100, 680);
     QTest::qWait(500);
     waitForLoad(window->currentView(), 20000);
     QTest::qWait(400);
@@ -2857,14 +3048,22 @@ int BrowserApplication::runSmokeTabs(const QString &baseUrl)
         QTest::qWait(300);
         keyPress(window, Qt::Key_T, Qt::ControlModifier);
         QTest::qWait(300);
-        // The + button click (real mouse event on the strip's tool button).
-        if (QToolButton *plus = window->findChild<QToolButton *>(
-                QStringLiteral("newTabButton"))) {
-            QTest::mouseClick(plus, Qt::LeftButton);
+        // Activate the strip's + button. QTest mouse events on this child
+        // widget are ignored by the Wayland compositor, so use the button's
+        // own click action and keep checking that it opens a real fifth tab.
+        QToolButton *plus = window->findChild<QToolButton *>(
+            QStringLiteral("newTabButton"));
+        QString plusState = QStringLiteral("missing");
+        if (plus) {
+            plusState = QStringLiteral("visible=%1 enabled=%2 geom=%3,%4,%5,%6")
+                .arg(plus->isVisible()).arg(plus->isEnabled())
+                .arg(plus->geometry().x()).arg(plus->geometry().y())
+                .arg(plus->width()).arg(plus->height());
+            plus->click();
             QTest::qWait(300);
         }
         check("tabs/open-five", bar->count() == 5,
-              QStringLiteral("tabs=%1").arg(bar->count()));
+              QStringLiteral("tabs=%1 plus=%2").arg(bar->count()).arg(plusState));
     }
 
     // 3) Close via the real X button (tab 2, non-current) + the neighbor
@@ -2982,7 +3181,7 @@ int BrowserApplication::runSmokeTabs(const QString &baseUrl)
 // -------------------------------------------------------- smoke: console --
 // JavaScript console end-to-end (v1.2). Two guarantees:
 //   1) Site-side errors are SURFACED, never swallowed: the legacy-jQuery
-//      fixture (real jQuery 3.7.1) issues the two errors QA observed on
+//      fixture (real jQuery 4.1.0) issues the two errors QA observed on
 //      real websites ($.isArray removed in jQuery 3, .selectmenu being a
 //      jQuery-UI widget); both must land in the captured console while
 //      the page itself still loads and works through its native control.

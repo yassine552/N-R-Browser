@@ -19,6 +19,26 @@
 using namespace std::chrono_literals;
 
 namespace {
+bool isWebSiteUrl(const QUrl &url)
+{
+    const QString scheme = url.scheme().toLower();
+    return url.isValid() && !url.host().isEmpty()
+        && (scheme == QLatin1String("http") || scheme == QLatin1String("https"));
+}
+
+QString canonicalSiteUrl(const QUrl &input)
+{
+    if (!isWebSiteUrl(input))
+        return QString();
+    QUrl url = input;
+    url.setScheme(url.scheme().toLower());
+    url.setHost(url.host().toLower());
+    url.setFragment(QString());
+    if (url.path().isEmpty())
+        url.setPath(QStringLiteral("/"));
+    return url.toString(QUrl::FullyEncoded);
+}
+
 // One half-life: visits older than this count for half their weight.
 constexpr qreal kHalfLifeDays = 14.0;
 
@@ -304,13 +324,18 @@ void TopSitesStore::load()
         return;
     }
     const QJsonObject root = doc.object();
+    bool repaired = false;
     for (const QJsonValue &v : root.value(QLatin1String("pinned")).toArray()) {
         const QJsonObject o = v.toObject();
         const QString url = o.value(QLatin1String("url")).toString();
-        if (url.isEmpty())
+        const QString canonical = canonicalSiteUrl(QUrl(url, QUrl::StrictMode));
+        if (canonical.isEmpty()) {
+            repaired = repaired || !url.isEmpty();
             continue;
+        }
+        repaired = repaired || canonical != url;
         Pin p;
-        p.url = url;
+        p.url = canonical;
         p.title = o.value(QLatin1String("title")).toString();
         m_pinned.append(p);
     }
@@ -321,8 +346,13 @@ void TopSitesStore::load()
     // Manual drag & drop order (optional; older files simply have none).
     for (const QJsonValue &v : root.value(QLatin1String("order")).toArray()) {
         const QString url = v.toString();
-        if (!url.isEmpty() && !m_manualOrder.contains(url))
-            m_manualOrder.append(url);
+        const QString canonical = canonicalSiteUrl(QUrl(url, QUrl::StrictMode));
+        if (!canonical.isEmpty() && !m_manualOrder.contains(canonical)) {
+            m_manualOrder.append(canonical);
+            repaired = repaired || canonical != url;
+        } else if (!url.isEmpty() && canonical.isEmpty()) {
+            repaired = true;
+        }
     }
 
     // Self-heal: state written by OLDER builds may hold several pins for
@@ -345,7 +375,7 @@ void TopSitesStore::load()
                 seenBases.insert(base);
             ++i;
         }
-        if (dropped)
+        if (dropped || repaired)
             save();
     }
 }
@@ -516,7 +546,7 @@ QVector<TopSite> TopSitesStore::topSites(int limit) const
     }
 
     // ---------- assemble: manual order first, then the default order ----
-    if (!m_manualOrder.isEmpty()) {
+    if (m_manualOrderEnabled && !m_manualOrder.isEmpty()) {
         QSet<QString> placed;
         for (const QString &url : m_manualOrder) {
             if (result.size() >= limit)
@@ -571,13 +601,9 @@ bool TopSitesStore::setManualOrder(const QStringList &urls)
     // dropped silently so a corrupt payload can never break the layout.
     QStringList cleaned;
     for (const QString &raw : urls) {
-        const QUrl u(raw);
-        if (!u.isValid())
+        const QString canonical = canonicalSiteUrl(QUrl(raw));
+        if (canonical.isEmpty())
             continue;
-        const QString scheme = u.scheme();
-        if (scheme != QLatin1String("http") && scheme != QLatin1String("https"))
-            continue;
-        const QString canonical = u.toString();
         if (!cleaned.contains(canonical))
             cleaned.append(canonical);
     }
@@ -587,6 +613,14 @@ bool TopSitesStore::setManualOrder(const QStringList &urls)
     save();
     scheduleRefresh();
     return true;
+}
+
+void TopSitesStore::setManualOrderEnabled(bool enabled)
+{
+    if (m_manualOrderEnabled == enabled)
+        return;
+    m_manualOrderEnabled = enabled;
+    emit topSitesChanged();
 }
 
 void TopSitesStore::setIncludeHistory(bool include)
@@ -599,14 +633,22 @@ void TopSitesStore::setIncludeHistory(bool include)
 
 bool TopSitesStore::pinSite(const QUrl &url, const QString &title)
 {
-    if (!url.isValid() || url.host().isEmpty())
+    const QString canonical = canonicalSiteUrl(url);
+    if (canonical.isEmpty())
         return false;
-    const QString canonical = url.toString();
+    const QString base = baseDomainOf(url.host().toLower());
     for (Pin &p : m_pinned) {
-        if (p.url == canonical) {
-            if (p.title == title)
+        const QString oldUrl = p.url;
+        const QString oldBase = baseDomainOf(QUrl(oldUrl).host().toLower());
+        if (oldUrl == canonical || (!base.isEmpty() && oldBase == base)) {
+            if (oldUrl == canonical && p.title == title)
                 return true; // idempotent
+            p.url = canonical;
             p.title = title;
+            for (QString &orderedUrl : m_manualOrder) {
+                if (orderedUrl == oldUrl)
+                    orderedUrl = canonical;
+            }
             save();
             scheduleRefresh();
             return true;
@@ -623,7 +665,7 @@ bool TopSitesStore::pinSite(const QUrl &url, const QString &title)
 
 bool TopSitesStore::unpinSite(const QUrl &url)
 {
-    const QString canonical = url.toString();
+    const QString canonical = canonicalSiteUrl(url);
     for (int i = 0; i < m_pinned.size(); ++i) {
         if (m_pinned.at(i).url == canonical) {
             m_pinned.removeAt(i);
@@ -637,7 +679,7 @@ bool TopSitesStore::unpinSite(const QUrl &url)
 
 bool TopSitesStore::isPinned(const QUrl &url) const
 {
-    const QString canonical = url.toString();
+    const QString canonical = canonicalSiteUrl(url);
     for (const Pin &p : m_pinned) {
         if (p.url == canonical)
             return true;
@@ -648,9 +690,9 @@ bool TopSitesStore::isPinned(const QUrl &url) const
 bool TopSitesStore::removeSite(const QUrl &url, const QString &title)
 {
     Q_UNUSED(title);
-    if (!url.isValid() || url.host().isEmpty())
+    const QString canonical = canonicalSiteUrl(url);
+    if (canonical.isEmpty())
         return false;
-    const QString canonical = url.toString();
     const QString host = url.host().toLower();
     const QString base = baseDomainOf(host);
     bool changed = false;
@@ -689,10 +731,20 @@ bool TopSitesStore::removeSite(const QUrl &url, const QString &title)
 bool TopSitesStore::editSite(const QUrl &oldUrl, const QUrl &newUrl,
                              const QString &newTitle)
 {
-    if (!oldUrl.isValid() || !newUrl.isValid() || newUrl.host().isEmpty())
+    const QString oldCanonical = canonicalSiteUrl(oldUrl);
+    const QString newCanonical = canonicalSiteUrl(newUrl);
+    if (oldCanonical.isEmpty() || newCanonical.isEmpty())
         return false;
-    const QString oldCanonical = oldUrl.toString();
-    const QString newCanonical = newUrl.toString();
+
+    const QString newBase = baseDomainOf(newUrl.host().toLower());
+    for (const Pin &p : m_pinned) {
+        if (p.url == oldCanonical)
+            continue;
+        if (p.url == newCanonical
+            || (!newBase.isEmpty()
+                && baseDomainOf(QUrl(p.url).host().toLower()) == newBase))
+            return false;
+    }
 
     // Drop any pin on the old URL; the edit replaces it.
     for (int i = 0; i < m_pinned.size(); ++i) {
@@ -725,6 +777,11 @@ bool TopSitesStore::editSite(const QUrl &oldUrl, const QUrl &newUrl,
         p.title = newTitle;
         m_pinned.append(p);
     }
+    for (QString &orderedUrl : m_manualOrder) {
+        if (orderedUrl == oldCanonical)
+            orderedUrl = newCanonical;
+    }
+    m_manualOrder.removeDuplicates();
     const bool ok = save();
     scheduleRefresh();
     return ok;

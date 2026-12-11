@@ -18,7 +18,7 @@
 static const char *kSchemeKey = "ui/theme";
 
 namespace {
-constexpr qreal kHeaderAlpha = 0.96;   // translucency when a compositor runs
+constexpr qreal kHeaderAlpha = 0.90;   // light glass when a compositor runs
 
 struct AccentSpec
 {
@@ -64,20 +64,21 @@ Theme::Palette makeDark()
 {
     Theme::Palette p;
     p.dark = true;
-    // Neutral graphite ramp — no purple tint anywhere.
-    p.window      = QColor(0x17, 0x18, 0x1b);
-    p.header      = QColor(0x1f, 0x20, 0x23);
-    p.elevated    = QColor(0x27, 0x29, 0x2d);
-    p.surface     = QColor(0x2b, 0x2d, 0x31);
-    p.hoverOverlay   = QColor(255, 255, 255, 14);   // ~5.5%
-    p.activeOverlay  = QColor(255, 255, 255, 23);   // ~9%
-    p.text        = QColor(0xe9, 0xea, 0xee);
-    p.textDim     = QColor(0xa3, 0xa7, 0xaf);
-    p.textMuted   = QColor(0x6d, 0x71, 0x78);
-    p.line        = QColor(255, 255, 255, 20);      // ~8%
-    p.lineStrong  = QColor(255, 255, 255, 36);      // ~14%
-    // The one accent: NØR violet (replaced by the user's choice below).
+    // Deep violet graphite surfaces give the dark scheme its cinematic base.
+    p.window      = QColor(0x0b, 0x0a, 0x13);
+    p.header      = QColor(0x10, 0x0f, 0x19);
+    p.elevated    = QColor(0x17, 0x16, 0x24);
+    p.surface     = QColor(0x1e, 0x1c, 0x2c);
+    p.hoverOverlay   = QColor(255, 255, 255, 16);
+    p.activeOverlay  = QColor(255, 255, 255, 26);
+    p.text        = QColor(0xf5, 0xf3, 0xfc);
+    p.textDim     = QColor(0xaa, 0xa6, 0xba);
+    p.textMuted   = QColor(0x7b, 0x78, 0x90);
+    p.line        = QColor(0x48, 0x44, 0x5d, 170);
+    p.lineStrong  = QColor(0x63, 0x5e, 0x7a, 210);
+    // Violet carries selection; teal adds a second, restrained signal.
     applyAccent(p, QColor(0x8b, 0x5c, 0xf6), true);
+    p.accentSecondary = QColor(0x43, 0xd9, 0xcd);
     p.danger      = QColor(0xe0, 0x6c, 0x75);
     p.icon        = QColor(0xc5, 0xc9, 0xd1);
     p.iconActive  = QColor(0xf1, 0xf2, 0xf6);
@@ -102,6 +103,7 @@ Theme::Palette makeLight()
     // Deeper violet keeps AA contrast on white surfaces (replaced by the
     // user's choice below).
     applyAccent(p, QColor(0x74, 0x42, 0xe8), false);
+    p.accentSecondary = QColor(0x0f, 0x8a, 0x7a);
     p.danger      = QColor(0xc6, 0x38, 0x3f);
     p.icon        = QColor(0x45, 0x48, 0x4e);
     p.iconActive  = QColor(0x1d, 0x1e, 0x22);
@@ -342,7 +344,6 @@ void applyStyleSheet()
     // --- lines --------------------------------------------------------------
     qss.replace("%LINE%", argb(p.line));
     qss.replace("%LINE_STRONG%", argb(p.lineStrong));
-    qss.replace("%BORDER_INPUT%", argb(p.lineStrong));
     // Resting border for input FIELDS: visibly softer than LINE so the
     // address bar never reads as a bright frame; focus switches it to the
     // accent (see QLineEdit#addressField in chrome.qss.in).
@@ -356,7 +357,19 @@ void applyStyleSheet()
     qss.replace("%ACCENT_HOVER%", rgba(p.accentHover));
     qss.replace("%ACCENT_DIM%", argb(p.accentDim));
     qss.replace("%ACCENT_TEXT%", rgba(p.accentText));
+    qss.replace("%ACCENT_SECONDARY%", rgba(p.accentSecondary));
+    {
+        QColor secondaryWash = p.accentSecondary;
+        secondaryWash.setAlpha(p.dark ? 20 : 14);
+        qss.replace("%ACCENT_SECONDARY_DIM%", argb(secondaryWash));
+    }
     qss.replace("%DANGER%", rgba(p.danger));
+    // Close-button hover: a soft danger wash, pressed goes solid.
+    {
+        QColor dangerDim(p.danger.red(), p.danger.green(), p.danger.blue(),
+                          p.dark ? 46 : 40);
+        qss.replace("%DANGER_DIM%", argb(dangerDim));
+    }
     // --- selection --------------------------------------------------------------
     qss.replace("%SEL_BG%", argb(p.accentDim));
     qss.replace("%SEL_FG%", rgba(p.text));
@@ -365,7 +378,6 @@ void applyStyleSheet()
     qss.replace("%TAB_ROW%", QString::number(Metrics::TabRowHeight));
     qss.replace("%NAV_ROW%", QString::number(Toolbar::navRowHeight()));
     qss.replace("%CTRL_H%", QString::number(Toolbar::controlHeight()));
-    qss.replace("%ICON%", QString::number(Toolbar::iconSize()));
     qss.replace("%ADDR_RADIUS%", QString::number(Toolbar::addressRadius()));
     qss.replace("%R_CTRL%", QString::number(Metrics::RadiusControl));
     qss.replace("%R_FIELD%", QString::number(Metrics::RadiusField));

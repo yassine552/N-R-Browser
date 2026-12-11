@@ -1,3 +1,7 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='none' stroke-width='0' stroke-linecap='round' stroke-linejoin='round'>
-  <rect width='24' height='24' rx='5.5' fill='#16121f'/><rect x='0.8' y='0.8' width='22.4' height='22.4' rx='5' fill='none' stroke='#8b5cf6' stroke-width='1.6'/><path d='M6.2 17.2V6.8l4 5.4V6.8' stroke='#e8e4f0' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='16.4' cy='12' r='5.2' fill='none' stroke='#8b5cf6' stroke-width='1.9'/><path d='M12.7 15.7l7.4-7.4' stroke='#8b5cf6' stroke-width='1.9' stroke-linecap='round'/>
+<svg xmlns='http://www.w3.org/2000/svg' width='512' height='512' viewBox='0 0 32 32'>
+  <rect width='32' height='32' rx='7' fill='#16171a'/>
+  <rect x='0.5' y='0.5' width='31' height='31' rx='6.5' fill='none' stroke='#232429' stroke-width='1'/>
+  <path d='M9 6.5 L22.6 20.1 L22.6 24.91 L9 11.31 Z' fill='#8b5cf6'/>
+  <path d='M4.5 6 H10 V26 H4.5 Z' fill='#e9eaee'/>
+  <path d='M22 6 L27.5 11.5 L27.5 26 L22 26 Z' fill='#e9eaee'/>
 </svg>

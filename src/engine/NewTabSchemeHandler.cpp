@@ -540,6 +540,18 @@ QString NewTabSchemeHandler::buildHtml() const
                      (m_config ? m_config->newTabSearchOpacity() : 48) / 100.0);
         prefs.insert(QStringLiteral("showTopSites"),
                      m_config ? m_config->newTabShowTopSites() : true);
+        prefs.insert(QStringLiteral("topSitesColumns"),
+                     m_config ? m_config->newTabTopSitesColumns() : 0);
+        prefs.insert(QStringLiteral("topSitesCardSize"),
+                     m_config ? m_config->newTabTopSitesCardSize() : 1);
+        prefs.insert(QStringLiteral("topSitesShowNames"),
+                     m_config ? m_config->newTabTopSitesShowNames() : true);
+        prefs.insert(QStringLiteral("topSitesShowIcons"),
+                     m_config ? m_config->newTabTopSitesShowIcons() : true);
+        prefs.insert(QStringLiteral("topSitesHoverEffects"),
+                     m_config ? m_config->newTabTopSitesHoverEffects() : true);
+        prefs.insert(QStringLiteral("topSitesManualOrder"),
+                     m_config ? m_config->newTabTopSitesManualOrder() : true);
         prefs.insert(QStringLiteral("randomEach"),
                      m_config ? m_config->newTabBackgroundRandomEach() : false);
         if (m_backgrounds) {
@@ -599,17 +611,25 @@ QString NewTabSchemeHandler::buildHtml() const
         const QString css = QStringLiteral(
             ":root{--bg:%1;--surface:%2;--elevated:%3;"
             "--text:%4;--dim:%5;--muted:%6;--line:%7;--line-strong:%8;"
-            "--accent:%9;--accent-hover:%10;--danger:%11;--hover:%12;--letter-bg:%13;}")
+            "--accent:%9;--accent-hover:%10;--danger:%11;--hover:%12;--letter-bg:%13;"
+            "--accent-secondary:%14;}")
             .arg(rgba(p.window), rgba(p.surface), rgba(p.elevated),
                  rgba(p.text), rgba(p.textDim), rgba(p.textMuted),
                  rgba(p.line), rgba(p.lineStrong),
                  rgba(p.accent), rgba(p.accentHover), rgba(p.danger),
-                 rgba(p.hoverOverlay), rgba(p.hoverOverlay));
+                 rgba(p.hoverOverlay), rgba(p.hoverOverlay), rgba(p.accentSecondary));
         html.replace(QStringLiteral("{{PALETTE_CSS}}"), css);
     }
     html.replace(QStringLiteral("{{DIR}}"), direction);
-    html.replace(QStringLiteral("{{LANG}}"), direction == QLatin1String("rtl")
-                                             ? QStringLiteral("ar") : QStringLiteral("en"));
+    // The page's real UI language (masthead date, fonts): the persisted app
+    // language, NOT a hard-coded en/ar — French dates must render French.
+    // RTL always wins back to "ar" (layout and language can never disagree).
+    QString lang = m_config ? m_config->language() : QString();
+    if (direction == QLatin1String("rtl"))
+        lang = QStringLiteral("ar");
+    if (lang.isEmpty())
+        lang = QStringLiteral("en");
+    html.replace(QStringLiteral("{{LANG}}"), lang);
     // Theme class drives the solid-color (no background) glass scheme.
     html.replace(QStringLiteral("{{THEME_CLASS}}"),
                  Theme::isDark() ? QStringLiteral("theme-dark")
@@ -683,6 +703,8 @@ QString NewTabSchemeHandler::buildHtml() const
                  NTP(QT_TRANSLATE_NOOP("NewTabPage", "Cancel")));
     html.replace(QStringLiteral("{{EDIT_INVALID_URL}}"),
                  NTP(QT_TRANSLATE_NOOP("NewTabPage", "Enter a valid http(s) address.")));
+    html.replace(QStringLiteral("{{DUPLICATE_SITE}}"),
+                 NTP(QT_TRANSLATE_NOOP("NewTabPage", "This website is already in Top Sites.")));
     // Customization panel strings.
     html.replace(QStringLiteral("{{CUSTOMIZE_TITLE}}"),
                  NTP(QT_TRANSLATE_NOOP("NewTabPage", "Customize New Tab")));
