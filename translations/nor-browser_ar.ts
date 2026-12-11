@@ -1039,7 +1039,11 @@ Set one up in Settings &gt; Translation.</source>
             <source>Lilac Haze</source>
             <translation>سديم الليلك</translation>
         </message>
-    </context>
+        <message>
+        <source>This website is already in Top Sites.</source>
+        <translation>هذا الموقع موجود بالفعل ضمن المواقع الأعلى زيارة.</translation>
+    </message>
+</context>
     <context>
         <name>PageTranslator</name>
         <message>
@@ -2067,7 +2071,55 @@ Text you translate is sent to this service, and ONLY when you explicitly choose 
             <source>Deny</source>
             <translation>الرفض</translation>
         </message>
-    </context>
+        <message>
+        <source>Automatically add recently visited websites from local history</source>
+        <translation>إضافة المواقع التي تمت زيارتها مؤخرًا تلقائيًا من سجل التصفح المحلي</translation>
+    </message>
+    <message>
+        <source>Grid columns</source>
+        <translation>أعمدة الشبكة</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>تلقائي</translation>
+    </message>
+    <message>
+        <source>Card size</source>
+        <translation>حجم البطاقة</translation>
+    </message>
+    <message>
+        <source>Standard</source>
+        <translation>متوسط</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>كبير</translation>
+    </message>
+    <message>
+        <source>Sorting</source>
+        <translation>الترتيب</translation>
+    </message>
+    <message>
+        <source>Automatic (most visited)</source>
+        <translation>تلقائي (الأكثر زيارة)</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>يدوي</translation>
+    </message>
+    <message>
+        <source>Show website names</source>
+        <translation>إظهار أسماء المواقع</translation>
+    </message>
+    <message>
+        <source>Show website icons</source>
+        <translation>إظهار أيقونات المواقع</translation>
+    </message>
+    <message>
+        <source>Enable hover effects</source>
+        <translation>تفعيل تأثيرات المرور</translation>
+    </message>
+</context>
     <context>
         <name>TabWidget</name>
         <message>

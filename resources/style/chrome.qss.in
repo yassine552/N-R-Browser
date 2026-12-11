@@ -2,15 +2,11 @@
    SPDX-FileCopyrightText: 2026 The NØR Browser authors */
 /* ============================================================================
    NØR Browser — chrome.qss.in  (design-system TEMPLATE)
-   "Calm graphite, one violet pulse."
+   "Cinematic graphite, violet and teal."
    Every %TOKEN% is substituted by Theme::applyStyleSheet() from Theme.h —
    the single source of truth. Dark and Light share this exact structure.
 
-   What this sheet deliberately does NOT do:
-     - no gradients, no glow, no heavy shadows
-     - no accent-colored fills on menu items or large surfaces
-     - no pill radius on every control (6/8/10 steps only)
-     - no borders around hover states (overlays instead of outlines)
+   The chrome uses restrained color washes and sharp violet/teal details.
    ============================================================================ */
 
 * {
@@ -32,7 +28,10 @@ QWidget#chromeHeader[private="true"] {
     background: %PRIV_HEADER%;
 }
 
-/* ---- tab row (top of the header) --------------------------------------- */
+/* ---- tab row (top of the header) ---------------------------------------
+   Tabs use a familiar raised active tab with a small accent along its top.
+   TabStrip paints the surfaces while QTabBar owns layout, moving, scrolling
+   and the per-tab close buttons. */
 
 QTabBar#tabBar {
     background: transparent;
@@ -43,26 +42,13 @@ QTabBar#tabBar {
 
 QTabBar#tabBar::tab {
     background: transparent;
-    color: %TEXT_MUTED%;
+    color: %TEXT_DIM%;
     border: none;
-    border-top-left-radius: %R_CTRL%;
-    border-top-right-radius: %R_CTRL%;
-    padding: 0 10px;
-    margin: 6px 0 0 0;
+    padding: 0 9px;
+    margin: 4px 2px 0 2px;
     min-width: %TAB_MIN_W%;
     max-width: %TAB_MAX_W%;
     min-height: %TAB_ROW%;
-}
-
-QTabBar#tabBar::tab:hover {
-    color: %TEXT_DIM%;
-    background: %HOVER%;
-}
-
-QTabBar#tabBar::tab:selected {
-    background: %ELEVATED%;
-    color: %TEXT%;
-    border-bottom: 2px solid %ACCENT%;
 }
 
 /* The per-tab close button is a REAL QToolButton widget (QTabBar::setTabButton,
@@ -82,27 +68,32 @@ QToolButton#tabCloseButton {
     max-height: 22px;
 }
 
+/* Danger reads at a glance: soft wash on hover, solid on press. */
 QToolButton#tabCloseButton:hover {
-    background: %HOVER%;
+    background: %DANGER_DIM%;
 }
 
 QToolButton#tabCloseButton:pressed {
     background: %DANGER%;
 }
 
+/* The new-tab control follows the last tab, as in a desktop browser.
+   Vertical centering comes from the row layout's AlignVCenter. */
 QToolButton#newTabButton {
     background: transparent;
     border: none;
-    border-radius: %R_CTRL%;
-    min-width: %CTRL_H%;
-    min-height: %CTRL_H%;
-    max-width: %CTRL_H%;
-    max-height: %CTRL_H%;
-    margin: 4px 4px 4px 4px;
+    border-radius: 16px;
+    min-width: 32px;
+    min-height: 32px;
+    max-width: 32px;
+    max-height: 32px;
+    margin: 0 6px 0 4px;
+    padding: 0;
 }
 
 QToolButton#newTabButton:hover {
     background: %HOVER%;
+    color: %ACCENT_SECONDARY%;
 }
 
 QToolButton#newTabButton:pressed {
@@ -117,7 +108,18 @@ QWidget#navRow {
 }
 
 /* All chrome action buttons: ghost until hovered. */
-QWidget#navRow QToolButton,
+QWidget#navRow QToolButton {
+    background: transparent;
+    color: %TEXT_DIM%;
+    border: none;
+    border-radius: 50%;
+    padding: 0;
+    min-width: %CTRL_H%;
+    min-height: %CTRL_H%;
+    max-width: %CTRL_H%;
+    max-height: %CTRL_H%;
+}
+
 QWidget#bookmarksRow QToolButton {
     background: transparent;
     color: %TEXT_DIM%;
@@ -159,14 +161,19 @@ QLineEdit#addressField {
     background: %SURFACE%;
     border: 1px solid %FIELD_LINE%;
     border-radius: %ADDR_RADIUS%;
-    padding: 0 12px;
+    padding: 0 14px;
     min-height: %CTRL_H%;
     max-height: %CTRL_H%;
-    min-width: 260px;
+    min-width: 280px;
     color: %TEXT%;
     font-size: 10pt;
     selection-background-color: %SEL_BG%;
     selection-color: %SEL_FG%;
+}
+
+QLineEdit#addressField:hover {
+    background: %SURFACE_LIGHTER%;
+    border-color: %ACCENT_SECONDARY%;
 }
 
 /* Focus — and only focus — sharpens the border to the accent. */
@@ -495,9 +502,10 @@ QDialog QTabBar::tab:selected {
 }
 
 #settingsSidebar::item:selected {
-    color: %TEXT%;
-    background: %ACTIVE%;
-    border-left: none;
+    color: %ACCENT_TEXT%;
+    background: %ACCENT_DIM%;
+    border-left: 2px solid %ACCENT_SECONDARY%;
+    font-weight: 600;
 }
 
 #settingsFooter {
@@ -523,12 +531,19 @@ QDialog QTabBar::tab:selected {
 #settingsRow {
     background: transparent;
     border-radius: %R_CTRL%;
-    padding: 2px 6px;
-    margin: 1px 0;
+    border: 1px solid transparent;
+    padding: 4px 8px;
+    margin: 2px 0;
+}
+
+#settingsRow:hover {
+    background: %SURFACE%;
+    border-color: %LINE%;
 }
 
 #settingsRow[settingsHighlight="true"] {
     background: %ACCENT_DIM%;
+    border-color: %ACCENT_DIM%;
 }
 
 /* Scroll pages: keep the dialog's window color behind the groups (the

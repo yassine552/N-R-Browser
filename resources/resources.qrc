@@ -6,6 +6,7 @@
     <file>fonts/NotoNaskhArabic-Regular.ttf</file>
     <file>fonts/NotoSansArabic-Regular.ttf</file>
     <file>icons/app.svg</file>
+    <file>icons/wordmark.svg</file>
     <file>icons/back.svg</file>
     <file>icons/bookmarks.svg</file>
     <file>icons/close.svg</file>
@@ -31,6 +32,7 @@
     <file>icons/tab-new.svg</file>
     <file>icons/translate.svg</file>
     <file>icons/warning.svg</file>
+    <file>backgrounds/nor-mokka-tree.jpg</file>
     <file>backgrounds/nor-aurora.jpg</file>
     <file>backgrounds/nor-nebula.jpg</file>
     <file>backgrounds/nor-ridge.jpg</file>
@@ -51,6 +53,7 @@
     <file>backgrounds/nor-violet-tide.jpg</file>
     <file>backgrounds/nor-amethyst.jpg</file>
     <file>backgrounds/nor-lilac.jpg</file>
+    <file>backgrounds/thumbs/nor-mokka-tree.jpg</file>
     <file>backgrounds/thumbs/nor-aurora.jpg</file>
     <file>backgrounds/thumbs/nor-nebula.jpg</file>
     <file>backgrounds/thumbs/nor-ridge.jpg</file>

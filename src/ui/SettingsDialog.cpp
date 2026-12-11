@@ -647,9 +647,11 @@ QWidget *SettingsDialog::buildPageAppearance()
                  QStringLiteral("new tab top sites frequently visited shortcuts tiles"),
                  QString());
 
-    // Most Visited: shortcut count + history-derived tracking control.
+    // Top Sites grid preferences. These are kept in AppConfig; website
+    // entries and the user's drag order remain in TopSitesStore.
     m_ntCountCombo = new QComboBox();
-    for (int count : { 8, 12, 16, 20, 24 })
+    m_ntCountCombo->setObjectName(QStringLiteral("newTabTopSitesCount"));
+    for (int count : { 4, 6, 8, 10, 12, 16, 20, 24 })
         m_ntCountCombo->addItem(QString::number(count), count);
     connect(m_ntCountCombo, &QComboBox::currentIndexChanged, this,
             &SettingsDialog::applyNewTabTopSitesCount);
@@ -660,8 +662,61 @@ QWidget *SettingsDialog::buildPageAppearance()
     connect(m_ntFromHistoryCheck, &QCheckBox::toggled, this,
             &SettingsDialog::toggleNewTabTopSitesFromHistory);
     addOptionRow(newTabLayout, m_ntFromHistoryCheck,
-                 QStringLiteral("new tab frequently visited tracking history derive disable"),
+                 QStringLiteral("new tab automatically add recently visited websites history"),
                  QString());
+
+    m_ntColumnsCombo = new QComboBox();
+    m_ntColumnsCombo->setObjectName(QStringLiteral("newTabTopSitesColumns"));
+    m_ntColumnsCombo->addItem(QString(), 0);
+    for (int columns : { 3, 4, 5, 6 })
+        m_ntColumnsCombo->addItem(QString::number(columns), columns);
+    connect(m_ntColumnsCombo, &QComboBox::currentIndexChanged, this,
+            &SettingsDialog::applyNewTabTopSitesColumns);
+    addLabeledRow(newTabLayout, QString(), m_ntColumnsCombo,
+                  QStringLiteral("new tab top sites grid columns automatic 3 4 5 6"),
+                  QString(), &m_ntColumnsLabel);
+
+    m_ntCardSizeCombo = new QComboBox();
+    m_ntCardSizeCombo->setObjectName(QStringLiteral("newTabTopSitesCardSize"));
+    m_ntCardSizeCombo->addItem(QString(), 0);
+    m_ntCardSizeCombo->addItem(QString(), 1);
+    m_ntCardSizeCombo->addItem(QString(), 2);
+    connect(m_ntCardSizeCombo, &QComboBox::currentIndexChanged, this,
+            &SettingsDialog::applyNewTabTopSitesCardSize);
+    addLabeledRow(newTabLayout, QString(), m_ntCardSizeCombo,
+                  QStringLiteral("new tab top sites card size compact standard large"),
+                  QString(), &m_ntCardSizeLabel);
+
+    m_ntSortCombo = new QComboBox();
+    m_ntSortCombo->setObjectName(QStringLiteral("newTabTopSitesSort"));
+    m_ntSortCombo->addItem(QString(), false);
+    m_ntSortCombo->addItem(QString(), true);
+    connect(m_ntSortCombo, &QComboBox::currentIndexChanged, this,
+            &SettingsDialog::applyNewTabTopSitesSort);
+    addLabeledRow(newTabLayout, QString(), m_ntSortCombo,
+                  QStringLiteral("new tab top sites sorting automatic most visited manual drag order"),
+                  QString(), &m_ntSortLabel);
+
+    m_ntNamesCheck = new QCheckBox();
+    m_ntNamesCheck->setObjectName(QStringLiteral("newTabTopSitesShowNames"));
+    connect(m_ntNamesCheck, &QCheckBox::toggled, this,
+            &SettingsDialog::toggleNewTabTopSitesNames);
+    addOptionRow(newTabLayout, m_ntNamesCheck,
+                 QStringLiteral("new tab top sites show website names labels"), QString());
+
+    m_ntIconsCheck = new QCheckBox();
+    m_ntIconsCheck->setObjectName(QStringLiteral("newTabTopSitesShowIcons"));
+    connect(m_ntIconsCheck, &QCheckBox::toggled, this,
+            &SettingsDialog::toggleNewTabTopSitesIcons);
+    addOptionRow(newTabLayout, m_ntIconsCheck,
+                 QStringLiteral("new tab top sites show website icons favicons"), QString());
+
+    m_ntHoverCheck = new QCheckBox();
+    m_ntHoverCheck->setObjectName(QStringLiteral("newTabTopSitesHoverEffects"));
+    connect(m_ntHoverCheck, &QCheckBox::toggled, this,
+            &SettingsDialog::toggleNewTabTopSitesHover);
+    addOptionRow(newTabLayout, m_ntHoverCheck,
+                 QStringLiteral("new tab top sites hover effects"), QString());
 
     m_ntResetButton = new QPushButton();
     connect(m_ntResetButton, &QPushButton::clicked, this,
@@ -1327,6 +1382,14 @@ QWidget *SettingsDialog::buildPageAbout()
 
     auto *aboutGroup = addGroup(pageLayout, QString());
     auto *aboutLayout = static_cast<QVBoxLayout *>(aboutGroup->layout());
+    // The brand mark above the text: the same Vector N the window, tabs
+    // and New Tab page carry (64 px, crisp on HiDPI).
+    auto *brand = new QLabel();
+    brand->setObjectName(QStringLiteral("aboutBrandMark"));
+    brand->setAlignment(Qt::AlignCenter);
+    brand->setPixmap(IconProvider::appIcon().pixmap(64, 64));
+    aboutLayout->addWidget(brand);
+    aboutLayout->addSpacing(10);
     m_aboutText = new QLabel();
     m_aboutText->setObjectName(QStringLiteral("aboutText"));
     m_aboutText->setWordWrap(true);
@@ -1372,14 +1435,20 @@ void SettingsDialog::loadValues()
     {
         const int count = config->newTabTopSitesCount();
         int countIdx = m_ntCountCombo->findData(count);
-        if (countIdx < 0) {
-            // Clamp to the nearest supported value.
-            countIdx = count <= 10 ? 0 : count <= 14 ? 1 : count <= 18 ? 2
-                                 : count <= 22 ? 3 : 4;
-        }
+        if (countIdx < 0)
+            countIdx = m_ntCountCombo->findData(12);
         m_ntCountCombo->setCurrentIndex(countIdx);
     }
     m_ntFromHistoryCheck->setChecked(config->newTabTopSitesFromHistory());
+    m_ntColumnsCombo->setCurrentIndex(
+        qMax(0, m_ntColumnsCombo->findData(config->newTabTopSitesColumns())));
+    m_ntCardSizeCombo->setCurrentIndex(
+        qMax(0, m_ntCardSizeCombo->findData(config->newTabTopSitesCardSize())));
+    m_ntSortCombo->setCurrentIndex(
+        qMax(0, m_ntSortCombo->findData(config->newTabTopSitesManualOrder())));
+    m_ntNamesCheck->setChecked(config->newTabTopSitesShowNames());
+    m_ntIconsCheck->setChecked(config->newTabTopSitesShowIcons());
+    m_ntHoverCheck->setChecked(config->newTabTopSitesHoverEffects());
 
     // Search.
     const QVector<SearchEngine> engines = m_services.search->engines();
@@ -1810,16 +1879,63 @@ void SettingsDialog::toggleNewTabTopSitesFromHistory(bool fromHistory)
         m_services.config->setNewTabTopSitesFromHistory(fromHistory);
 }
 
+void SettingsDialog::applyNewTabTopSitesColumns(int index)
+{
+    if (!m_loading && index >= 0)
+        m_services.config->setNewTabTopSitesColumns(
+            m_ntColumnsCombo->itemData(index).toInt());
+}
+
+void SettingsDialog::applyNewTabTopSitesCardSize(int index)
+{
+    if (!m_loading && index >= 0)
+        m_services.config->setNewTabTopSitesCardSize(
+            m_ntCardSizeCombo->itemData(index).toInt());
+}
+
+void SettingsDialog::applyNewTabTopSitesSort(int index)
+{
+    if (!m_loading && index >= 0)
+        m_services.config->setNewTabTopSitesManualOrder(
+            m_ntSortCombo->itemData(index).toBool());
+}
+
+void SettingsDialog::toggleNewTabTopSitesNames(bool show)
+{
+    if (!m_loading)
+        m_services.config->setNewTabTopSitesShowNames(show);
+}
+
+void SettingsDialog::toggleNewTabTopSitesIcons(bool show)
+{
+    if (!m_loading)
+        m_services.config->setNewTabTopSitesShowIcons(show);
+}
+
+void SettingsDialog::toggleNewTabTopSitesHover(bool enabled)
+{
+    if (!m_loading)
+        m_services.config->setNewTabTopSitesHoverEffects(enabled);
+}
+
 void SettingsDialog::resetNewTabCustomization()
 {
     m_services.config->resetNewTabCustomization();
     m_loading = true;
     m_ntBackgroundCheck->setChecked(true);
-    const int bgIdx = m_ntBackgroundCombo->findData(QStringLiteral("nor-graphite"));
+    const int bgIdx = m_ntBackgroundCombo->findData(QStringLiteral("nor-mokka-tree"));
     m_ntBackgroundCombo->setCurrentIndex(bgIdx < 0 ? 0 : bgIdx);
     m_ntBlurCheck->setChecked(true);
     m_ntOpacitySlider->setValue(48);
     m_ntTopSitesCheck->setChecked(true);
+    m_ntCountCombo->setCurrentIndex(m_ntCountCombo->findData(12));
+    m_ntFromHistoryCheck->setChecked(true);
+    m_ntColumnsCombo->setCurrentIndex(m_ntColumnsCombo->findData(0));
+    m_ntCardSizeCombo->setCurrentIndex(m_ntCardSizeCombo->findData(1));
+    m_ntSortCombo->setCurrentIndex(m_ntSortCombo->findData(true));
+    m_ntNamesCheck->setChecked(true);
+    m_ntIconsCheck->setChecked(true);
+    m_ntHoverCheck->setChecked(true);
     m_loading = false;
 }
 
@@ -2575,9 +2691,19 @@ void SettingsDialog::retranslateUi()
     m_ntOpacityValue->setText(QStringLiteral("%1%").arg(m_ntOpacitySlider->value()));
     m_ntTopSitesCheck->setText(tr("Show Top Sites"));
     m_ntCountLabel->setText(tr("Number of shortcuts"));
-    m_ntFromHistoryCheck->setText(
-        tr("Base shortcuts on browsing history (uncheck to show pinned "
-           "shortcuts only — nothing is derived from history)"));
+    m_ntFromHistoryCheck->setText(tr("Automatically add recently visited websites from local history"));
+    m_ntColumnsLabel->setText(tr("Grid columns"));
+    m_ntColumnsCombo->setItemText(0, tr("Automatic"));
+    m_ntCardSizeLabel->setText(tr("Card size"));
+    m_ntCardSizeCombo->setItemText(0, tr("Compact"));
+    m_ntCardSizeCombo->setItemText(1, tr("Standard"));
+    m_ntCardSizeCombo->setItemText(2, tr("Large"));
+    m_ntSortLabel->setText(tr("Sorting"));
+    m_ntSortCombo->setItemText(0, tr("Automatic (most visited)"));
+    m_ntSortCombo->setItemText(1, tr("Manual"));
+    m_ntNamesCheck->setText(tr("Show website names"));
+    m_ntIconsCheck->setText(tr("Show website icons"));
+    m_ntHoverCheck->setText(tr("Enable hover effects"));
     m_ntResetButton->setText(tr("Reset New Tab to defaults"));
 
     // ---- Search ----

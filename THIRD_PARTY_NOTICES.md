@@ -28,7 +28,6 @@ BSD-3-Clause, the most restrictive being LGPL-2.1, plus ICU under the
 ICU license). See `docs/DEPENDENCIES.md` for the per-module breakdown
 and binary-distribution obligations.
 
-## Bundled assets
 ## Test fixtures
 
 | Component | Version | Source | License |
@@ -38,6 +37,9 @@ and binary-distribution obligations.
 jQuery is included only as a test fixture for legacy-page compatibility.
 Copyright OpenJS Foundation and other contributors.
 The MIT license text is available at https://jquery.com/license.
+
+## Bundled assets
+
 | Asset | Source | License |
 |---|---|---|
 | Noto Sans Arabic (Regular) | Noto project — https://github.com/notofonts (hinted/ttf/NotoSansArabic) | SIL Open Font License 1.1 — full text in `resources/fonts/OFL.txt` |

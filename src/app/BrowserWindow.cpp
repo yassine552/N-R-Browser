@@ -242,13 +242,20 @@ void BrowserWindow::createActions()
     m_star = mk(QStringLiteral("star"));
 
     m_newTab = mk(QStringLiteral("tab-new"));
-    m_newTab->setShortcut(QKeySequence::AddTab);
+    m_newTab->setShortcut(QKeySequence(QStringLiteral("Ctrl+T")));
+    m_newTab->setShortcutContext(Qt::WindowShortcut);
     m_closeTab = mk(QStringLiteral("close"));
-    m_closeTab->setShortcut(QKeySequence::Close);
+    QList<QKeySequence> closeShortcuts{ QKeySequence::Close };
+    const QKeySequence browserClose(QStringLiteral("Ctrl+W"));
+    if (!closeShortcuts.contains(browserClose))
+        closeShortcuts.append(browserClose);
+    m_closeTab->setShortcuts(closeShortcuts);
+    m_closeTab->setShortcutContext(Qt::WindowShortcut);
     // Reopen closed tab (Ctrl+Shift+T): per-window, like Chrome — the
     // most recently closed URL of THIS window is restored in a new tab.
     m_reopenTab = mk(QString());
     m_reopenTab->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+T")));
+    m_reopenTab->setShortcutContext(Qt::WindowShortcut);
     m_duplicateTab = mk(QString());
     m_duplicateTab->setShortcut(QKeySequence("Ctrl+Shift+K"));
     m_newWindow = mk(QString());
@@ -284,6 +291,13 @@ void BrowserWindow::createActions()
     m_blockingToggle->setCheckable(true);
     m_dataSaverToggle = mk(QString());
     m_dataSaverToggle->setCheckable(true);
+
+    // Register browser-wide tab shortcuts on the window itself. Keeping
+    // them only on the closed File menu leaves embedded web content free to
+    // consume Ctrl+T / Ctrl+W before the menu's shortcuts are considered.
+    addAction(m_newTab);
+    addAction(m_closeTab);
+    addAction(m_reopenTab);
 
     // Translation (explicit user action only — see PageTranslator).
     m_translatePage = mk(QString());
@@ -405,6 +419,8 @@ void BrowserWindow::buildNavRow()
     auto navButton = [this](QAction *action) -> QToolButton * {
         auto *button = new QToolButton(m_navRow);
         button->setDefaultAction(action);
+        button->setIconSize(QSize(Theme::Toolbar::iconSize(),
+                                  Theme::Toolbar::iconSize()));
         button->setAutoRaise(true);
         button->setContextMenuPolicy(Qt::NoContextMenu);
         button->setFocusPolicy(Qt::NoFocus);
@@ -472,6 +488,8 @@ void BrowserWindow::buildNavRow()
                 m_translateButton = new QToolButton;
                 m_translateButton->setObjectName(QStringLiteral("translateButton"));
                 m_translateButton->setIcon(IconProvider::icon(QStringLiteral("translate")));
+                m_translateButton->setIconSize(QSize(Theme::Toolbar::iconSize(),
+                                                      Theme::Toolbar::iconSize()));
                 m_translateButton->setAutoRaise(true);
                 m_translateButton->setFocusPolicy(Qt::NoFocus);
                 m_translateButton->setPopupMode(QToolButton::InstantPopup);
@@ -499,6 +517,8 @@ void BrowserWindow::buildNavRow()
         m_appMenuButton = new QToolButton;
         m_appMenuButton->setObjectName(QStringLiteral("appMenuButton"));
         m_appMenuButton->setIcon(IconProvider::icon(QStringLiteral("menu")));
+        m_appMenuButton->setIconSize(QSize(Theme::Toolbar::iconSize(),
+                                           Theme::Toolbar::iconSize()));
         m_appMenuButton->setAutoRaise(true);
         m_appMenuButton->setToolTip(tr("NØR menu"));
         m_appMenuButton->setFocusPolicy(Qt::NoFocus);
@@ -768,7 +788,8 @@ void BrowserWindow::buildBookmarksRow()
     auto *row = new QHBoxLayout(m_bookmarksRow);
     row->setContentsMargins(10, 4, 10, 4);
     row->setSpacing(2);
-    row->addStretch(1);
+    // (No items here: rebuildBookmarksBar owns the row's layout order —
+    // [buttons…, stretch] — and clears it fully on every rebuild.)
 
     m_chromeHeader->layout()->addWidget(m_bookmarksRow);
     rebuildBookmarksBar();
@@ -780,9 +801,15 @@ void BrowserWindow::rebuildBookmarksBar()
 {
     if (!m_bookmarksRow)
         return;
-    // Clear the row (keep the trailing stretch item).
+    // Clear the row COMPLETELY, then rebuild it as [buttons…, stretch].
+    // (The old loop took items from the front "keeping the trailing
+    // stretch" — but buildBookmarksRow() had added the stretch FIRST, so
+    // each rebuild deleted the stretch and kept the previous buttons,
+    // duplicating every entry once the store's bookmarksChanged fired
+    // more than once. Caught in the redesign review; the layout order is
+    // now defined here alone.)
     QLayout *row = m_bookmarksRow->layout();
-    while (row->count() > 1) {
+    while (row->count()) {
         QLayoutItem *item = row->takeAt(0);
         if (QWidget *w = item->widget())
             w->deleteLater();
@@ -817,6 +844,10 @@ void BrowserWindow::rebuildBookmarksBar()
                 });
         m_bookmarksRow->layout()->addWidget(button);
     }
+    // Buttons left-aligned (the standard bar pattern), one trailing
+    // stretch keeps them there.
+    if (auto *box = qobject_cast<QBoxLayout *>(row))
+        box->addStretch(1);
     refreshBookmarksRowVisibility();
     updateChromeBlurRegion();
 }
@@ -1001,7 +1032,14 @@ void BrowserWindow::showSettingsDialog()
             [this](const QString &code) { m_app->languages()->setLanguage(code); });
     connect(&dialog, &SettingsDialog::clearDataRequested, this,
             &BrowserWindow::showClearDataDialog);
+    const bool currentIsNewTab = currentView()
+        && isNewTabUrl(currentView()->page()->url());
     dialog.exec();
+    // SettingsDialog writes New Tab preferences directly to AppConfig; the
+    // page itself did not issue those changes live, so refresh this tab too.
+    if (currentIsNewTab && currentView()
+        && isNewTabUrl(currentView()->page()->url()))
+        currentView()->reload();
 }
 
 void BrowserWindow::showHistoryDialog()
@@ -1350,8 +1388,16 @@ void BrowserWindow::updateLetterboxMargins()
         const int bw = (w / 200) * 200;
         const int bh = (h / 100) * 100;
         if (bw >= 200 && bh >= 100) {
-            left = right = (w - bw) / 2;
-            top = bottom = (h - bh) / 2;
+            // An ODD remainder must still add up to the exact bucket size:
+            // integer division (rem / 2 twice) would drop one pixel and
+            // leave the page at bucket+1 — visible to every fingerprinting
+            // script. Distribute the spare pixel instead of losing it.
+            const int remW = w - bw;
+            const int remH = h - bh;
+            left = remW / 2;
+            right = remW - left;
+            top = remH / 2;
+            bottom = remH - top;
         }
     }
     m_letterboxHost->layout()->setContentsMargins(left, top, right, bottom);

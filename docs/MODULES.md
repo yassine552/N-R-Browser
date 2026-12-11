@@ -93,7 +93,7 @@ Engine-independent widgets and services. **Never includes headers from
 
 | Class | Responsibility |
 |---|---|
-| `Theme` | design tokens ("calm graphite, one violet pulse"), QSS generation from `chrome.qss.in`, scheme watching |
+| `Theme` | design tokens ("Modern Premium" — calm graphite, one violet pulse; see `docs/DESIGN.md`), QSS generation from `chrome.qss.in`, scheme watching |
 | `Translucency` | blur-behind on compositing desktops, opaque fallback |
 | `IconProvider` | theme-recolored SVG icon cache |
 | `UiContext` | the service bundle passed to UI components (constructor injection): 12 service pointers + the read-only `engineUserAgent` display snapshot. Built by the composition root. |
@@ -125,7 +125,7 @@ every module below it; **nothing below may include its headers.**
 | `BrowserApplicationSmoke.cpp` | the 19 `--smoke*` E2E harness methods of the same class (implementation-file split: harness changes never recompile the orchestrator); also hosts `ConsoleTap`, the JavaScript-console tap used by the console-contract and tab-management modes |
 | `BrowserWindow` | main window: menus, toolbar, bookmarks bar, find bar, letterboxing, dialog hosting (constructs dialogs with `UiContext`, connects their signals to engine services) |
 | `WebPage` / `WebView` | page policy (certificates, permissions, popups→tabs, HTTP auth, history recording, cosmetic filtering, fingerprint-shield application) and the view widget |
-| `TabWidget` | tab management (Tab Management module: `TabStrip` QTabBar subclass for middle-click gestures, per-tab X close buttons, reopen-closed-tab stack, strip context menu, the new-tab button) |
+| `TabWidget` | tab management (Tab Management module: `TabStrip` QTabBar subclass painting the *vector tab* design — active card + violet ribbon, hairline-separated inactive rows — plus middle-click gestures, per-tab X close buttons, reopen-closed-tab stack, strip context menu, the new-tab button) |
 | `AddressBar` / `FindBar` | navigation UI (URL-vs-search detection, suggestions popup; in-page find bar) |
 
 ---

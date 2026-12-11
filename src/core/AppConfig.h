@@ -185,7 +185,7 @@ public:
     // for the flat theme color). Enabled=false also means flat color.
     bool newTabBackgroundEnabled() const;             // default: true
     void setNewTabBackgroundEnabled(bool enabled);
-    QString newTabBackgroundId() const;               // default: "nor-graphite"
+    QString newTabBackgroundId() const;               // default: "nor-mokka-tree"
     void setNewTabBackgroundId(const QString &id);
     // Real blur behind the glass surfaces (off -> higher-alpha fallback).
     bool newTabBlurEnabled() const;                   // default: true
@@ -195,10 +195,25 @@ public:
     void setNewTabSearchOpacity(int percent);
     bool newTabShowTopSites() const;                  // default: true
     void setNewTabShowTopSites(bool show);
-    // Number of Most Visited shortcuts on the New Tab page, 8..24
-    // (default 12). Layout adapts automatically.
+    // Number of Top Sites cards on the New Tab page. Supported values are
+    // 4, 6, 8, 10, 12, 16, 20 and 24 (default 12).
     int newTabTopSitesCount() const;
     void setNewTabTopSitesCount(int count);
+    // Grid columns: 0 means automatic; otherwise 3..6.
+    int newTabTopSitesColumns() const;
+    void setNewTabTopSitesColumns(int columns);
+    // Card size: 0 compact, 1 standard, 2 large.
+    int newTabTopSitesCardSize() const;
+    void setNewTabTopSitesCardSize(int size);
+    bool newTabTopSitesShowNames() const;
+    void setNewTabTopSitesShowNames(bool show);
+    bool newTabTopSitesShowIcons() const;
+    void setNewTabTopSitesShowIcons(bool show);
+    bool newTabTopSitesHoverEffects() const;
+    void setNewTabTopSitesHoverEffects(bool enabled);
+    // When enabled, respect the persisted drag-and-drop order.
+    bool newTabTopSitesManualOrder() const;
+    void setNewTabTopSitesManualOrder(bool enabled);
     // Derive Most Visited shortcuts from browsing history (default: true).
     // When off, only pinned shortcuts appear — nothing is derived from
     // history at all.
@@ -272,7 +287,7 @@ public:
 signals:
     // Emitted after any persisted change (emitted once per setter).
     void changed();
-    // New Tab customization only (background/glass/Top-Sites visibility).
+    // New Tab customization only (background, glass and Top-Sites grid).
     // Deliberately separate from changed(): those changes are applied live
     // by the New Tab page itself, so the window must NOT reload it; only
     // OTHER new-tab tabs need a refresh.

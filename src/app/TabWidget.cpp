@@ -12,7 +12,10 @@
 #include <app/WebView.h>
 
 #include <QApplication>
+#include <QBrush>
 #include <QClipboard>
+#include <QEvent>
+#include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QMenu>
 #include <QMouseEvent>
@@ -34,6 +37,7 @@ using namespace std::chrono_literals;
 TabStrip::TabStrip(QWidget *parent)
     : QTabBar(parent)
 {
+    setMouseTracking(true);   // hover feedback without pressing
 }
 
 void TabStrip::mouseReleaseEvent(QMouseEvent *event)
@@ -53,6 +57,115 @@ void TabStrip::mouseReleaseEvent(QMouseEvent *event)
         return;
     }
     QTabBar::mouseReleaseEvent(event);
+}
+
+void TabStrip::mouseMoveEvent(QMouseEvent *event)
+{
+    const int hover = tabAt(event->pos());
+    if (hover != m_hoverIndex) {
+        m_hoverIndex = hover;
+        update();   // repaint the old and new hover tab only
+    }
+    QTabBar::mouseMoveEvent(event);
+}
+
+void TabStrip::leaveEvent(QEvent *event)
+{
+    if (m_hoverIndex != -1) {
+        m_hoverIndex = -1;
+        update();
+    }
+    QTabBar::leaveEvent(event);
+}
+
+void TabStrip::paintEvent(QPaintEvent *event)
+{
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    for (int i = 0; i < count(); ++i) {
+        if (tabRect(i).intersects(event->rect()))
+            paintTab(p, i);
+    }
+}
+
+void TabStrip::paintTab(QPainter &p, int index)
+{
+    using namespace Theme::Metrics;
+
+    const QRect r = tabRect(index);
+    if (r.width() <= 0)
+        return;
+    const Theme::Palette &pal = Theme::palette();
+    const bool selected = index == currentIndex();
+    const bool hovered = index == m_hoverIndex;
+    const bool rtl = layoutDirection() == Qt::RightToLeft;
+
+    // ---- icon + text geometry ----------------------------------------------
+    const int iconSize = TabIconSize;
+    const int iconX = rtl ? r.right() - 9 - iconSize : r.left() + 9;
+    const QRect iconRect(iconX, r.top() + (r.height() - iconSize) / 2,
+                         iconSize, iconSize);
+
+    // The close button is a REAL child widget (attachCloseButton): reserve its
+    // actual width so text never runs under it.
+    int closeW = 0;
+    if (QWidget *btn = tabButton(index, QTabBar::RightSide))
+        closeW = btn->width() + 4;
+
+    if (selected) {
+        // Standard raised browser tab: a quiet outline and a short accent
+        // at the top edge make the selected page easy to identify.
+        const int rad = 8;
+        QRectF card = QRectF(r).adjusted(1, 1, -1, 0);
+
+        QPainterPath cardPath;
+        cardPath.moveTo(card.left(), card.bottom());
+        cardPath.lineTo(card.left(), card.top() + rad);
+        cardPath.quadTo(card.left(), card.top(), card.left() + rad, card.top());
+        cardPath.lineTo(card.right() - rad, card.top());
+        cardPath.quadTo(card.right(), card.top(), card.right(), card.top() + rad);
+        cardPath.lineTo(card.right(), card.bottom());
+        cardPath.closeSubpath();
+        p.fillPath(cardPath, pal.elevated);
+        p.setPen(QPen(pal.line, 1.0));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(cardPath);
+        p.setPen(Qt::NoPen);
+        p.setBrush(pal.accent);
+        p.drawRoundedRect(QRectF(card.left() + 10, card.top(),
+                                 qMax<qreal>(0, card.width() - 20), 2), 1, 1);
+    } else if (hovered) {
+        // Quiet hover: a rounded wash that never touches the strip edges.
+        QRect wash = r.adjusted(4, 5, -4, -4);
+        p.setPen(Qt::NoPen);
+        p.setBrush(pal.hoverOverlay);
+        p.drawRoundedRect(QRectF(wash), RadiusControl, RadiusControl);
+    }
+
+    // ---- icon -----------------------------------------------------------
+    const QIcon icon = tabIcon(index);
+    if (!icon.isNull()) {
+        p.setOpacity(selected ? 1.0 : 0.82);
+        icon.paint(&p, iconRect, Qt::AlignCenter);
+        p.setOpacity(1.0);
+    }
+
+    // ---- text ------------------------------------------------------------
+    // In RTL the whole strip mirrors: text aligns to the trailing side of
+    // the icon (the side away from it), elided toward the close button.
+    const int textStart = rtl ? r.left() + 8 + closeW
+                              : iconRect.right() + 7;
+    const int textEnd = rtl ? iconRect.left() - 7
+                            : r.right() - 6 - closeW;
+    if (textEnd - textStart > 12) {
+        const QFontMetrics fm(font());
+        const QString text = fm.elidedText(tabText(index), Qt::ElideRight,
+                                           textEnd - textStart);
+        p.setFont(font());
+        p.setPen(selected ? pal.text : (hovered ? pal.text : pal.textDim));
+        p.drawText(QRect(textStart, r.top(), textEnd - textStart, r.height()),
+                   Qt::AlignVCenter | Qt::AlignLeft, text);
+    }
 }
 
 TabWidget::TabWidget(BrowserWindow *window, QWidget *parent)
@@ -93,7 +206,9 @@ TabWidget::TabWidget(BrowserWindow *window, QWidget *parent)
     m_bar->setUsesScrollButtons(true);
     m_bar->setElideMode(Qt::ElideRight);
     m_bar->setIconSize(QSize(Theme::Metrics::TabIconSize, Theme::Metrics::TabIconSize));
-    m_bar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    // Keep the strip close to its tabs so + sits beside the last tab. It
+    // still shrinks and scrolls when the window runs out of room.
+    m_bar->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     // Closing a tab always selects its right neighbor (Chrome behavior);
     // SelectPreviousTab could jump to an arbitrary, previously used tab.
     m_bar->setSelectionBehaviorOnRemove(QTabBar::SelectRightTab);
@@ -122,6 +237,8 @@ TabWidget::TabWidget(BrowserWindow *window, QWidget *parent)
     m_newTabButton = new QToolButton(m_rowHost);
     m_newTabButton->setObjectName(QStringLiteral("newTabButton"));
     m_newTabButton->setIcon(IconProvider::icon(QStringLiteral("tab-new")));
+    m_newTabButton->setIconSize(QSize(Theme::Toolbar::iconSize(),
+                                      Theme::Toolbar::iconSize()));
     m_newTabButton->setAutoRaise(true);
     m_newTabButton->setToolTip(tr("New tab (Ctrl+T)"));
     connect(m_newTabButton, &QToolButton::clicked, this, [this]() {
@@ -129,6 +246,7 @@ TabWidget::TabWidget(BrowserWindow *window, QWidget *parent)
             m_window->openInNewForegroundTab(QUrl());
     });
     rowLayout->addWidget(m_newTabButton, 0, Qt::AlignVCenter);
+    rowLayout->addStretch(1);
 
     // One shared timer animates every loading tab's spinner (idle when no
     // tab is loading — zero cost otherwise).

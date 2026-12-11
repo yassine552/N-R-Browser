@@ -9,18 +9,25 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
 <title>{{TITLE}}</title>
 <style>
   /* Palette injected by NewTabSchemeHandler from Theme::palette() — the
-     page and the browser chrome are one design system. */
+     page and the browser chrome are one design system.
+     ---------------------------------------------------------------------------
+     CINEMATIC REDESIGN — "Violet Afterglow".
+     The New Tab is composed like a printed page, not a launcher:
+       * a masthead (wordmark — hairline — localized date),
+       * a serif headline with weight contrast,
+       * a compact split hero with a clear, framed search control,
+       * Top Sites as a numbered "index" with hairline rules.
+     Design rules: controlled violet/teal atmosphere, readable surfaces and
+     low-key motion. All lengths use logical properties so Arabic RTL mirrors
+     the composition wholesale. */
   {{PALETTE_CSS}}
   :root {
-    /* Glass tokens. --glass-alpha is set at runtime from the user's
-       transparency preference; colors flip with the background scheme.
-       Tuned against the artwork set: 0.48 tint + 18px blur + saturate(1.3)
-       reads as real glass on every bundled background while text stays
-       AA-contrast (the VLM pass on the 1366x768 matrix confirmed it). */
-    --glass-alpha: 0.48;
-    --glass-blur: 18px;
-    --glass-tint: 20, 22, 30;
-    --glass-highlight: rgba(255, 255, 255, 0.10);
+    /* --sheet-alpha is set at runtime from the user's transparency
+       preference; it drives the search field's translucent tint when a
+       background is active (the veil below guarantees contrast).
+       --sheet-tint is the RGB triple of that tint on dark artworks. */
+    --sheet-alpha: 0.48;
+    --sheet-tint: 20, 22, 30;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   /* The canvas color lives on <html>; <body> stays transparent — a
@@ -28,6 +35,17 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
      (body creates no stacking context), which used to hide the wallpaper
      entirely even though the <img> had loaded. */
   html { background: var(--bg); }
+  body.theme-dark:not(.bg-on)::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 58% 50% at 18% 26%, rgba(139, 92, 246, .22), transparent 76%),
+      radial-gradient(ellipse 52% 46% at 82% 42%, rgba(67, 217, 205, .14), transparent 78%),
+      radial-gradient(ellipse 68% 40% at 48% 100%, rgba(112, 75, 219, .14), transparent 78%);
+  }
   body {
     min-height: 100vh;
     background: transparent;          /* the wallpaper shows through */
@@ -38,11 +56,10 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
   }
 
   /* ---- background layers -------------------------------------------------
-     The wallpaper is an ordinary <img> sized to cover, never stretched;
-     the veil is a FLAT translucent sheet (no gradient) that buys text
-     contrast on busy images; glass surfaces add their own real blur.
-     When backgrounds are disabled everything collapses to the theme's
-     own --bg color and the page is identical to the classic design. */
+     The wallpaper is an ordinary <img> sized to cover, never stretched; the
+     veil is a layered translucent sheet that buys text
+     contrast on busy images. When backgrounds are disabled everything
+     collapses to the theme's own --bg color. */
   #bg {
     position: fixed;
     inset: 0;
@@ -61,222 +78,268 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
     display: none;
   }
   body.bg-on #bg, body.bg-on #veil { display: block; }
-  body.bg-on.dark-bg  #veil { background: rgba(8, 9, 13, 0.28); }
-  body.bg-on.light-bg #veil { background: rgba(244, 244, 246, 0.34); }
+  body.bg-on.dark-bg #veil {
+    background:
+      radial-gradient(ellipse 55% 52% at 16% 28%, rgba(139, 92, 246, .25), transparent 76%),
+      radial-gradient(ellipse 52% 48% at 84% 42%, rgba(67, 217, 205, .18), transparent 78%),
+      linear-gradient(120deg, rgba(8, 7, 14, .50), rgba(8, 9, 14, .28));
+  }
+  body.bg-on.light-bg #veil { background: rgba(244, 244, 246, 0.40); }
 
   /* Text scheme follows the artwork's luminance (decided in C++ on import
      and shipped with every bundled background): AA contrast over both
-     dark cinematic and light minimal images, never "guess by glow".
-     theme-dark/theme-light (injected from Theme::isDark) covers the
-     no-background solid mode. */
+     dark cinematic and light minimal images. theme-dark/theme-light
+     (injected from Theme::isDark) covers the no-background solid mode. */
   body.bg-on {
     --fg: rgba(238, 240, 244, 0.96);
-    --fg-dim: rgba(198, 202, 212, 0.86);
-    --fg-muted: rgba(168, 173, 184, 0.72);
-    --glass-line: rgba(255, 255, 255, 0.16);
-    --glass-line-strong: rgba(255, 255, 255, 0.28);
+    --fg-dim: rgba(198, 202, 212, 0.88);
+    --fg-muted: rgba(170, 175, 186, 0.74);
+    --hairline: rgba(255, 255, 255, 0.18);
+    --hairline-strong: rgba(255, 255, 255, 0.30);
   }
   body.bg-on.light-bg {
     --fg: rgba(26, 27, 32, 0.94);
-    --fg-dim: rgba(58, 61, 70, 0.86);
-    --fg-muted: rgba(84, 88, 98, 0.78);
-    --glass-line: rgba(0, 0, 0, 0.12);
-    --glass-line-strong: rgba(0, 0, 0, 0.2);
+    --fg-dim: rgba(58, 61, 70, 0.88);
+    --fg-muted: rgba(86, 90, 100, 0.80);
+    --hairline: rgba(0, 0, 0, 0.14);
+    --hairline-strong: rgba(0, 0, 0, 0.24);
   }
   body:not(.bg-on) {
     --fg: var(--text);
     --fg-dim: var(--dim);
     --fg-muted: var(--muted);
-    --glass-line: var(--line);
-    --glass-line-strong: var(--line-strong);
+    --hairline: var(--line);
+    --hairline-strong: var(--line-strong);
   }
-  body.bg-on.dark-bg .hero-text { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.30); }
+  body.bg-on.dark-bg .hero-lead,
+  body.bg-on.dark-bg .hero-last { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.30); }
 
-  /* ---- content column -----------------------------------------------------
-     A grounded composition, not elements floating in a void — one tight
-     hero group (logo + greeting + glass search) with the Top-Sites grid
-     directly beneath, so the page reads complete with one site or with
-     twenty. */
+  /* ---- page frame ----------------------------------------------------------
+     A printed-page frame: generous outer margins, a fixed measure. The
+     masthead pins to the top; the editorial block centers in the
+     remaining space — no dead void below on tall windows, no crowding
+     on short ones. */
   .wrap {
-    width: min(780px, 94vw);
-    margin: 0 auto;
-    padding: clamp(44px, 11vh, 104px) 24px 56px 24px;
-  }
-  .logo {
-    width: 52px; height: 52px;
-    margin: 0 auto 14px auto;
-    border-radius: 14px;
-    background: var(--accent);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 22px; font-weight: 700; color: #fff;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
-  }
-  h1 {
-    font-size: 16.5px;
-    font-weight: 600;
-    margin-bottom: 26px;
-    color: var(--fg);
-    text-align: center;
+    width: min(1240px, 100% - clamp(36px, 6vw, 96px));
+    margin-inline: auto;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    padding-top: clamp(24px, 4vh, 44px);
+    padding-bottom: 36px;
   }
 
-  /* ---- glass search bar -----------------------------------------------------
-     REAL glassmorphism, the Brave-quality way:
-       - a semi-transparent tint + backdrop blur + light saturation boost
-         on the CONTAINER (the wallpaper visibly refracts through it);
-       - a 1px top inner highlight = glass "thickness" (no glow);
-       - the input itself is fully transparent with FULL-OPACITY text —
-         no opacity() ever touches text or icons;
-       - dimensions are fixed: focusing or typing never resizes or shifts
-         the layout, and the suggestion dropdown is absolutely positioned
-         so opening it cannot move anything either.
-     The tint alpha is user-controlled; with blur off (or unsupported) the
-     alpha is raised instead — readable on every background. */
+  /* ---- masthead ------------------------------------------------------------
+     wordmark — hairline — date. The editorial identity of the page: quiet,
+     structured, symmetrical only in weight. */
+  .masthead {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: clamp(24px, 4vh, 40px);
+  }
+  .masthead .logo {
+    display: flex;
+    align-items: center;
+    height: 17px;                    /* optical size of the wordmark */
+    color: var(--fg);
+    flex: 0 0 auto;
+  }
+  .masthead .logo svg { height: 17px; width: auto; display: block; }
+  .masthead .logo .nor-vector { fill: var(--accent); }
+  .masthead .rule {
+    flex: 1;
+    height: 1px;
+    background: var(--hairline);
+  }
+  .masthead .date {
+    flex: 0 0 auto;
+    font-size: 12px;
+    letter-spacing: 0.4px;
+    color: var(--fg-dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .theme-dark .masthead .date {
+    padding: 7px 12px;
+    border: 1px solid rgba(255, 255, 255, .10);
+    border-radius: 999px;
+    background: rgba(22, 20, 34, .58);
+  }
+  .theme-dark .masthead .logo svg { filter: drop-shadow(0 0 8px rgba(167, 123, 255, .32)); }
+
+  /* ---- editorial lead and full-width Top Sites -----------------------------
+     The hero stays restrained; the site cards get enough width to remain
+     readable from three through six columns. */
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: clamp(32px, 5vh, 56px);
+  }
+
+  /* Keep the headline and search together as one compact, balanced hero. */
+  .lead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, .95fr);
+    align-items: center;
+    gap: clamp(28px, 5vw, 72px);
+  }
+  .lead form.search {
+    margin-top: 0;
+    max-width: none;
+  }
+
+  /* ---- headline --------------------------------------------------------------
+     Serif, two weights: light lead words, semibold landing word. Size steps
+     down with the viewport so a 940px window reads as well as 1600px. */
+  .hero-text {
+    font-family: "Noto Serif SC", "FreeSerif", "Noto Naskh Arabic",
+                 "Traditional Arabic", Georgia, "Times New Roman", serif;
+    font-size: clamp(38px, 5vw, 64px);
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+    color: var(--fg);
+    margin-bottom: 0;
+    font-weight: 400;
+    max-width: 11em;
+  }
+  .hero-text .hero-lead {
+    display: block;
+    font-weight: 200;
+  }
+  .hero-text .hero-last {
+    display: block;
+    font-weight: 600;
+  }
+  .theme-dark .hero-text .hero-last {
+    color: #d9c5ff;
+    text-shadow: 0 8px 36px rgba(139, 92, 246, .28);
+  }
+  @supports (-webkit-background-clip: text) {
+    .theme-dark .hero-text .hero-last {
+      background: linear-gradient(96deg, #c3a5ff 10%, #80eee1 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+  }
+  body.bg-on.light-bg .hero-text .hero-last {
+    color: var(--fg);
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    text-shadow: none;
+  }
+
+  /* ---- search: the primary page action ---------------------------------------
+     A framed field with one clear violet action. Fixed dimensions —
+     focusing or typing never resizes
+     anything (the completion sheet below is absolutely positioned). */
   form.search {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 6px;
-    height: 54px;                       /* fixed: no layout shift ever */
-    padding: 6px;
-    border-radius: 14px;
-    border: 1px solid var(--glass-line);
-    background: rgba(var(--glass-tint), var(--glass-alpha));
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
-    backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
-    /* thickness: 1px light catch on the top edge + one soft drop shadow
-       (never a colored glow) */
-    box-shadow: inset 0 1px 0 var(--glass-highlight),
-                0 8px 28px rgba(0, 0, 0, 0.18);
-    direction: ltr; /* the query field keeps LTR even in Arabic layout */
-    transition: border-color .14s ease, box-shadow .14s ease;
-    max-width: 640px;
-    margin: 0 auto;
+    gap: 10px;
+    height: 66px;                       /* fixed: no layout shift ever */
+    width: 100%;                        /* aligns to the column measure */
+    padding: 0 10px;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.12);
+    transition: border-color .16s ease, box-shadow .16s ease,
+                background-color .16s ease;
+    /* The form MIRRORS with the page (glyph leads, button trails). Only the
+       typed text itself auto-detects its own direction (plaintext) — an
+       Arabic query reads RTL, a URL reads LTR, in either UI language. */
+  }
+  body.bg-on form.search {
+    background: rgba(var(--sheet-tint), calc(var(--sheet-alpha) * 0.35));
   }
   body.bg-on.light-bg form.search {
-    background: rgba(250, 250, 252, calc(var(--glass-alpha) * 0.92));
-    /* Soft lift: on light skies a glass sheet needs an edge shadow to
-       read as a surface (Brave does the same on bright wallpapers). */
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55),
-                0 6px 24px rgba(40, 46, 60, 0.20);
+    background: rgba(250, 250, 252, calc(var(--sheet-alpha) * 0.42));
   }
-  /* Blur disabled or unsupported: trade blur for tint (still no text
-     opacity, still readable). */
-  body.no-blur form.search,
-  body:not(.bg-on) form.search {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: rgba(var(--glass-tint), calc(var(--glass-alpha) + 0.30));
-  }
-  body.no-blur.bg-on.light-bg form.search,
-  body.no-blur.theme-light form.search,
-  body:not(.bg-on).theme-light form.search {
-    background: rgba(250, 250, 252, calc(var(--glass-alpha) + 0.30));
-  }
-  @supports not (backdrop-filter: blur(1px)) {
-    form.search {
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-      background: rgba(var(--glass-tint), calc(var(--glass-alpha) + 0.30));
-    }
-    body.bg-on.light-bg form.search,
-    body.theme-light form.search {
-      background: rgba(250, 250, 252, calc(var(--glass-alpha) + 0.30));
-    }
-  }
-  /* Focus: a brighter hairline + a quiet 1px accent ring — elegant, NOT
-     a bright purple border and NOT a glowing halo. */
   form.search:focus-within {
-    border-color: var(--glass-line-strong);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14),
-                0 8px 28px rgba(0, 0, 0, 0.18),
-                0 0 0 1px rgba(139, 92, 246, 0.35),
-                0 0 0 4px rgba(139, 92, 246, 0.12);
-  }
-  body.bg-on.light-bg form.search:focus-within {
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55),
-                0 6px 24px rgba(40, 46, 60, 0.20),
-                0 0 0 1px rgba(139, 92, 246, 0.35),
-                0 0 0 4px rgba(139, 92, 246, 0.12);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent-secondary), 0 0 28px rgba(139, 92, 246, .18),
+                0 12px 28px rgba(0, 0, 0, 0.16);
   }
   form.search .q-glyph {
     flex: 0 0 auto;
-    width: 20px; height: 20px;
-    margin: 0 2px 0 8px;
-    color: var(--fg-dim);
+    width: 19px; height: 19px;
+    margin-inline-start: 6px;
+    color: var(--fg-muted);
   }
   form.search input[type=text] {
     flex: 1;
     min-width: 0;
-    background: transparent;            /* the glass layer stays behind */
+    background: transparent;            /* the veil/sheet stays behind */
     border: none;
     outline: none;
     color: var(--fg);
-    font-size: 15px;
-    padding: 10px 8px;
-    text-align: left;
+    font-size: 16.5px;
+    padding: 10px 4px;
     height: 100%;
+    text-align: start;
+    unicode-bidi: plaintext;   /* typed queries keep their own direction */
   }
   form.search input[type=text]::placeholder { color: var(--fg-muted); }
+  /* Give the primary action a clear target without turning the whole field
+     into a bright surface. */
   form.search button {
     flex: 0 0 auto;
+    align-self: center;
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     background: var(--accent);
     color: #fff;
-    border: none;
-    border-radius: 9px;
-    height: 40px;
-    padding: 0 22px;
-    font-size: 13.5px;
+    border: 1px solid var(--accent);
+    border-radius: 11px;
+    height: 42px;
+    padding: 0 17px;
+    font-size: 13px;
     font-weight: 600;
+    font-family: inherit;
     cursor: pointer;
-    transition: background-color .14s ease;
+    transition: background-color .14s ease, color .14s ease;
   }
-  form.search button:hover { background: var(--accent-hover); }
+  .theme-dark form.search button {
+    background: linear-gradient(112deg, var(--accent), var(--accent-secondary));
+    border-color: transparent;
+    box-shadow: 0 6px 22px rgba(139, 92, 246, .24);
+  }
+  form.search button svg { width: 12px; height: 12px; }
+  form.search button:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+    color: #fff;
+  }
   [dir="rtl"] form.search button { font-family: inherit; }
 
   /* ---- search suggestions (offline completions) ----------------------------
-     Brave-style dropdown: the first row is always the search action, the
-     rows below are offline completions (Top Sites, popular sites, local
-     history). It is absolutely positioned inside the (relative) form, so
-     opening it NEVER shifts the layout. Same glass language as the bar;
-     selection is a quiet surface tint, not a purple slab. */
+     A solid elevated sheet — no blur, no glass: hairline border, soft
+     shadow, exactly like the browser's own menus. */
   .suggest {
     position: absolute;
-    top: calc(100% + 8px);
+    top: calc(100% + 10px);
     inset-inline: 0;
     z-index: 55;
-    border-radius: 14px;
-    border: 1px solid var(--glass-line-strong);
-    /* The sheet must read as a SOLID floating layer above the tiles —
-       the wallpaper/tiles behind are dimmed and blurred, never
-       interleaved with the rows (that collision was the bug). */
-    background: rgba(var(--glass-tint), calc(var(--glass-alpha) + 0.34));
-    -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(1.35);
-    backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(1.35);
-    box-shadow: inset 0 1px 0 var(--glass-highlight),
-                0 18px 48px rgba(0, 0, 0, 0.42);
+    border-radius: 12px;
+    border: 1px solid var(--hairline-strong);
+    background: var(--elevated);
+    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.38);
     overflow-y: auto;              /* long lists scroll INSIDE the sheet */
     overscroll-behavior: contain;
-    max-height: min(316px, 46vh);  /* never run down into the tiles far below */
+    max-height: min(316px, 46vh);  /* never run down into the index below */
     display: none;
     text-align: start;
   }
   .suggest.open { display: block; }
   body.bg-on.light-bg .suggest {
-    background: rgba(250, 250, 252, calc(var(--glass-alpha) + 0.42));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55),
-                0 18px 48px rgba(40, 46, 60, 0.40);
+    box-shadow: 0 14px 38px rgba(40, 46, 60, 0.34);
   }
-  body.no-blur .suggest,
-  body:not(.bg-on) .suggest {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: var(--elevated);
-    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
-  }
-  /* While the completion sheet is open, the Top Sites section recedes:
-   * a quiet focus dim (the sheet owns the layer, the tiles become
-   * background). Applied to the SECTION, never to the search glass or
-   * any row text — text opacity rules stay untouched. */
+  /* While the completion sheet is open, the index recedes: a quiet focus
+   * dim (the sheet owns the layer). */
   #topsites {
     transition: opacity .18s ease, filter .18s ease;
   }
@@ -288,19 +351,16 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 9px 14px;
+    padding: 10px 14px;
     cursor: pointer;
     color: var(--fg-dim);
     border-radius: 0;              /* rows are flush; the sheet is rounded */
   }
   .suggest .s-row .s-ico svg { flex: 0 0 auto; }
   .suggest .s-row.sel {
-    background: rgba(255, 255, 255, 0.09);
-    color: var(--fg);
+    background: var(--hover);
+    color: var(--text);
   }
-  body.bg-on.light-bg .suggest .s-row.sel { background: rgba(0, 0, 0, 0.07); }
-  body:not(.bg-on) .suggest .s-row.sel,
-  body.no-blur .suggest .s-row.sel { background: var(--hover); color: var(--text); }
   .suggest .s-ico {
     flex: 0 0 auto;
     width: 18px; height: 18px;
@@ -312,7 +372,7 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
   .suggest .s-ico .letter {
     width: 18px; height: 18px;
     border-radius: 5px;
-    background: rgba(127, 131, 140, 0.22);
+    background: var(--letter-bg);
     color: var(--fg-dim);
     font-size: 10px; font-weight: 700;
     display: flex; align-items: center; justify-content: center;
@@ -326,7 +386,7 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
   }
   .suggest .s-name {
     font-size: 13.5px;
-    color: var(--fg);
+    color: var(--text);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -345,170 +405,236 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
   [dir="rtl"] .suggest { direction: rtl; }  /* the sheet mirrors even though the query field stays LTR */
   [dir="rtl"] .suggest .s-sub { text-align: left; }
 
-  /* ---- Top Sites (glass tiles) -------------------------------------------- */
+  /* ---- Top Sites: calm graphite cards -------------------------------------- */
   .section-title {
-    margin: 48px 2px 10px 2px;   /* breathing room: a 2-row completion sheet fits above */
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 2px 0 14px 0;
     color: var(--fg-muted);
     font-size: 11px;
     font-weight: 600;
-    letter-spacing: 1.1px;
+    letter-spacing: 1.6px;
     text-transform: uppercase;
-    text-align: center;      /* the rows below center; so does the label */
+    text-align: start;
   }
+  .section-title::after {
+    content: "";
+    flex: 1;
+    order: 2;
+    height: 1px;
+    background: var(--hairline);
+  }
+  .theme-dark .section-title::after {
+    background: linear-gradient(90deg, var(--accent-secondary), rgba(255,255,255,.11) 48%, transparent);
+  }
+  .add-shortcut-button {
+    order: 1;
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--fg-dim);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0;
+    text-transform: none;
+    cursor: pointer;
+    transition: color .14s ease, border-color .14s ease,
+                background-color .14s ease, transform .14s ease;
+  }
+  .add-shortcut-button .plus-mark {
+    color: var(--accent);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: .8;
+  }
+  .add-shortcut-button:hover,
+  .add-shortcut-button:focus-visible {
+    color: var(--text);
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+  .add-shortcut-button:active { transform: scale(.98); }
   .grid {
-    /* Flex rows center INDEPENDENTLY: 7 tiles read 4+3 with BOTH rows
-       centered (no orphan hole on one side), a lone site sits dead
-       center, and no column math is needed at all. */
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-content: flex-start;
-    gap: 10px;
+    display: grid;
+    grid-template-columns: repeat(var(--site-columns, 4), minmax(0, 1fr));
+    gap: clamp(12px, 1.4vw, 18px);
   }
   a.site {
     position: relative;
     display: flex;
+    min-width: 0;
+    min-height: 136px;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
-    padding: 16px 8px 14px 8px;
-    border-radius: 12px;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 18px 14px 16px;
+    border: 1px solid var(--hairline);
+    border-radius: 16px;
+    background: var(--surface);
     text-decoration: none;
     color: var(--fg);
-    border: 1px solid var(--glass-line);
-    background: rgba(var(--glass-tint), calc(var(--glass-alpha) * 0.72));
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-    /* same glass language as the search bar: top light catch, no glow */
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
-    transition: background-color .14s ease, border-color .14s ease,
-                transform .14s ease;
     outline: none;
-    flex: 0 0 112px;   /* never squish — wrap to the next centered row */
+    text-align: center;
+    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.08);
+    transition: background-color .16s ease, border-color .16s ease,
+                box-shadow .16s ease, transform .16s ease;
   }
-  body.bg-on.light-bg a.site {
-    background: rgba(250, 250, 252, calc(var(--glass-alpha) * 0.66));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  }
-  body.no-blur a.site,
-  body:not(.bg-on) a.site {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: var(--hover);
-    box-shadow: none;
-  }
-  body.no-blur a.site:hover,
-  body:not(.bg-on) a.site:hover { background: var(--active); }
   a.site:hover, a.site:focus-visible {
-    border-color: var(--glass-line-strong);
-    color: var(--fg);
-    transform: translateY(-1px);   /* quiet lift, never a jump */
-  }
-  body.bg-on a.site:hover, body.bg-on a.site:focus-visible {
-    background: rgba(var(--glass-tint), calc(var(--glass-alpha) + 0.14));
-  }
-  body.bg-on.light-bg a.site:hover,
-  body.bg-on.light-bg a.site:focus-visible {
-    background: rgba(252, 252, 253, calc(var(--glass-alpha) + 0.16));
+    background: var(--hover);
+    border-color: var(--accent-dim);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
   }
   a.site:focus-visible { box-shadow: 0 0 0 2px var(--accent) inset; }
-  /* Drag & drop reorder: the dragged tile fades, the drop target lifts. */
+  a.site:hover { transform: translateY(-2px); }
+  .theme-dark a.site {
+    background: linear-gradient(140deg, rgba(31, 28, 48, .94), rgba(20, 19, 31, .96));
+    border-color: rgba(183, 165, 227, .15);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .18), inset 0 1px rgba(255,255,255,.035);
+  }
+  .theme-dark a.site:hover,
+  .theme-dark a.site:focus-visible {
+    background: linear-gradient(140deg, rgba(43, 35, 66, .98), rgba(20, 28, 39, .98));
+    border-color: rgba(67, 217, 205, .52);
+    box-shadow: 0 14px 34px rgba(92, 55, 177, .18), 0 0 0 1px rgba(67,217,205,.10);
+  }
+  .icon {
+    flex: 0 0 auto;
+    width: 44px; height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 0;
+    background: transparent;
+    transition: transform .13s ease;
+  }
+  .theme-dark .icon {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  a.site:hover .icon { transform: scale(1.04); }
+  .icon img {
+    width: 36px; height: 36px;
+    object-fit: contain;
+    border-radius: 4px;
+    background: transparent;
+  }
+  /* Missing favicons use one quiet browser globe, never a random initial. */
+  .fallback-icon {
+    width: 36px; height: 36px;
+    box-sizing: border-box;
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--hover);
+    color: var(--fg-dim);
+  }
+  .theme-dark .fallback-icon {
+    border-color: rgba(255,255,255,.12);
+    background: rgba(255,255,255,.055);
+    color: rgba(222,220,234,.78);
+  }
+  .fallback-icon svg {
+    width: 19px; height: 19px;
+    display: block;
+  }
+  /* Website name and host sit directly below the icon. */
+  .meta {
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .label {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--fg);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .host {
+    font-size: 10.5px;
+    line-height: 1.2;
+    color: var(--fg-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    direction: ltr;              /* hosts stay LTR even in Arabic layout */
+  }
+  [dir="rtl"] .host { text-align: center; }
+  #topsites.size-compact a.site { min-height: 100px; gap: 7px; padding: 11px 8px; }
+  #topsites.size-compact .icon { width: 36px; height: 36px; }
+  #topsites.size-compact .icon img { width: 30px; height: 30px; }
+  #topsites.size-compact .fallback-icon { width: 30px; height: 30px; border-radius: 8px; }
+  #topsites.size-compact .fallback-icon svg { width: 17px; height: 17px; }
+  #topsites.size-compact .label { font-size: 12px; }
+  #topsites.size-large a.site { min-height: 154px; gap: 12px; padding: 20px 14px 16px; }
+  #topsites.size-large .icon { width: 60px; height: 60px; }
+  #topsites.size-large .icon img { width: 46px; height: 46px; }
+  #topsites.size-large .fallback-icon { width: 46px; height: 46px; border-radius: 12px; }
+  #topsites.size-large .fallback-icon svg { width: 24px; height: 24px; }
+  #topsites.size-large .label { font-size: 14px; }
+  #topsites.hide-names .meta { display: none; }
+  #topsites.hide-icons .icon { display: none; }
+  #topsites.no-hover a.site { transition: none; }
+  #topsites.no-hover a.site:hover { transform: none; }
+  #topsites.no-hover a.site:hover .icon { transform: none; }
+  .pin-mark {
+    position: absolute;
+    top: 10px;
+    inset-inline-end: 10px;
+    width: 10px; height: 10px;
+    opacity: 0.55;
+    color: var(--fg-muted);
+  }
+  /* Drag & drop reorder: the dragged card fades, the drop target lifts. */
   a.site[draggable="true"] { cursor: grab; }
   a.site.dragging { opacity: .35; }
   a.site.drag-over {
-    border-color: var(--accent);
-    transform: translateY(-2px);
-  }
-  /* The "Add shortcut" tile: same geometry, quiet dashed border. */
-  a.site.add-tile {
-    border-style: dashed;
-    border-color: var(--glass-line);
-    color: var(--fg-dim);
-  }
-  a.site.add-tile:hover, a.site.add-tile:focus-visible {
-    border-color: var(--accent);
-    color: var(--fg);
-  }
-  a.site.add-tile .plus {
-    width: 34px; height: 34px;
-    display: flex; align-items: center; justify-content: center;
-    color: var(--fg-dim);
-    font-size: 22px;
-    font-weight: 300;
-    line-height: 1;
-  }
-  .icon {
-    width: 34px; height: 34px;
-    display: flex; align-items: center; justify-content: center;
-    transition: transform .14s ease;
-  }
-  a.site:hover .icon { transform: scale(1.06); }
-  .icon img {
-    width: 32px; height: 32px;
-    object-fit: contain;
-    border-radius: 6px;
-    background: transparent;
-  }
-  /* Favicon fallback: ONE neutral glyph tile — deterministic and calm;
-    the PNG icons themselves are normalized to one optical size at
-    capture time (36px canvas, 30px content), so real icons and fallback
-    tiles align on the same baseline. */
-  .icon .letter {
-    width: 32px; height: 32px;
-    border-radius: 8px;
-    display: flex; align-items: center; justify-content: center;
-    background: rgba(127, 131, 140, 0.22);
-    color: var(--fg-dim);
-    font-size: 13px;
-    font-weight: 700;
-  }
-  /* Long site names: TWO quiet lines with an ellipsis — informative
-     instead of annoyingly clipped; the full name rides the tooltip. */
-  .label {
-    font-size: 12px;
-    line-height: 1.32;
-    max-width: 100%;
-    min-height: 2.64em;
-    text-align: center;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    overflow-wrap: break-word;
-  }
-  .pin-mark {
-    position: absolute;
-    top: 7px;
-    inset-inline-end: 9px;
-    width: 11px; height: 11px;
-    opacity: 0.6;
-    color: var(--fg-muted);
+    background: var(--hover);
+    box-shadow: inset 0 0 0 1px var(--accent);
   }
   .empty-hint {
-    margin-top: 26px;
+    margin-top: 18px;
     color: var(--fg-muted);
     font-size: 12.5px;
-    text-align: center;
+    text-align: start;
   }
   [dir="rtl"] .section-title { letter-spacing: 0; }
+  @media (max-width: 720px) {
+    .wrap { width: min(100% - 32px, 1152px); }
+    .columns { row-gap: 34px; }
+    .lead { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .hero-text { font-size: clamp(36px, 9vw, 52px); }
+    form.search { height: 60px; border-radius: 14px; }
+    .grid { gap: 9px; }
+    a.site { padding-inline: 8px; }
+  }
 
-  /* ---- context menu (glass) ------------------------------------------------ */
+  /* ---- context menu ---------------------------------------------------- */
   .ctx {
     position: fixed;
     z-index: 70;
     min-width: 210px;
     border-radius: 12px;
-    border: 1px solid var(--glass-line-strong);
-    background: rgba(28, 30, 36, 0.88);
-    -webkit-backdrop-filter: blur(18px) saturate(1.3);
-    backdrop-filter: blur(18px) saturate(1.3);
+    border: 1px solid var(--line-strong);
+    background: var(--elevated);
     padding: 6px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.30);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
     display: none;
     text-align: start;
     color: var(--text);
   }
-  body:not(.bg-on) .ctx { background: var(--elevated); }
   .ctx button {
     display: block;
     width: 100%;
@@ -526,11 +652,11 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
   .ctx button:hover { background: var(--hover); color: var(--text); }
   .ctx hr {
     border: none;
-    border-top: 1px solid var(--glass-line);
+    border-top: 1px solid var(--line);
     margin: 4px 8px;
   }
 
-  /* ---- edit dialog ----------------------------------------------------------- */
+  /* ---- edit / add dialog ------------------------------------------------ */
   .scrim {
     position: fixed;
     inset: 0;
@@ -544,10 +670,11 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
     width: min(340px, 90vw);
     background: var(--elevated);
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: 14px;
     padding: 18px;
     text-align: start;
     color: var(--text);
+    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.40);
   }
   .dialog h2 { font-size: 15px; font-weight: 600; margin-bottom: 14px; color: var(--text); }
   .dialog label {
@@ -601,39 +728,43 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
   .dialog .row button.primary:hover { background: var(--accent-hover); }
 
   /* ---- customization ----------------------------------------------------------
-     A quiet glass FAB (inline-end bottom corner) opening a glass panel:
-     background gallery with live preview, shuffle, import, blur toggle,
-     search transparency slider, Top-Sites visibility, reset. Everything
-     persists through AppConfig (nor://newtab/action/... commands). */
+     A quiet chip (inline-end bottom corner) opening a solid panel:
+     background gallery with live preview, shuffle, import, contrast veil
+     slider, Top-Sites visibility, reset. Everything persists through
+     AppConfig (nor://newtab/action/... commands). */
   #customizeFab {
     position: fixed;
     bottom: 22px;
     inset-inline-end: 22px;
     z-index: 60;
-    width: 44px; height: 44px;
-    border-radius: 50%;
-    border: 1px solid var(--glass-line-strong);
-    background: rgba(24, 26, 31, 0.55);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-    color: var(--fg-dim);
+    min-height: 44px;
+    padding: 0 14px;
+    gap: 9px;
+    border-radius: 13px;
+    border: 1px solid var(--line-strong);
+    background: var(--elevated);
+    color: var(--dim);
     display: flex; align-items: center; justify-content: center;
     cursor: pointer;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
-    transition: background-color .14s ease, color .14s ease, transform .14s ease;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+    transition: background-color .14s ease, color .14s ease;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
   }
+  .theme-dark #customizeFab {
+    background: linear-gradient(120deg, rgba(34,29,52,.96), rgba(19,29,36,.96));
+    border-color: rgba(167,123,255,.32);
+    box-shadow: 0 8px 28px rgba(79,49,153,.22), inset 0 1px rgba(255,255,255,.05);
+  }
+  .theme-dark #customizeFab:hover { border-color: var(--accent-secondary); }
   #customizeFab:hover {
-    background: rgba(30, 32, 38, 0.72);
-    color: var(--fg);
-    transform: translateY(-1px);
-  }
-  #customizeFab svg { width: 20px; height: 20px; }
-  body:not(.bg-on) #customizeFab {
     background: var(--surface);
-    color: var(--dim);
-    box-shadow: none;
+    color: var(--text);
+    border-color: var(--accent-dim);
   }
-  body:not(.bg-on) #customizeFab:hover { background: var(--hover); color: var(--text); }
+  #customizeFab svg { width: 18px; height: 18px; flex: 0 0 auto; }
 
   #panel {
     position: fixed;
@@ -643,17 +774,20 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
     width: min(372px, 92vw);
     max-height: calc(100vh - 110px);
     overflow-y: auto;
-    border-radius: 16px;
-    border: 1px solid var(--glass-line-strong);
-    background: rgba(26, 28, 33, 0.72);
-    -webkit-backdrop-filter: blur(22px) saturate(1.3);
-    backdrop-filter: blur(22px) saturate(1.3);
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.32);
+    border-radius: 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--elevated);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.34);
     padding: 18px;
     display: none;
     color: var(--text);
   }
-  body:not(.bg-on) #panel { background: var(--elevated); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  .theme-dark #panel,
+  .theme-dark .dialog,
+  .theme-dark .ctx {
+    background: linear-gradient(145deg, rgba(28,25,43,.98), rgba(17,20,29,.99));
+    border-color: rgba(167,123,255,.20);
+  }
   #panel.open { display: block; }
   #panel h2 {
     font-size: 14.5px;
@@ -706,15 +840,15 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
   .cat-chip {
     font: inherit;
     font-size: 12px;
-    color: var(--text-dim, var(--fg-dim));
+    color: var(--dim);
     background: transparent;
-    border: 1px solid var(--glass-line, var(--line));
+    border: 1px solid var(--line);
     border-radius: 999px;
     padding: 3px 10px;
     cursor: pointer;
     transition: border-color .12s ease, color .12s ease;
   }
-  .cat-chip:hover { border-color: var(--line-strong); color: var(--text, var(--fg)); }
+  .cat-chip:hover { border-color: var(--line-strong); color: var(--text); }
   .cat-chip.active {
     border-color: var(--accent);
     color: var(--accent);
@@ -729,14 +863,14 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
   }
   .fit-row .fit-lbl {
     font-size: 12px;
-    color: var(--text-dim, var(--fg-dim));
+    color: var(--dim);
   }
   .fit-row select {
     font: inherit;
     font-size: 12px;
-    color: var(--text, var(--fg));
-    background: rgba(var(--glass-tint), calc(var(--glass-alpha) * 0.8));
-    border: 1px solid var(--glass-line, var(--line));
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--line);
     border-radius: 8px;
     padding: 4px 8px;
     outline: none;
@@ -753,13 +887,12 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
     cursor: pointer;
     padding: 0;
     overflow: hidden;
-    transition: border-color .12s ease, transform .12s ease;
+    transition: border-color .12s ease;
   }
-  .thumb:hover { transform: translateY(-1px); }
   .thumb.selected { border-color: var(--accent); }
   .thumb.solid {
     background: var(--bg);
-    border: 1px solid var(--glass-line);
+    border: 1px solid var(--line);
     display: flex; align-items: center; justify-content: center;
     color: var(--muted);
     font-size: 16px;
@@ -912,13 +1045,172 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
     bottom: 132px;
     inset-inline-end: 22px;
     z-index: 90;
-    background: rgba(40, 22, 26, 0.9);
+    background: rgba(40, 22, 26, 0.92);
     border: 1px solid rgba(224, 108, 117, 0.5);
     color: #f2c6ca;
     font-size: 12.5px;
     border-radius: 10px;
     padding: 9px 14px;
     display: none;
+  }
+
+  /* Respect the system's reduced-motion preference: transitions off. */
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+
+  /* ---- short viewports: compact the page so the fold never cuts a row --
+     (laptops at 1366x768, small windows). Everything keeps its rhythm,
+     only the air gets thinner. */
+  @media (max-height: 740px) {
+    .wrap { padding-top: 18px; padding-bottom: 28px; }
+    .masthead { margin-bottom: 22px; }
+    .columns { row-gap: 30px; }
+    .lead { gap: 28px; }
+    .hero-text { font-size: clamp(32px, 4.2vw, 48px); }
+    a.site { min-height: 116px; padding: 12px 8px; }
+  }
+
+  /* ---- centered, familiar browser start page ---------------------------- */
+  .wrap {
+    width: min(1120px, calc(100% - clamp(36px, 6vw, 88px)));
+  }
+  .theme-dark .masthead .logo svg { filter: none; }
+  .theme-dark .masthead .date {
+    background: rgba(24, 24, 34, .52);
+    border-color: rgba(255, 255, 255, .08);
+  }
+  .columns {
+    flex: 1 0 auto;
+    align-content: center;
+    row-gap: clamp(36px, 6vh, 60px);
+  }
+  .lead {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 18px;
+    text-align: center;
+  }
+  .lead form.search {
+    width: min(720px, 100%);
+    max-width: 720px;
+  }
+  #topsites {
+    width: min(100%, 960px);
+    margin-inline: auto;
+  }
+  #topsites .section-title {
+    position: relative;
+    justify-content: center;
+    min-height: 32px;
+    margin-bottom: 16px;
+    font-size: 15px;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--fg-dim);
+  }
+  #topsites .section-title::after { display: none; }
+  #topsites .add-shortcut-button {
+    position: absolute;
+    inset-inline-end: 0;
+  }
+  .hero-text {
+    width: 100%;
+    max-width: none;
+    text-align: center;
+    font-size: clamp(38px, 4.6vw, 58px);
+    line-height: 1.12;
+  }
+  .theme-dark .hero-text .hero-last {
+    color: var(--fg);
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    text-shadow: none;
+  }
+  body.bg-on.light-bg .hero-text .hero-last {
+    color: var(--fg);
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    text-shadow: none;
+  }
+  body.theme-dark:not(.bg-on)::before {
+    background:
+      radial-gradient(ellipse 58% 48% at 22% 26%, rgba(139, 92, 246, .09), transparent 78%),
+      radial-gradient(ellipse 50% 42% at 80% 46%, rgba(67, 217, 205, .055), transparent 80%);
+  }
+  body.bg-on.dark-bg #veil {
+    background:
+      radial-gradient(ellipse 55% 52% at 16% 28%, rgba(139, 92, 246, .11), transparent 78%),
+      radial-gradient(ellipse 52% 48% at 84% 42%, rgba(67, 217, 205, .07), transparent 80%),
+      linear-gradient(120deg, rgba(8, 7, 14, .34), rgba(8, 9, 14, .20));
+  }
+  .theme-dark form.search,
+  body.bg-on.dark-bg form.search {
+    background: rgba(var(--sheet-tint), .72);
+    border-color: rgba(255, 255, 255, .14);
+    border-radius: 18px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .16);
+  }
+  form.search:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent-dim), 0 10px 30px rgba(0, 0, 0, .18);
+  }
+  .theme-dark form.search button {
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: none;
+  }
+  .theme-dark .section-title::after {
+    background: var(--hairline);
+  }
+  .theme-dark a.site {
+    min-height: 108px;
+    gap: 9px;
+    padding: 13px 10px 12px;
+    background: rgba(27, 29, 39, .58);
+    border-color: rgba(255, 255, 255, .11);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .12);
+  }
+  .theme-dark a.site:hover,
+  .theme-dark a.site:focus-visible {
+    background: rgba(39, 39, 54, .76);
+    border-color: rgba(139, 124, 246, .52);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .18);
+  }
+  .theme-dark .icon {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .theme-dark #customizeFab,
+  .theme-dark #panel,
+  .theme-dark .dialog,
+  .theme-dark .ctx {
+    background: rgba(25, 26, 37, .82);
+    border-color: rgba(255, 255, 255, .12);
+  }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .theme-dark form.search,
+    .theme-dark a.site,
+    .theme-dark #customizeFab,
+    .theme-dark #panel,
+    .theme-dark .dialog,
+    .theme-dark .ctx {
+      -webkit-backdrop-filter: blur(16px) saturate(125%);
+      backdrop-filter: blur(16px) saturate(125%);
+    }
+  }
+  @media (max-width: 720px) {
+    .wrap { width: min(100% - 32px, 1120px); }
+    .columns { row-gap: 34px; }
+    .lead { gap: 16px; }
+    .hero-text { font-size: clamp(34px, 8vw, 48px); }
+    form.search { height: 60px; }
+    a.site { min-height: 96px; padding: 10px 8px; }
+    .icon { width: 40px; height: 40px; }
   }
 </style>
 </head>
@@ -927,21 +1219,45 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
   <div id="veil"></div>
 
   <div class="wrap">
-    <div class="logo">&#216;</div>
-    <h1 class="hero-text">{{GREETING}}</h1>
-    <form class="search" onsubmit="return go()">
-      <svg class="q-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-      <input id="q" type="text" placeholder="{{SEARCH_PLACEHOLDER}}" autofocus autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="suggest">
-      <button type="submit">{{SEARCH_BUTTON}}</button>
-      <div class="suggest" id="suggest" role="listbox"></div>
-    </form>
-    <div id="topsites"></div>
+    <header class="masthead">
+      <!-- The NØR wordmark: one violet stroke (the Ø-slash), everything
+           else in the page's text color. -->
+      <div class="logo" aria-label="NØR">
+        <svg viewBox="0 0 104 44" fill="none" aria-hidden="true">
+          <path class="nor-vector" d="M6 9.5 L27.6 31.1 L27.6 35.48 L6 13.88 Z"/>
+          <rect x="2" y="8" width="5" height="28" fill="currentColor"/>
+          <rect x="27" y="8" width="5" height="28" fill="currentColor"/>
+          <circle cx="55" cy="22" r="12" stroke="currentColor" stroke-width="5"/>
+          <line x1="45.04" y1="32.96" x2="66.96" y2="11.04" class="nor-vector" stroke="currentColor" stroke-width="5"/>
+          <rect x="78" y="8" width="5" height="28" fill="currentColor"/>
+          <path d="M83 8 H93.5 Q101.5 8 101.5 15.2 Q101.5 22.5 93.5 22.5 H83" stroke="currentColor" stroke-width="5"/>
+          <line x1="88" y1="22.5" x2="100.5" y2="35" stroke="currentColor" stroke-width="5"/>
+        </svg>
+      </div>
+      <div class="rule"></div>
+      <time class="date"></time>
+    </header>
+
+    <div class="columns">
+      <section class="lead">
+        <h1 class="hero-text">{{GREETING}}</h1>
+        <form class="search" onsubmit="return go()">
+          <svg class="q-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="q" type="text" placeholder="{{SEARCH_PLACEHOLDER}}" autofocus autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="suggest">
+          <button type="submit">{{SEARCH_BUTTON}}<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9.5 9.5 2.5"/><path d="M3.5 2.5h6v6"/></svg></button>
+          <div class="suggest" id="suggest" role="listbox"></div>
+        </form>
+      </section>
+
+      <section id="topsites"></section>
+    </div>
   </div>
 
   <button id="customizeFab" title="{{CUSTOMIZE_TITLE}}" aria-label="{{CUSTOMIZE_TITLE}}">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>
     </svg>
+    <span>{{CUSTOMIZE_TITLE}}</span>
   </button>
 
   <div id="panel" role="dialog" aria-label="{{CUSTOMIZE_TITLE}}">
@@ -1047,6 +1363,7 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
       remove: "{{MENU_REMOVE}}",
       solid: "{{CUSTOMIZE_NONE}}",
       addShortcut: "{{ADD_SHORTCUT}}",
+      duplicateSite: "{{DUPLICATE_SITE}}",
       addTitle: "{{ADD_DIALOG_TITLE}}",
       editTitle: "{{EDIT_DIALOG_TITLE}}",
       catAll: "{{CAT_ALL}}",
@@ -1057,6 +1374,43 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
       catPurple: "{{CAT_PURPLE}}",
       catMine: "{{CAT_MINE}}"
     };
+
+    /* ------------------------------------------------ editorial chrome --
+     Masthead date (localized through the page's own lang attribute) and
+     the engine caption under the search field. The headline splits into
+     light lead words + a semibold landing word (pure typography, no new
+     translated strings needed). */
+    (function editorialChrome() {
+      var lang = document.documentElement.lang || undefined;
+      try {
+        var d = new Intl.DateTimeFormat(lang, { weekday: "long",
+                                                day: "numeric",
+                                                month: "long" });
+        var t = document.querySelector(".masthead .date");
+        if (t) t.textContent = d.format(new Date());
+      } catch (e) { /* date is decorative only */ }
+      var h = document.querySelector("h1.hero-text");
+      if (h) {
+        var words = (h.textContent || "").trim().split(/\s+/);
+        if (words.length > 1) {
+          var last = words.pop();
+          // French (and friends) put a space before terminal punctuation —
+          // a bare "?" must never become its own landing line: re-attach it
+          // to the landing word with a non-breaking space.
+          if (words.length && /^[^\p{L}\p{N}]+$/u.test(last))
+            last = words.pop() + "\u00A0" + last;
+          h.textContent = "";
+          var lead = document.createElement("span");
+          lead.className = "hero-lead";
+          lead.textContent = words.join(" ");
+          var tail = document.createElement("span");
+          tail.className = "hero-last";
+          tail.textContent = last;
+          h.appendChild(lead);
+          h.appendChild(tail);
+        }
+      }
+    })();
 
     var suggestNav = null;   // set when a suggestion row was activated
     function go() {
@@ -1203,8 +1557,8 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
     }
 
     // One toggle for BOTH signals: the sheet's .open class and the
-    // body-level "suggest-open" state (the Top Sites section recedes
-    // while the sheet owns the layer). Never let one drift from the other.
+    // body-level "suggest-open" state (the index recedes while the sheet
+    // owns the layer). Never let one drift from the other.
     function setSheetOpen(open) {
       var box = document.getElementById("suggest");
       box.classList.toggle("open", open);
@@ -1346,7 +1700,7 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
         closeSuggest();
     });
 
-    /* ------------------------------------------------ background + glass -- */
+    /* ------------------------------------------------ background + sheet -- */
 
     function setBackgroundLive(id, dark) {
       var body = document.body;
@@ -1384,17 +1738,45 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
     }
 
     function applyBlurLive(on) {
+      // "Blur" now means the page's contrast SHEET over artworks; the
+      // body class stays the contract (tests + the no-blur fallback tint).
       document.body.classList.toggle("no-blur", !on);
     }
 
     function applyOpacityLive(alpha) {
       var v = Math.max(0.3, Math.min(0.9, alpha));
-      document.documentElement.style.setProperty("--glass-alpha", v.toFixed(3));
+      document.documentElement.style.setProperty("--sheet-alpha", v.toFixed(3));
     }
 
     function applyTopSitesLive(show) {
       document.getElementById("topsites").style.display = show ? "" : "none";
     }
+
+    function applyTopSitesDisplayPrefs() {
+      var host = document.getElementById("topsites");
+      var size = Math.max(0, Math.min(2, Number(P.topSitesCardSize) || 0));
+      host.classList.remove("size-compact", "size-standard", "size-large");
+      host.classList.add(["size-compact", "size-standard", "size-large"][size]);
+      host.classList.toggle("hide-names", P.topSitesShowNames === false);
+      host.classList.toggle("hide-icons", P.topSitesShowIcons === false);
+      host.classList.toggle("no-hover", P.topSitesHoverEffects === false);
+      updateGridColumns();
+    }
+
+    function updateGridColumns() {
+      var grid = document.getElementById("site-grid");
+      var host = document.getElementById("topsites");
+      if (!grid || !host || host.clientWidth < 1) return;
+      var cardMin = [104, 132, 164][Math.max(0, Math.min(2,
+        Number(P.topSitesCardSize) || 0))];
+      var gap = 14;
+      var fitting = Math.max(1, Math.min(6,
+        Math.floor((host.clientWidth + gap) / (cardMin + gap))));
+      var requested = Number(P.topSitesColumns) || 0;
+      var columns = requested > 0 ? Math.min(requested, fitting) : fitting;
+      grid.style.setProperty("--site-columns", String(columns));
+    }
+    window.addEventListener("resize", updateGridColumns);
 
     function applyAllPrefs() {
       // bgUrl arrives as the full "nor://background/<id>" URL — extract
@@ -1405,6 +1787,7 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
       applyBlurLive(P.blur);
       applyOpacityLive(P.searchAlpha);
       applyTopSitesLive(P.showTopSites);
+      applyTopSitesDisplayPrefs();
       document.getElementById("opacity").value = Math.round(P.searchAlpha * 100);
       document.getElementById("opacityVal").textContent =
         Math.round(P.searchAlpha * 100) + "%";
@@ -1629,7 +2012,7 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
         ev.preventDefault();
         a.classList.remove("drag-over");
         if (!dragTile || dragTile === a) return;
-        // Build the new full tile order: take the dragged tile out and
+        // Build the new full row order: take the dragged row out and
         // insert it at the target's position.
         var grid = a.parentNode;
         var tiles = Array.prototype.slice.call(
@@ -1661,13 +2044,30 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
       if (SITES.length || !READONLY) {
         var title = document.createElement("div");
         title.className = "section-title";
-        title.textContent = L.topSites;
+        var titleText = document.createElement("span");
+        titleText.textContent = L.topSites;
+        title.appendChild(titleText);
+        if (!READONLY) {
+          var addButton = document.createElement("button");
+          addButton.type = "button";
+          addButton.className = "add-shortcut-button";
+          addButton.setAttribute("aria-label", L.addShortcut);
+          var addMark = document.createElement("span");
+          addMark.className = "plus-mark";
+          addMark.setAttribute("aria-hidden", "true");
+          addMark.textContent = "+";
+          addButton.appendChild(addMark);
+          addButton.appendChild(document.createTextNode(L.addShortcut));
+          addButton.addEventListener("click", function () { openDialog(null); });
+          title.appendChild(addButton);
+        }
         host.appendChild(title);
       }
 
       var grid = document.createElement("div");
       grid.className = "grid";
-      for (var i = 0; i < SITES.length; ++i) {
+      grid.id = "site-grid";
+      for (var i = 0; i < SITES.length; i++) {
         var s = SITES[i];
         var a = document.createElement("a");
         a.className = "site";
@@ -1676,28 +2076,30 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
         a.dataset.title = s.title;
         a.dataset.pinned = s.pinned ? "1" : "0";
         a.title = s.title;   // full name on hover, never annoyingly cut
+        a.setAttribute("aria-label", s.title + " — " + s.host);
 
         var icon = document.createElement("span");
         icon.className = "icon";
-        var letter = document.createElement("span");
-        letter.className = "letter";       // one neutral fallback style
-        letter.textContent = fallbackLetter(s.host);
+        var fallback = document.createElement("span");
+        fallback.className = "fallback-icon";
+        fallback.setAttribute("aria-hidden", "true");
+        fallback.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 4 5.2 4 8.5s-1.4 6.1-4 8.5c-2.6-2.4-4-5.2-4-8.5s1.4-6.1 4-8.5z"/></svg>';
         if (s.favicon) {
           var img = document.createElement("img");
           img.src = s.favicon;
           img.alt = "";
           img.loading = "lazy";
-          // Real favicon when it loads; neutral letter tile otherwise.
+          // Use the browser globe if a stored favicon fails to load.
           img.addEventListener("error", function () {
             var fb = this.nextElementSibling;
-            if (fb) fb.style.display = "";
+            if (fb) fb.style.display = "flex";
             this.remove();
           });
           icon.appendChild(img);
-          letter.style.display = "none";
-          icon.appendChild(letter);
+          fallback.style.display = "none";
+          icon.appendChild(fallback);
         } else {
-          icon.appendChild(letter);
+          icon.appendChild(fallback);
         }
         a.appendChild(icon);
 
@@ -1709,10 +2111,18 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
           a.appendChild(pin);
         }
 
+        // name + host: the two-measure index entry.
+        var meta = document.createElement("span");
+        meta.className = "meta";
         var label = document.createElement("span");
         label.className = "label";
         label.textContent = s.title;
-        a.appendChild(label);
+        meta.appendChild(label);
+        var hostSpan = document.createElement("span");
+        hostSpan.className = "host";
+        hostSpan.textContent = s.host;
+        meta.appendChild(hostSpan);
+        a.appendChild(meta);
 
         if (!READONLY) makeDraggable(a);
 
@@ -1723,31 +2133,8 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
         grid.appendChild(a);
       }
 
-      // "Add shortcut" tile: opens the editor in add mode (it becomes a
-      // pinned tile — the same explicit-user-action model as pinning).
-      if (!READONLY) {
-        var add = document.createElement("a");
-        add.className = "site add-tile";
-        add.href = "#";
-        add.title = L.addShortcut;
-        add.addEventListener("click", function (ev) {
-          ev.preventDefault();
-          openDialog(null);
-        });
-        var plus = document.createElement("span");
-        plus.className = "plus";
-        plus.textContent = "+";
-        add.appendChild(plus);
-        var addLabel = document.createElement("span");
-        addLabel.className = "label";
-        addLabel.textContent = L.addShortcut;
-        add.appendChild(addLabel);
-        grid.appendChild(add);
-      }
-
       if (!SITES.length && !READONLY) {
-        // No sites yet + a fresh profile: show the hint above the Add tile
-        // so the section never looks broken on a clean install.
+        // No sites yet + a fresh profile: the hint opens the index.
         var empty = document.createElement("div");
         empty.className = "empty-hint";
         empty.style.width = "100%";
@@ -1821,6 +2208,29 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
       document.getElementById("scrim").style.display = "none";
       editSite = null;
     }
+    function normalizedSiteUrl(raw) {
+      try {
+        var url = new URL(String(raw).trim());
+        if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+        url.hash = "";
+        return url.href;
+      } catch (e) {
+        return "";
+      }
+    }
+    function isDuplicateSiteUrl(raw, editedUrl) {
+      var candidate = normalizedSiteUrl(raw);
+      var current = normalizedSiteUrl(editedUrl || "");
+      if (!candidate) return false;
+      return SITES.some(function (site) {
+        var existing = normalizedSiteUrl(site.url);
+        return existing === candidate && existing !== current;
+      });
+    }
+    function showSiteDialogError(node, duplicate) {
+      node.textContent = duplicate ? L.duplicateSite : "{{EDIT_INVALID_URL}}";
+      node.style.display = "block";
+    }
     document.getElementById("dlg-cancel").addEventListener("click", closeDialog);
     document.getElementById("scrim").addEventListener("click", function (ev) {
       if (ev.target === this) closeDialog();
@@ -1832,8 +2242,12 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
         var newName = document.getElementById("dlg-name").value.trim();
         var newUrl = document.getElementById("dlg-url").value.trim();
         var addErr = document.getElementById("dlg-error");
-        if (!/^https?:\/\/[^\s]+$/i.test(newUrl)) {
-          addErr.style.display = "block";
+        if (!normalizedSiteUrl(newUrl)) {
+          showSiteDialogError(addErr, false);
+          return;
+        }
+        if (isDuplicateSiteUrl(newUrl, "")) {
+          showSiteDialogError(addErr, true);
           return;
         }
         send("pin", { url: newUrl, title: newName });
@@ -1844,8 +2258,12 @@ SPDX-FileCopyrightText: 2026 The NØR Browser authors
       var name = document.getElementById("dlg-name").value.trim();
       var url = document.getElementById("dlg-url").value.trim();
       var err = document.getElementById("dlg-error");
-      if (!/^https?:\/\/[^\s]+$/i.test(url)) {
-        err.style.display = "block";
+      if (!normalizedSiteUrl(url)) {
+        showSiteDialogError(err, false);
+        return;
+      }
+      if (isDuplicateSiteUrl(url, editSite.dataset.url)) {
+        showSiteDialogError(err, true);
         return;
       }
       send("edit", { url: editSite.dataset.url, title: name, newurl: url });

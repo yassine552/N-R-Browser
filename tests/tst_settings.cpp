@@ -22,6 +22,7 @@ private slots:
     void appearanceKeysClampCorruptValues();
     void startupBehaviorRoundTrip();
     void fingerprintExceptionsRoundTrip();
+    void topSitesGridSettingsRoundTripAndClamp();
     void resetToDefaultsRestoresShippedState();
     void resetToDefaultsKeepsPromisedData();
 
@@ -138,6 +139,47 @@ void TestSettings::fingerprintExceptionsRoundTrip()
     QCOMPARE(reloaded.fingerprintExceptions(), hosts);
 }
 
+void TestSettings::topSitesGridSettingsRoundTripAndClamp()
+{
+    const QString path = newIniPath();
+    AppConfig config(path);
+    QCOMPARE(config.newTabTopSitesCount(), 12);
+    QCOMPARE(config.newTabTopSitesColumns(), 0);
+    QCOMPARE(config.newTabTopSitesCardSize(), 1);
+    QVERIFY(config.newTabTopSitesShowNames());
+    QVERIFY(config.newTabTopSitesShowIcons());
+    QVERIFY(config.newTabTopSitesHoverEffects());
+    QVERIFY(config.newTabTopSitesManualOrder());
+
+    for (int count : { 4, 6, 8, 10, 12, 16, 20, 24 }) {
+        config.setNewTabTopSitesCount(count);
+        QCOMPARE(config.newTabTopSitesCount(), count);
+    }
+    config.setNewTabTopSitesCount(15);
+    QCOMPARE(config.newTabTopSitesCount(), 16);
+    config.setNewTabTopSitesColumns(5);
+    config.setNewTabTopSitesCardSize(2);
+    config.setNewTabTopSitesShowNames(false);
+    config.setNewTabTopSitesShowIcons(false);
+    config.setNewTabTopSitesHoverEffects(false);
+    config.setNewTabTopSitesManualOrder(false);
+    config.sync();
+
+    AppConfig reopened(path);
+    QCOMPARE(reopened.newTabTopSitesCount(), 16);
+    QCOMPARE(reopened.newTabTopSitesColumns(), 5);
+    QCOMPARE(reopened.newTabTopSitesCardSize(), 2);
+    QVERIFY(!reopened.newTabTopSitesShowNames());
+    QVERIFY(!reopened.newTabTopSitesShowIcons());
+    QVERIFY(!reopened.newTabTopSitesHoverEffects());
+    QVERIFY(!reopened.newTabTopSitesManualOrder());
+
+    reopened.setNewTabTopSitesColumns(7);
+    reopened.setNewTabTopSitesCardSize(-1);
+    QCOMPARE(reopened.newTabTopSitesColumns(), 0);
+    QCOMPARE(reopened.newTabTopSitesCardSize(), 0);
+}
+
 void TestSettings::resetToDefaultsRestoresShippedState()
 {
     AppConfig config(newIniPath());
@@ -155,6 +197,13 @@ void TestSettings::resetToDefaultsRestoresShippedState()
     config.setStartBehavior(QStringLiteral("homepage"));
     config.setHomePage(QStringLiteral("https://example.com/"));
     config.setNewTabBackgroundEnabled(false);
+    config.setNewTabTopSitesCount(24);
+    config.setNewTabTopSitesColumns(6);
+    config.setNewTabTopSitesCardSize(2);
+    config.setNewTabTopSitesShowNames(false);
+    config.setNewTabTopSitesShowIcons(false);
+    config.setNewTabTopSitesHoverEffects(false);
+    config.setNewTabTopSitesManualOrder(false);
     config.setSearchEnginesJson(QStringLiteral("[{\"name\":\"X\",\"url\":\"https://x/?q=%s\"}]"));
 
     config.resetToDefaults();
@@ -172,6 +221,13 @@ void TestSettings::resetToDefaultsRestoresShippedState()
     QCOMPARE(config.startBehavior(), QStringLiteral("newtab"));
     QCOMPARE(config.homePage(), QStringLiteral("nor://newtab"));
     QVERIFY(config.newTabBackgroundEnabled());
+    QCOMPARE(config.newTabTopSitesCount(), 12);
+    QCOMPARE(config.newTabTopSitesColumns(), 0);
+    QCOMPARE(config.newTabTopSitesCardSize(), 1);
+    QVERIFY(config.newTabTopSitesShowNames());
+    QVERIFY(config.newTabTopSitesShowIcons());
+    QVERIFY(config.newTabTopSitesHoverEffects());
+    QVERIFY(config.newTabTopSitesManualOrder());
     QVERIFY(config.searchEnginesJson().isEmpty()); // engines reset to shipped default
 }
 

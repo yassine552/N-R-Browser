@@ -63,9 +63,8 @@ public:
                            QObject *parent = nullptr);
 
     // Pinned entries first (in pin order), then frecency-ranked derived
-    // entries, at most `limit` total. When a manual order was set (drag &
-    // drop on the New Tab page), tiles named in it come first in exactly
-    // that order, then everything else in the default order.
+    // entries, at most `limit` total. When manual order is enabled, tiles
+    // named in the saved drag order come first, followed by remaining sites.
     QVector<TopSite> topSites(int limit) const;
 
     bool pinSite(const QUrl &url, const QString &title);
@@ -78,6 +77,8 @@ public:
     // restores the default ordering (pins first, then frecency).
     bool setManualOrder(const QStringList &urls);
     QStringList manualOrder() const { return m_manualOrder; }
+    void setManualOrderEnabled(bool enabled);
+    bool manualOrderEnabled() const { return m_manualOrderEnabled; }
 
     // "Disable frequently visited tracking": when false, history-derived
     // tiles are skipped entirely — only pinned shortcuts remain.
@@ -134,5 +135,6 @@ private:
     QStringList m_manualOrder;   // user's drag & drop order (URLs)
     QStringList m_engineTemplates;
     bool m_includeHistory = true;
+    bool m_manualOrderEnabled = true;
     QTimer m_refreshDebounce;
 };
