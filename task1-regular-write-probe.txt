@@ -1,0 +1,6 @@
+Task 1 CI verification — regular-file write probe (contrast test).
+Created seconds after the .github/workflows/ write probe returned
+403 "Resource not accessible by integration" on this same branch:
+if THIS file lands, the integration can write ordinary files but is
+blocked specifically on workflow paths (missing Workflows permission).
+This file is temporary and gets deleted after the contrast is recorded.
