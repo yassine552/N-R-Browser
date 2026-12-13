@@ -23,6 +23,15 @@ compile_commands.json
 # Rust build artifacts
 target/
 
+# Rust ad-block offline deps: intentionally NOT committed (37MB of
+# vendored crates). CI builds resolve crates from crates.io via the
+# committed adblock-sys/Cargo.lock. For offline builds run `cargo
+# vendor` inside adblock-sys/ and commit BOTH adblock-sys/vendor/ AND
+# adblock-sys/.cargo/ together with `git add -f` — never one without
+# the other (config without a complete vendor tree breaks the build).
+adblock-sys/vendor/
+adblock-sys/.cargo/
+
 # IDE files
 .vscode/
 .idea/

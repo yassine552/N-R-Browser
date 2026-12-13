@@ -88,7 +88,14 @@ endif()
 
 if(NOR_HAVE_RUST_ADBLOCK)
   set(NOR_RUST_TARGET_DIR "${CMAKE_BINARY_DIR}/adblock-rust")
-  set(NOR_RUST_STATIC_LIB "${NOR_RUST_TARGET_DIR}/release/libnor_adblock_sys.a")
+  # cargo names a staticlib "lib<name>.a" everywhere except MSVC, where
+  # it is "<name>.lib" — so the expected output name must follow the
+  # platform or the Windows build never finds the Rust engine library.
+  if(MSVC)
+    set(NOR_RUST_STATIC_LIB "${NOR_RUST_TARGET_DIR}/release/nor_adblock_sys.lib")
+  else()
+    set(NOR_RUST_STATIC_LIB "${NOR_RUST_TARGET_DIR}/release/libnor_adblock_sys.a")
+  endif()
   add_custom_command(
     OUTPUT "${NOR_RUST_STATIC_LIB}"
     COMMAND "${NOR_CARGO_EXECUTABLE}" build --release --locked --target-dir "${NOR_RUST_TARGET_DIR}"
