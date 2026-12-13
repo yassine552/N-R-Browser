@@ -1,0 +1,24 @@
+{
+  "name": "NØR Browser (Linux dev)",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-vscode.cpptools",
+        "ms-vscode.cmake-tools",
+        "rust-lang.rust-analyzer"
+      ],
+      "settings": {
+        "cmake.configureSettings": {
+          "CMAKE_BUILD_TYPE": "Release",
+          "NOR_ADBLOCK_BACKEND": "Rust",
+          "CMAKE_PREFIX_PATH": "/opt/Qt/6.8.3/gcc_64"
+        }
+      }
+    }
+  },
+  "remoteUser": "root",
+  "postCreateCommand": "cmake --version && ninja --version && cargo --version; echo 'Devcontainer ready: cmake -B build -G Ninja && cmake --build build'"
+}
