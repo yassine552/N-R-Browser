@@ -1,0 +1,7 @@
+<RCC>
+  <qresource prefix="/filters">
+    <file alias="safebrowsing-seed-adult.txt">../../resources/filters/safebrowsing-seed-adult.txt</file>
+    <file alias="safebrowsing-seed-gambling.txt">../../resources/filters/safebrowsing-seed-gambling.txt</file>
+    <file alias="safebrowsing-seed-sportsbetting.txt">../../resources/filters/safebrowsing-seed-sportsbetting.txt</file>
+  </qresource>
+</RCC>
