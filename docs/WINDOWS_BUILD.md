@@ -7,13 +7,13 @@ tree (`packaging/windows/nor-browser.rc.in` version/icon resource,
 drives the native build (see §CI below).
 
 > **Ad-block backend note:** the default `Rust` backend needs the Rust
-> toolchain on Windows too (rustup offers a standard Windows installer;
-> `MSVC` ABI). Build with `-DNOR_ADBLOCK_BACKEND=BuiltIn` to skip it —
-> everything else works identically. The dedicated Windows workflow
-> runs BOTH configurations as separate jobs (see §CI), so a Rust
-> toolchain problem can never silently hide: the fallback job builds
-> without any Rust installed and the Rust job fails loudly if the
-> toolchain cannot be installed.
+toolchain on Windows too (rustup offers a standard Windows installer;
+`MSVC` ABI). Build with `-DNOR_ADBLOCK_BACKEND=BuiltIn` to skip it —
+everything else works identically. The dedicated Windows workflow
+runs BOTH configurations as separate jobs (see §CI), so a Rust
+toolchain problem can never silently hide: the fallback job builds
+without any Rust installed and the Rust job fails loudly if the
+toolchain cannot be installed.
 
 ## 1. Install the tools
 
@@ -95,7 +95,7 @@ powershell Compress-Archive build\deploy\* ^
     nor-browser-1.3.0-windows-x64.zip
 
 :: installer (optional; choco install openssl innosetup)
-iscc /DNOR_VERSION=1.3.0 /DDeployDir=build\deploy packaging\windows\nor-browser.iss
+iss /DNOR_VERSION=1.3.0 /DDeployDir=build\deploy packaging\windows\nor-browser.iss
 :: -> packaging\windows\output\NOR-Browser-Setup-1.3.0-x64.exe
 ```
 
@@ -123,6 +123,14 @@ Two workflows drive the native Windows builds:
     toolchain installed → `nor-browser-<version>-windows-x64-builtin.zip`
 - **`.github/workflows/ci.yml`** (`windows` job) — the same pipeline
   for `main`/tags: build + CTest + windeployqt + Inno Setup EXE.
+
+Each `windows-build.yml` job validates its package before upload: the
+executable must exist at `build\nor-browser.exe` with the right
+embedded version resource, the WebEngine process, `resources\`
+data files, Qt DLLs, platform plugin and OpenSSL runtime must be
+inside the ZIP, the installer (Rust job) must be produced non-empty,
+and a per-file SHA-256 **package manifest** is uploaded alongside
+the artifacts (`nor-browser-<version>-windows-x64[-builtin]-manifest.txt`).
 
 Both pin every external input (actions by commit SHA, cmake/ninja by
 pip version, choco by version, Qt by version+arch) and run
