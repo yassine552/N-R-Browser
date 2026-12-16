@@ -2,6 +2,7 @@
   <qresource prefix="/">
     <file>style/chrome.qss.in</file>
     <file>html/newtab.html</file>
+    <file>html/blocked.html</file>
     <file>filters/starter-blocklist.txt</file>
     <file>fonts/NotoNaskhArabic-Regular.ttf</file>
     <file>fonts/NotoSansArabic-Regular.ttf</file>
