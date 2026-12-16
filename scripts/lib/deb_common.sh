@@ -136,7 +136,9 @@ nor_check_plugin_kinds() {
             [ -n "$hit" ] || continue
             parent="$(basename "$(dirname -- "$hit")")"
             if [ "$parent" != "$grp" ]; then
-                printf '[nor]  ERROR: Qt plugin kind mix-up: '%s' must live in '%s/', found in '%s/' (%s).\nQt plugin names encode their interface family; a plugin in the wrong group\ndirectory is never loaded by Qt at runtime. Fix the staging logic, not the check.\n' \
+                printf '[nor]  ERROR: Qt plugin kind mix-up: '%s' must live in '%s/', found in '%s/' (%s).
+Qt plugin names encode their interface family; a plugin in the wrong group
+directory is never loaded by Qt at runtime. Fix the staging logic, not the check.\n' \
                     "$f" "$grp" "$parent" "$hit" >&2
                 bad=1
             fi
@@ -579,7 +581,8 @@ nor_require_cmds() {
         command -v "$c" >/dev/null 2>&1 || missing+=("$c")
     done
     if [ ${#missing[@]} -gt 0 ]; then
-        nor_die 1 "required tool(s) not found on this machine: ${missing[*]}.\n       Install them, or see docs/BUILD.md §Requirements."
+        nor_die 1 "required tool(s) not found on this machine: ${missing[*]}.
+       Install them, or see docs/BUILD.md §Requirements."
     fi
 }
 
