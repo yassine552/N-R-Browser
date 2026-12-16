@@ -43,7 +43,7 @@ enum class UpdaterState {
 //
 // Design contract (INSTALLER_UPDATE_REPORT.md §3):
 //  * Only the "latest stable" release is ever considered: the API
-//    endpoint excludes draft and pre-releases, and the client re-checks
+//    endpoint excludes drafts and pre-releases, and the client re-checks
 //    both flags plus refuses pre-release-looking versions.
 //  * A release is only offered when ALL of the platform package,
 //    SHA256SUMS and SHA256SUMS.sig assets are present, with the exact
