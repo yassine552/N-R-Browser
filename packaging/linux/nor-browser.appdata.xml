@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-License-Identifier: GPL-3.0-or-later
+  SPDX-FileCopyrightText: 2026 The NØR Browser authors
+  AppStream metainfo for NØR Browser (id matches the desktop file name,
+  as required for software-center association).
+-->
+<component type="desktop-application">
+  <id>nor-browser.desktop</id>
+  <name>NØR Browser</name>
+  <summary>Private-by-design web browser</summary>
+  <summary xml:lang="ar">متصفح ويب مبني على الخصوصية</summary>
+  <summary xml:lang="fr">Navigateur web conçu pour le respect de la vie privée</summary>
+  <description>
+    <p>NØR Browser is a private-by-design desktop web browser. It requires
+    no account, has no telemetry, and keeps all of your data — bookmarks,
+    history, settings, downloads — on your own device.</p>
+    <p>Features: built-in ad and tracker blocking, Safe Browsing website
+    category blocking, fingerprint shielding, per-site permissions,
+    private windows, a fully translated English / Arabic (RTL) / French
+    interface, and a verified in-app updater (SHA-256 + Ed25519).</p>
+  </description>
+  <url type="homepage">https://github.com/yassine552/N-R-Browser</url>
+  <url type="bugtracker">https://github.com/yassine552/N-R-Browser/issues</url>
+  <url type="donation">https://github.com/yassine552/N-R-Browser</url>
+  <launchable type="desktop-id">nor-browser.desktop</launchable>
+  <project_license>GPL-3.0-or-later</project_license>
+  <metadata_license>CC0-1.0</metadata_license>
+  <developer_name>The NØR Browser authors</developer_name>
+  <categories>
+    <category>Network</category>
+    <category>WebBrowser</category>
+  </categories>
+  <keywords>
+    <keyword>web</keyword>
+    <keyword>browser</keyword>
+    <keyword>internet</keyword>
+    <keyword>private</keyword>
+  </keywords>
+  <releases>
+    <release version="1.3.0" date="2026-12-12">
+      <description>
+        <p>Installable packages (Windows EXE, Linux DEB and AppImage) with
+        a verified GitHub-Releases auto-updater, plus CI release builds.</p>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>
