@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 The NØR Browser authors
+#
+# NØR Safe Browsing - built-in seed list: sports_betting
+# ---------------------------------------------------------------
+# A SMALL seed so the category is not empty before the first remote
+# list update completes. This file is NOT comprehensive protection by
+# itself - the real lists come from the configured HTTPS sources
+# (Settings > Privacy & Security > Safe Browsing shows the live counts).
+# Syntax: one domain per line; entries match the domain and all its
+# subdomains. Lines starting with '#' are comments.
+# ---------------------------------------------------------------
+bet365.com
+bet365.it
+bwin.com
+tipico.de
+betclic.com
+unibet.com
+williamhill.com
+bwin.it
+bwin.de
+bet-at-home.com
+interwetten.com
+mybet.com
+sportingbet.com
+interwetten.de
+sportingbet.com
+betway.com
+betway.de
+888sport.com
+888sport.de
+pinnacle.com
+sbo.net
+sbobet.com
+dafabet.com
+5dimes.eu
+bovada.lv
+betonline.com
+bookmaker.eu
+youwager.eu
+betdsi.eu
+betcris.ag
+bwin.es
+paf.com
+veikkaus.fi
+tipsport.cz
+sz-bet.com
+olimpbet.ru
+winline.ru
+ligastavok.ru
+fonbet.ru
+betcity.ru
+marathonbet.com
+leonbets.com
+zenitbet.com
+888bets.com
+1xbet.com
+melbet.com
+parimatch.com
+linebet.com
+betwinner.com
+22bet.com
+betfair.com
+smarkets.com
+matchbook.com
+smarkets.com
+betdaq.com
+sportingindex.com
+oddschecker.com
+bettingexpert.com
+olbg.com
+pyckebet.se
+nordicbet.com
+betvictor.com
+totesport.com
+coralcasino.co.uk
+williamhillcasino.com
+stanjames.com
+bluesq.com
+vbet.com
+tennisi.com
+lotostavka.com
+favbet.com
+gsn.com
+skybet.com
+onlinesportwetten.de
+wettfreunde.net
+tipico.com
+sportwetten.de
+betvital.com
