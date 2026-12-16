@@ -16,15 +16,15 @@ qt_add_library(nor-ui STATIC
     Translucency.h               Translucency.cpp
     IconProvider.h               IconProvider.cpp
     UiContext.h
-    SettingsDialog.h             SettingsDialog.cpp
-    TranslationBar.h             TranslationBar.cpp
+    SettingsDialog.h                           SettingsDialog.cpp
+    TranslationBar.h                           TranslationBar.cpp
     SelectionTranslationPopup.h  SelectionTranslationPopup.cpp
-    HistoryDialog.h              HistoryDialog.cpp
-    BookmarksDialog.h            BookmarksDialog.cpp
-    DownloadsDialog.h           DownloadsDialog.cpp
-    ClearDataDialog.h            ClearDataDialog.cpp
-    UpdateDialog.h               UpdateDialog.cpp
-    AddressBarSuggestions.h      AddressBarSuggestions.cpp
+    HistoryDialog.h                           HistoryDialog.cpp
+    BookmarksDialog.h                          BookmarksDialog.cpp
+    DownloadsDialog.h                         DownloadsDialog.cpp
+    ClearDataDialog.h                          ClearDataDialog.cpp
+    UpdateDialog.h                             UpdateDialog.cpp
+    AddressBarSuggestions.h                    AddressBarSuggestions.cpp
 )
 
 target_include_directories(nor-ui PUBLIC ${NOR_SRC_ROOT})
