@@ -1,0 +1,5 @@
+# v1.3.0 push status
+DEB packaging core: PUBLISHED (7 files, byte-exact)
+build skeleton: PUBLISHED (9 files, byte-exact)
+VERSION marker: PUBLISHED
+CI workflow: pending (API payload limit)
