@@ -11,5 +11,5 @@ qt_add_library(nor-privacy STATIC
 target_include_directories(nor-privacy PUBLIC ${NOR_SRC_ROOT})
 
 target_link_libraries(nor-privacy
-    PUBLIC Qt6::Core Qt6::WebEngineCore nor-adblock nor-core
+    PUBLIC Qt6::Core Qt6::WebEngineCore nor-adblock nor-core nor-safebrowsing
 )

@@ -17,12 +17,13 @@ qt_add_library(nor-ui STATIC
     IconProvider.h               IconProvider.cpp
     UiContext.h
     SettingsDialog.h             SettingsDialog.cpp
-    TranslationBar.h             TranslationBar.cpp
+    TranslationBar.h              TranslationBar.cpp
     SelectionTranslationPopup.h  SelectionTranslationPopup.cpp
     HistoryDialog.h              HistoryDialog.cpp
     BookmarksDialog.h            BookmarksDialog.cpp
     DownloadsDialog.h            DownloadsDialog.cpp
     ClearDataDialog.h            ClearDataDialog.cpp
+    UpdateDialog.h              UpdateDialog.cpp
     AddressBarSuggestions.h      AddressBarSuggestions.cpp
 )
 
@@ -33,5 +34,6 @@ target_compile_definitions(nor-ui PRIVATE NOR_VERSION="${PROJECT_VERSION}")
 
 target_link_libraries(nor-ui
     PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg
-           nor-core nor-data nor-adblock nor-downloads
+           nor-core nor-data nor-adblock nor-downloads nor-safebrowsing
+           nor-updater
 )

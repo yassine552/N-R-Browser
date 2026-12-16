@@ -62,6 +62,22 @@ if(UNIX AND NOT APPLE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 if(WIN32)
-  target_sources(${APP_TARGET} PRIVATE ${NOR_SRC_ROOT}/../packaging/windows/nor-browser.rc)
+  # The version/icon resource is GENERATED from nor-browser.rc.in so the
+  # embedded file/product version tracks the CMake project version (the
+  # unified version source for the updater, installers and releases).
+  # The icon is staged into build/generated/ and referenced by its
+  # ABSOLUTE path: rc.exe resolves a relative ICON filename against the
+  # rc.exe process's own working directory and its /I include search
+  # path — NOT against the .rc file's own directory — so under Ninja
+  # (rc.exe runs from the build root) a bare "nor-browser.ico" resolves
+  # only through include flags, and other generators/working directories
+  # differ again. The absolute path resolves under every generator and
+  # working directory, with no include-path plumbing required.
+  configure_file(${NOR_SRC_ROOT}/../packaging/windows/nor-browser.ico
+                 ${CMAKE_BINARY_DIR}/generated/nor-browser.ico COPYONLY)
+  set(NOR_RC_ICON "${CMAKE_BINARY_DIR}/generated/nor-browser.ico")
+  configure_file(${NOR_SRC_ROOT}/../packaging/windows/nor-browser.rc.in
+                 ${CMAKE_BINARY_DIR}/generated/nor-browser.rc @ONLY)
+  target_sources(${APP_TARGET} PRIVATE ${CMAKE_BINARY_DIR}/generated/nor-browser.rc)
   set_target_properties(${APP_TARGET} PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
