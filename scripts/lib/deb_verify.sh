@@ -200,7 +200,7 @@ nor_verify_deb() {
     while IFS= read -r rp; do
         _nv_warn "RPATH/RUNPATH leak: $rp"
     done < <(find "$X/root/opt/nor-browser" -type f -print0 | xargs -0 -r readelf -d 2>/dev/null \
-             | LC_ALL=C sed -n 's/.*\(RPATH\|RUNPATH\)).*\[\(.*\)\].*/\2/p' \
+             | LC_ALL=C sed -n 's/.*(\(RPATH\|RUNPATH\)).*\[\(.*\)\].*/\2/p' \
              | grep -E '/home/|/tmp/|/root/|/build/|/work/|/var/tmp/' || true)
     local leaked
     leaked="$(grep -rIl -e "$SRC_ROOT_ABS" "$X/root" 2>/dev/null | head -5 || true)"
