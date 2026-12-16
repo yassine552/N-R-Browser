@@ -9,6 +9,7 @@
 #   nor-core      src/core       foundation services (no WebEngine)
 #   nor-data      src/data       SQLite stores (no WebEngine)
 #   nor-adblock   src/adblock    ad-block domain incl. the Rust FFI
+#   nor-safebrowsing src/safebrowsing website-category blocking (local)
 #   nor-privacy   src/privacy    WebEngine privacy enforcement
 #   nor-downloads src/downloads  WebEngine download lifecycle
 #   nor-ui        src/ui         theme + dialogs (no window layer)
@@ -20,7 +21,16 @@
 # so only src/ is exported on the include path.
 cmake_minimum_required(VERSION 3.21)
 
-project(nor-browser VERSION 1.2.0 LANGUAGES CXX)
+project(nor-browser VERSION 1.3.0 LANGUAGES CXX)
+
+# Unified version numbering: the CMake project version is the single
+# source of truth. It feeds the NOR_VERSION macro, the generated
+# Windows version resource, the package versions (DEB/AppImage/Inno),
+# the release-asset names and the updater's comparison baseline.
+set(NOR_VERSION         ${PROJECT_VERSION})
+set(NOR_VERSION_MAJOR   ${PROJECT_VERSION_MAJOR})
+set(NOR_VERSION_MINOR   ${PROJECT_VERSION_MINOR})
+set(NOR_VERSION_PATCH   ${PROJECT_VERSION_PATCH})
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -88,7 +98,16 @@ endif()
 
 if(NOR_HAVE_RUST_ADBLOCK)
   set(NOR_RUST_TARGET_DIR "${CMAKE_BINARY_DIR}/adblock-rust")
-  set(NOR_RUST_STATIC_LIB "${NOR_RUST_TARGET_DIR}/release/libnor_adblock_sys.a")
+  # cargo names a staticlib "lib<name>.a" everywhere except MSVC, where
+  # it is "<name>.lib" — so the expected output name must follow the
+  # platform or the Windows build never finds the Rust engine library.
+  # (Port of the fix delivered on the ci/linux-windows-build branch —
+  # commit 7410c32 — into the v1.3.0 tree; it was missing here.)
+  if(MSVC)
+    set(NOR_RUST_STATIC_LIB "${NOR_RUST_TARGET_DIR}/release/nor_adblock_sys.lib")
+  else()
+    set(NOR_RUST_STATIC_LIB "${NOR_RUST_TARGET_DIR}/release/libnor_adblock_sys.a")
+  endif()
   add_custom_command(
     OUTPUT "${NOR_RUST_STATIC_LIB}"
     COMMAND "${NOR_CARGO_EXECUTABLE}" build --release --locked --target-dir "${NOR_RUST_TARGET_DIR}"
@@ -107,8 +126,10 @@ endif()
 
 # -------------------------------------------------------------------- modules
 add_subdirectory(src/core)
+add_subdirectory(src/updater)
 add_subdirectory(src/data)
 add_subdirectory(src/adblock)
+add_subdirectory(src/safebrowsing)
 add_subdirectory(src/privacy)
 add_subdirectory(src/downloads)
 add_subdirectory(src/ui)

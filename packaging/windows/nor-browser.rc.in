@@ -2,14 +2,25 @@
 // SPDX-FileCopyrightText: 2026 The NOR Browser authors
 // Windows resource for NOR Browser (compiled by RC when WIN32).
 // Kept ASCII-only: RC/windres default code pages vary.
+// GENERATED from packaging/windows/nor-browser.rc.in by CMake so the
+// file/product version always equals the CMake project version (the
+// single source of truth for release numbering).
 #include <windows.h>
 
-#define VER_FILEVERSION             1,2,0,0
-#define VER_FILEVERSION_STR         "1.2.0.0\0"
-#define VER_PRODUCTVERSION          1,2,0,0
-#define VER_PRODUCTVERSION_STR      "1.2.0\0"
+#define VER_STRINGIZE_(x) #x
+#define VER_STRINGIZE(x) VER_STRINGIZE_(x)
+#define VER_FILEVERSION         @NOR_VERSION_MAJOR@,@NOR_VERSION_MINOR@,@NOR_VERSION_PATCH@,0
+#define VER_FILEVERSION_STR     "@NOR_VERSION_MAJOR@.@NOR_VERSION_MINOR@.@NOR_VERSION_PATCH@.0\0"
+#define VER_PRODUCTVERSION      @NOR_VERSION_MAJOR@,@NOR_VERSION_MINOR@,@NOR_VERSION_PATCH@,0
+#define VER_PRODUCTVERSION_STR  "@NOR_VERSION@\0"
 
-IDI_ICON1 ICON "nor-browser.ico"
+// @NOR_RC_ICON@ is substituted by CMake (src/app/CMakeLists.txt) with
+// the ABSOLUTE path of the icon staged into build/generated/: rc.exe
+// resolves a relative ICON filename against its process working
+// directory and /I include path — NOT against this .rc file's own
+// directory — so only an absolute reference is generator- and
+// working-directory-independent.
+IDI_ICON1 ICON "@NOR_RC_ICON@"
 
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION    VER_FILEVERSION

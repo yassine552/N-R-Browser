@@ -23,6 +23,14 @@ compile_commands.json
 # Rust build artifacts
 target/
 
+# Rust ad-block offline deps: intentionally NOT committed (37MB of
+# vendored crates). CI builds resolve crates from crates.io via the
+# committed adblock-sys/Cargo.lock. For offline builds run `cargo
+# vendor` inside adblock-sys/ and commit BOTH adblock-sys/vendor/ AND
+# adblock-sys/.cargo/ together with `git add -f` — never one without
+# the other (config without a complete vendor tree breaks the build).
+adblock-sys/vendor/
+adblock-sys/.cargo/
 # IDE files
 .vscode/
 .idea/
@@ -35,3 +43,15 @@ target/
 *.log
 .DS_Store
 Thumbs.db
+
+# Packaging outputs (never ship build artifacts in the repository)
+dist/
+release/
+packaging/windows/output/
+# Release signing material — the private key NEVER enters the repository
+# or GitHub. Only the public half is compiled into the browser
+# (src/updater/ReleaseSigningKey.h).
+*.key
+*-private-key.pem
+release-signing-private-key.pem
+SHA256SUMS.sig
