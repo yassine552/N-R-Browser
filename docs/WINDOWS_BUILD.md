@@ -95,7 +95,7 @@ powershell Compress-Archive build\deploy\* ^
     nor-browser-1.3.0-windows-x64.zip
 
 :: installer (optional; choco install openssl innosetup)
-iss /DNOR_VERSION=1.3.0 /DDeployDir=build\deploy packaging\windows\nor-browser.iss
+iscc /DNOR_VERSION=1.3.0 /DDeployDir=build\deploy packaging\windows\nor-browser.iss
 :: -> packaging\windows\output\NOR-Browser-Setup-1.3.0-x64.exe
 ```
 
