@@ -143,7 +143,7 @@ signals:
     void updateFinished(int changed, int failed);
 
 private slots:
-    void onIndexReady(const QSharedPointer<const DomainSet> &index,
+    void onIndexReady(const QSharedPointer<const SafeBrowsing::DomainSet> &index,
                       const QHash<QString, int> &counts, qint64 lastUpdateSecs);
     void onListCommitted(const QString &category, const QString &source, int domains);
     void onListRejected(const QString &category, const QString &source, const QString &reason);
