@@ -8,11 +8,11 @@ drives the native build (see §CI below).
 
 > **Ad-block backend note:** the default `Rust` backend needs the Rust
 > toolchain on Windows too (rustup offers a standard Windows installer;
->> `MSVC` ABI). Build with `-DNOR_ADBLOCK_BACKEND=BuiltIn` to skip it —
->> everything else works identically. The dedicated Windows workflow
->> runs BOTH configurations as separate jobs (see §CI), so a Rust
->> toolchain problem can never silently hide: the fallback job builds
->> without any Rust installed and the Rust job fails loudly if the
+> `MSVC` ABI). Build with `-DNOR_ADBLOCK_BACKEND=BuiltIn` to skip it —
+> everything else works identically. The dedicated Windows workflow
+> runs BOTH configurations as separate jobs (see §CI), so a Rust
+> toolchain problem can never silently hide: the fallback job builds
+> without any Rust installed and the Rust job fails loudly if the
 > toolchain cannot be installed.
 
 ## 1. Install the tools
