@@ -104,7 +104,7 @@ QString writeStressList(const QString &dir)
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
         return QString();
-    file.write("||blocked.stress.example^");
+    file.write("||blocked.stress.example^\n");
     return path;
 }
 } // namespace
