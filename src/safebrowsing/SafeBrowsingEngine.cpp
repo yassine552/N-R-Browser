@@ -158,7 +158,7 @@ void SafeBrowsingEngine::publishSnapshotWith(
     // category index instance, or edited custom rules). Every other
     // AppConfig::changed - unrelated toggles, the window-geometry save
     // at window close, stats flushes - used to re-pay the full O(N)
- // merge (measured 56-60 ms at the real 127k-entry scale) to produce
+    // merge (measured 56-60 ms at the real 127k-entry scale) to produce
     // byte-identical sets. Rebuild semantics are unchanged when the
     // inputs DO change: the set is always re-derived from the RAW
     // category index plus the CURRENT custom rules, so toggling or
