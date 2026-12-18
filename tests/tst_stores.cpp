@@ -22,6 +22,10 @@ class TestStores : public QObject
     Q_OBJECT
 
 private slots:
+    // ---- fixtures ---------------------------------------------------------
+    void initTestCase();
+    void cleanupTestCase();
+
     // ---- bookmarks --------------------------------------------------------
     void bookmarksOpen();
     void bookmarksAdd();
