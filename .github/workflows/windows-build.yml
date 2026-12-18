@@ -262,6 +262,20 @@ jobs:
           $env:QTWEBENGINE_DISABLE_SANDBOX = '1'
           $env:NOR_BUILD_DIR = (Resolve-Path build).Path
           New-Item -ItemType Directory -Force build\diag | Out-Null
+          function Dump-Stacks([int]$ProcId) {
+            # Native stacks for the hung test process: the Windows SDK
+            # debugger prints every thread's stack (module + offset), the
+            # single piece of evidence a thread table cannot give.
+            $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+            if (Test-Path $cdb) {
+              Write-Host "--- cdb stack dump (all threads) ---"
+              & $cdb -p $ProcId -c '~*k 40; qd' 2>&1 |
+                Select-Object -First 400 | ForEach-Object { Write-Host "  $_" }
+            } else {
+              Write-Host 'cdb not available; loaded modules of the hung process:'
+              tasklist /m /fi "PID eq $ProcId" 2>&1 | ForEach-Object { Write-Host "  $_" }
+            }
+          }
           foreach ($t in $failed) {
             if (-not (Test-Path "build\$t.exe")) { continue }
             try {
@@ -282,6 +296,7 @@ jobs:
                   $tp.Threads | ForEach-Object {
                     Write-Host ("  tid={0} state={1} wait={2}" -f $_.Id, $_.ThreadState, $_.WaitReason)
                   }
+                  Dump-Stacks $p.Id
                 }
                 $p.Kill($true)
                 Write-Host "$t : still hanging after 330s (killed for diagnostics)"
@@ -333,6 +348,7 @@ jobs:
                     $tp2.Threads | ForEach-Object {
                       Write-Host ("  tid={0} state={1} wait={2}" -f $_.Id, $_.ThreadState, $_.WaitReason)
                     }
+                    Dump-Stacks $fp.Id
                   }
                   $fp.Kill($true)
                   Write-Host "$t::$fn : hung 90s in isolation (killed)"
@@ -778,6 +794,20 @@ jobs:
           $env:QTWEBENGINE_DISABLE_SANDBOX = '1'
           $env:NOR_BUILD_DIR = (Resolve-Path build).Path
           New-Item -ItemType Directory -Force build\diag | Out-Null
+          function Dump-Stacks([int]$ProcId) {
+            # Native stacks for the hung test process: the Windows SDK
+            # debugger prints every thread's stack (module + offset), the
+            # single piece of evidence a thread table cannot give.
+            $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+            if (Test-Path $cdb) {
+              Write-Host "--- cdb stack dump (all threads) ---"
+              & $cdb -p $ProcId -c '~*k 40; qd' 2>&1 |
+                Select-Object -First 400 | ForEach-Object { Write-Host "  $_" }
+            } else {
+              Write-Host 'cdb not available; loaded modules of the hung process:'
+              tasklist /m /fi "PID eq $ProcId" 2>&1 | ForEach-Object { Write-Host "  $_" }
+            }
+          }
           foreach ($t in $failed) {
             if (-not (Test-Path "build\$t.exe")) { continue }
             try {
@@ -798,6 +828,7 @@ jobs:
                   $tp.Threads | ForEach-Object {
                     Write-Host ("  tid={0} state={1} wait={2}" -f $_.Id, $_.ThreadState, $_.WaitReason)
                   }
+                  Dump-Stacks $p.Id
                 }
                 $p.Kill($true)
                 Write-Host "$t : still hanging after 330s (killed for diagnostics)"
@@ -849,6 +880,7 @@ jobs:
                     $tp2.Threads | ForEach-Object {
                       Write-Host ("  tid={0} state={1} wait={2}" -f $_.Id, $_.ThreadState, $_.WaitReason)
                     }
+                    Dump-Stacks $fp.Id
                   }
                   $fp.Kill($true)
                   Write-Host "$t::$fn : hung 90s in isolation (killed)"
