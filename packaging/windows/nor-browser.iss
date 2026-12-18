@@ -64,7 +64,7 @@ CreateDesktopIcon=Create a &desktop shortcut
 LaunchAfterInstall=&Launch NØR Browser after the installation
 
 [Tasks]
-Name: desktopicon; Description: {cm:CreateDesktopIcon}; GroupDescription: {cm:AdditionalIcons}; Flags: uncheckedonce
+Name: desktopicon; Description: {cm:CreateDesktopIcon}; GroupDescription: {cm:AdditionalIcons}; Flags: unchecked
 
 [Files]
 ; The complete windeployqt output: Qt DLLs, WebEngine resources,
