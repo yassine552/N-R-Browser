@@ -440,10 +440,14 @@ jobs:
                 }
               }
               if ($rc -ne 0) {
-                Write-Error "smoke $($m.name): FAILED (exit $rc)"
+                # Write-Host, not Write-Error: the runner's pwsh runs with
+                # $ErrorActionPreference = 'stop', and a per-mode Write-Error
+                # would terminate the step before the remaining modes run;
+                # the suite verdict is reported at the end.
+                Write-Host "!! smoke $($m.name): FAILED (exit $rc)"
                 $fails++
               } elseif (-not $smokeLine) {
-                Write-Error "smoke $($m.name): FAILED (no SMOKE RESULT output; browser crashed?)"
+                Write-Host "!! smoke $($m.name): FAILED (no SMOKE RESULT output; browser crashed?)"
                 $fails++
               } else {
                 Write-Host "OK: $smokeLine"
@@ -532,8 +536,11 @@ jobs:
               Write-Error "deploy missing required file: $f"; exit 1
             }
           }
-          $pak = Get-ChildItem 'build\deploy\locales' -Recurse -Filter '*.pak' -ErrorAction SilentlyContinue
-          if (-not $pak) { Write-Error 'deploy missing WebEngine locales (*.pak)'; exit 1 }
+          # Qt 6.8's windeployqt puts the WebEngine locale packs in
+          # translations\qtwebengine_locales (run-12 evidence), not a
+          # top-level locales\ directory.
+          $pak = Get-ChildItem 'build\deploy\translations\qtwebengine_locales' -Recurse -Filter '*.pak' -ErrorAction SilentlyContinue
+          if (-not $pak) { Write-Error 'deploy missing WebEngine locale packs (translations\qtwebengine_locales\*.pak)'; exit 1 }
           # OpenSSL runtime: resolved by the same patterns as the deploy
           # step (the exact DLL suffix follows the OpenSSL major version).
           if (-not (Get-ChildItem 'build\deploy' -Filter 'libcrypto*-x64.dll' -ErrorAction SilentlyContinue)) {
@@ -938,7 +945,13 @@ jobs:
               @{ name = 'navigation';         args = @('--smoke','http://127.0.0.1:8377','--screenshot','build\smoke\navigation.png') },
               @{ name = 'private-browsing';   args = @('--smoke-private','http://127.0.0.1:8377') },
               @{ name = 'downloads';          args = @('--smoke-download','http://127.0.0.1:8377') },
-              @{ name = 'cosmetic-filtering'; args = @('--smoke-cosmetic','http://127.0.0.1:8377') },
+            # Cosmetic filtering is a Rust-backend capability
+            # (BuiltInAdblockBackend::supportsCosmeticFiltering() is false
+            # by design and runSmokeCosmetic exits 1 for such backends
+            # with the message "backend 'builtin' has no cosmetic
+            # support"); the cosmetic smoke mode therefore runs in the
+            # windows-rust job only. Every other mode exercises exactly
+            # the BuiltIn engine's real capabilities.
               @{ name = 'network-blocking';   args = @('--smoke-blocking','http://127.0.0.1:8377','--smoke-easylist','tests\fixtures\filterlists\easylist.txt','--smoke-easyprivacy','tests\fixtures\filterlists\easyprivacy.txt') },
               @{ name = 'tab-management';     args = @('--smoke-tabs','http://127.0.0.1:8377') },
               @{ name = 'console-legacy-js';  args = @('--smoke-console','http://127.0.0.1:8377') }
@@ -966,10 +979,14 @@ jobs:
                 }
               }
               if ($rc -ne 0) {
-                Write-Error "smoke $($m.name): FAILED (exit $rc)"
+                # Write-Host, not Write-Error: the runner's pwsh runs with
+                # $ErrorActionPreference = 'stop', and a per-mode Write-Error
+                # would terminate the step before the remaining modes run;
+                # the suite verdict is reported at the end.
+                Write-Host "!! smoke $($m.name): FAILED (exit $rc)"
                 $fails++
               } elseif (-not $smokeLine) {
-                Write-Error "smoke $($m.name): FAILED (no SMOKE RESULT output; browser crashed?)"
+                Write-Host "!! smoke $($m.name): FAILED (no SMOKE RESULT output; browser crashed?)"
                 $fails++
               } else {
                 Write-Host "OK: $smokeLine"
@@ -1050,8 +1067,11 @@ jobs:
               Write-Error "deploy missing required file: $f"; exit 1
             }
           }
-          $pak = Get-ChildItem 'build\deploy\locales' -Recurse -Filter '*.pak' -ErrorAction SilentlyContinue
-          if (-not $pak) { Write-Error 'deploy missing WebEngine locales (*.pak)'; exit 1 }
+          # Qt 6.8's windeployqt puts the WebEngine locale packs in
+          # translations\qtwebengine_locales (run-12 evidence), not a
+          # top-level locales\ directory.
+          $pak = Get-ChildItem 'build\deploy\translations\qtwebengine_locales' -Recurse -Filter '*.pak' -ErrorAction SilentlyContinue
+          if (-not $pak) { Write-Error 'deploy missing WebEngine locale packs (translations\qtwebengine_locales\*.pak)'; exit 1 }
           # OpenSSL runtime: resolved by the same patterns as the deploy
           # step (the exact DLL suffix follows the OpenSSL major version).
           if (-not (Get-ChildItem 'build\deploy' -Filter 'libcrypto*-x64.dll' -ErrorAction SilentlyContinue)) {
