@@ -76,8 +76,8 @@ standard dialogs are translated too:
 mkdir translations
 copy C:\Qt\6.8.3\msvc2022_64\translations\qtbase_ar.qm  translations\
 copy C:\Qt\6.8.3\msvc2022_64\translations\qtbase_fr.qm  translations\
-copy "C:\Program Files\OpenSSL-Win64\bin\libcrypto-4-x64.dll" .
-copy "C:\Program Files\OpenSSL-Win64\bin\libssl-4-x64.dll" .
+copy "C:\Program Files\OpenSSL\bin\libcrypto-3-x64.dll" .
+copy "C:\Program Files\OpenSSL\bin\libssl-3-x64.dll" .
 ```
 
 (The application's own `nor-browser_ar.qm` / `nor-browser_fr.qm` are
@@ -100,7 +100,11 @@ iscc /DNOR_VERSION=1.3.0 /DDeployDir=build\deploy packaging\windows\nor-browser.
 ```
 
 The script (`packaging/windows/nor-browser.iss`) bundles the complete
-windeployqt output **plus `libcrypto-4-x64.dll` / `libssl-4-x64.dll`**
+windeployqt output **plus the OpenSSL runtime DLLs**
+(`libcrypto-3-x64.dll` / `libssl-3-x64.dll`, resolved by pattern from the
+detected install root — the pinned choco package wraps the OpenSSL
+3-series runtime and installs to `C:\Program Files\OpenSSL` on the
+current runners)
 (the updater verifies release signatures with OpenSSL's Ed25519 EVP),
 creates Start-Menu/Desktop shortcuts and an uninstall entry. The
 `AppId` is fixed, so a new installer run over an existing installation
