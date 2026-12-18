@@ -44,7 +44,15 @@ if(NOR_HAVE_RUST_ADBLOCK)
   if(UNIX)
     target_link_libraries(nor-adblock PRIVATE ${NOR_RUST_STATIC_LIB} ${CMAKE_DL_LIBS} m)
   else()
-    target_link_libraries(nor-adblock PRIVATE ${NOR_RUST_STATIC_LIB} ${CMAKE_DL_LIBS})
+    # Rust's std for the Windows MSVC target references the NT API
+    # (NtReadFile, NtCreateFile, RtlNtStatusToDosError, ...) and the
+    # other native libraries rustc itself passes to the linker when it
+    # links a Rust binary. When the MSVC linker instead consumes the
+    # raw nor_adblock_sys.lib from this side, they must be linked
+    # explicitly or every executable that pulls nor-adblock fails with
+    # LNK2019 on the __imp_Nt* imports.
+    target_link_libraries(nor-adblock PRIVATE ${NOR_RUST_STATIC_LIB} ${CMAKE_DL_LIBS}
+                                         ntdll ws2_32 advapi32 userenv bcrypt)
   endif()
   add_dependencies(nor-adblock nor_adblock_sys)
 endif()
