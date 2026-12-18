@@ -264,31 +264,47 @@ jobs:
           New-Item -ItemType Directory -Force build\diag | Out-Null
           foreach ($t in $failed) {
             if (-not (Test-Path "build\$t.exe")) { continue }
-            $res = "build\diag\$t.txt"
-            $out = "build\diag\$t.out"
-            $err = "build\diag\$t.err"
-            Write-Host "===== $t : re-run with -o (results file survives a crash) ====="
-            $p = Start-Process -FilePath (Resolve-Path "build\$t.exe").Path `
-                  -ArgumentList @('-o', $res) `
-                  -RedirectStandardOutput $out -RedirectStandardError $err `
-                  -PassThru -NoNewWindow
-            if (-not $p.WaitForExit(330000)) {
-              $p.Kill($true)
-              Write-Host "$t : still hanging after 330s (killed for diagnostics)"
-            } else {
-              Write-Host ("$t exit code: 0x{0:X8}" -f ($p.ExitCode -band 0xFFFFFFFF))
-            }
-            if (Test-Path $res) {
-              Write-Host "--- $t results (file written by the test itself) ---"
-              Get-Content $res | ForEach-Object { Write-Host "  $_" }
-            }
-            foreach ($f in $out, $err) {
-              if ((Test-Path $f) -and ((Get-Item $f).Length -gt 0)) {
-                Write-Host "--- $f tail ---"
-                Get-Content $f -Tail 20 | ForEach-Object { Write-Host "  $_" }
+            try {
+              $res = "build\diag\$t.txt"
+              $out = "build\diag\$t.out"
+              $err = "build\diag\$t.err"
+              Write-Host "===== $t : re-run with -o (results file survives a crash) ====="
+              $p = Start-Process -FilePath (Resolve-Path "build\$t.exe").Path `
+                    -ArgumentList @('-o', $res) `
+                    -RedirectStandardOutput $out -RedirectStandardError $err `
+                    -PassThru -NoNewWindow
+              if (-not $p.WaitForExit(330000)) {
+                $p.Kill($true)
+                Write-Host "$t : still hanging after 330s (killed for diagnostics)"
+              } else {
+                Write-Host ("$t exit code: 0x{0:X8}" -f ($p.ExitCode -band 0xFFFFFFFF))
               }
+              # Kill test-spawned leftovers (python test server, WebEngine
+              # helpers): they can keep handles on the result files open.
+              Stop-Process -Name python,QtWebEngineProcess -Force -ErrorAction SilentlyContinue
+              Start-Sleep -Seconds 2
+              foreach ($f in $res, $out, $err) {
+                if (-not (Test-Path $f)) { continue }
+                try {
+                  Write-Host "--- $f (tail) ---"
+                  Get-Content $f -Tail 120 | ForEach-Object { Write-Host "  $_" }
+                } catch {
+                  Write-Host "  (first read of $f failed: $($_.Exception.Message))"
+                  try {
+                    Start-Sleep -Seconds 3
+                    Get-Content $f -Tail 120 | ForEach-Object { Write-Host "  $_" }
+                  } catch {
+                    Write-Host "  (still locked: $($_.Exception.Message))"
+                  }
+                }
+              }
+            } catch {
+              Write-Host "diagnostics for $t hit an error: $($_.Exception.Message)"
             }
           }
+          # Diagnostics are evidence collection only: they must never mask
+          # or change the real ctest outcome (the job is already failed).
+          exit 0
 
       - name: Runtime smoke tests (built browser against the local test server)
         run: |
@@ -710,31 +726,47 @@ jobs:
           New-Item -ItemType Directory -Force build\diag | Out-Null
           foreach ($t in $failed) {
             if (-not (Test-Path "build\$t.exe")) { continue }
-            $res = "build\diag\$t.txt"
-            $out = "build\diag\$t.out"
-            $err = "build\diag\$t.err"
-            Write-Host "===== $t : re-run with -o (results file survives a crash) ====="
-            $p = Start-Process -FilePath (Resolve-Path "build\$t.exe").Path `
-                  -ArgumentList @('-o', $res) `
-                  -RedirectStandardOutput $out -RedirectStandardError $err `
-                  -PassThru -NoNewWindow
-            if (-not $p.WaitForExit(330000)) {
-              $p.Kill($true)
-              Write-Host "$t : still hanging after 330s (killed for diagnostics)"
-            } else {
-              Write-Host ("$t exit code: 0x{0:X8}" -f ($p.ExitCode -band 0xFFFFFFFF))
-            }
-            if (Test-Path $res) {
-              Write-Host "--- $t results (file written by the test itself) ---"
-              Get-Content $res | ForEach-Object { Write-Host "  $_" }
-            }
-            foreach ($f in $out, $err) {
-              if ((Test-Path $f) -and ((Get-Item $f).Length -gt 0)) {
-                Write-Host "--- $f tail ---"
-                Get-Content $f -Tail 20 | ForEach-Object { Write-Host "  $_" }
+            try {
+              $res = "build\diag\$t.txt"
+              $out = "build\diag\$t.out"
+              $err = "build\diag\$t.err"
+              Write-Host "===== $t : re-run with -o (results file survives a crash) ====="
+              $p = Start-Process -FilePath (Resolve-Path "build\$t.exe").Path `
+                    -ArgumentList @('-o', $res) `
+                    -RedirectStandardOutput $out -RedirectStandardError $err `
+                    -PassThru -NoNewWindow
+              if (-not $p.WaitForExit(330000)) {
+                $p.Kill($true)
+                Write-Host "$t : still hanging after 330s (killed for diagnostics)"
+              } else {
+                Write-Host ("$t exit code: 0x{0:X8}" -f ($p.ExitCode -band 0xFFFFFFFF))
               }
+              # Kill test-spawned leftovers (python test server, WebEngine
+              # helpers): they can keep handles on the result files open.
+              Stop-Process -Name python,QtWebEngineProcess -Force -ErrorAction SilentlyContinue
+              Start-Sleep -Seconds 2
+              foreach ($f in $res, $out, $err) {
+                if (-not (Test-Path $f)) { continue }
+                try {
+                  Write-Host "--- $f (tail) ---"
+                  Get-Content $f -Tail 120 | ForEach-Object { Write-Host "  $_" }
+                } catch {
+                  Write-Host "  (first read of $f failed: $($_.Exception.Message))"
+                  try {
+                    Start-Sleep -Seconds 3
+                    Get-Content $f -Tail 120 | ForEach-Object { Write-Host "  $_" }
+                  } catch {
+                    Write-Host "  (still locked: $($_.Exception.Message))"
+                  }
+                }
+              }
+            } catch {
+              Write-Host "diagnostics for $t hit an error: $($_.Exception.Message)"
             }
           }
+          # Diagnostics are evidence collection only: they must never mask
+          # or change the real ctest outcome (the job is already failed).
+          exit 0
 
       - name: Runtime smoke tests (built browser against the local test server)
         run: |
