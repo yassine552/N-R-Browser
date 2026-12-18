@@ -266,16 +266,30 @@ void TestChromiumFlags::earlyPrivacyUsesCanonicalSettingsFile()
         // QSettings — the exact construction the production path uses.
         {
             QSettings canonical;
+#ifdef Q_OS_WIN
+            // On Windows the native QSettings format is the REGISTRY: the
+            // canonical location is HKCU\Software\NOR\nor-browser
+            // (fileName() spells it with backslashes), and the production
+            // path reads the exact same location. XDG_CONFIG_HOME cannot
+            // redirect the native format, so the isolation the Linux run
+            // gets from the temporary dir is replaced by starting from a
+            // pristine registry state here (and clearing again in Phase B).
+            QVERIFY2(canonical.fileName().endsWith(QLatin1String("\\NOR\\nor-browser")),
+                     qPrintable(canonical.fileName()));
+            canonical.clear();
+            canonical.sync();
+#else
+            // The canonical file is the user's real NOR/nor-browser.conf,
+            // exactly what AppConfig persists to.
+            QVERIFY2(canonical.fileName().endsWith(QLatin1String("/NOR/nor-browser.conf")),
+                     qPrintable(canonical.fileName()));
+#endif
             canonical.setValue(QStringLiteral("privacy/webrtcPublicIpOnly"), false);
             canonical.setValue(QStringLiteral("privacy/disableWebgl2"), true);
             canonical.setValue(QStringLiteral("experimental/softwareRendering"), true);
             canonical.setValue(QStringLiteral("experimental/utcTimezone"), true);
             canonical.setValue(QStringLiteral("privacy/fontWhitelistEnabled"), true);
             canonical.sync();
-            // The canonical file is the user's real NOR/nor-browser.conf,
-            // exactly what AppConfig persists to.
-            QVERIFY2(canonical.fileName().endsWith(QLatin1String("/NOR/nor-browser.conf")),
-                     qPrintable(canonical.fileName()));
         }
 
         qunsetenv("QTWEBENGINE_CHROMIUM_FLAGS");
@@ -318,6 +332,16 @@ void TestChromiumFlags::earlyPrivacyUsesCanonicalSettingsFile()
         QTemporaryDir fresh;
         qputenv("XDG_CONFIG_HOME",
                 fresh.filePath(QStringLiteral("config")).toUtf8());
+#ifdef Q_OS_WIN
+        // "Absent settings" on Windows means the registry keys Phase A
+        // seeded are gone (XDG_CONFIG_HOME does not redirect the native
+        // format on this platform).
+        {
+            QSettings clean;
+            clean.clear();
+            clean.sync();
+        }
+#endif
         qunsetenv("QTWEBENGINE_CHROMIUM_FLAGS");
         qunsetenv("TZ");
         qunsetenv("FONTCONFIG_FILE");
