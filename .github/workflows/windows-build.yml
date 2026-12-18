@@ -710,13 +710,27 @@ jobs:
           New-Item -ItemType Directory -Force build\deploy\translations | Out-Null
           Copy-Item "$tx\qtbase_ar.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           Copy-Item "$tx\qtbase_fr.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
-          foreach ($dll in 'libcrypto-4-x64.dll', 'libssl-4-x64.dll') {
-            $src = "$env:OPENSSL_ROOT\bin\$dll"
-            if (-not (Test-Path $src)) {
-              Write-Error "OpenSSL runtime DLL missing: $src"; exit 1
-            }
-            Copy-Item $src build\deploy\
+          # OpenSSL runtime DLLs: the updater's Ed25519 verification.
+          # Resolved by pattern from the detected root (the DLL suffix
+          # follows the OpenSSL major version) — same as the windows-rust
+          # job's deploy step.
+          $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto-*-x64.dll' |
+                        Select-Object -First 1
+          if (-not $cryptoDll) {
+            $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto*.dll' |
+                          Select-Object -First 1
           }
+          $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl-*-x64.dll' |
+                     Select-Object -First 1
+          if (-not $sslDll) {
+            $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl*.dll' |
+                       Select-Object -First 1
+          }
+          if (-not $cryptoDll -or -not $sslDll) {
+            Write-Error "OpenSSL runtime DLLs not found in $($env:OPENSSL_ROOT)\bin"; exit 1
+          }
+          Write-Host "OpenSSL runtime: $($cryptoDll.Name), $($sslDll.Name)"
+          Copy-Item $cryptoDll.FullName, $sslDll.FullName build\deploy\
           Get-ChildItem build\deploy | Select-Object Name
 
       - name: Verify the deployed package (runtime files, WebEngine, version)
