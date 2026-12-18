@@ -38,6 +38,8 @@
 #include <QUrl>
 
 #include <atomic>
+#include <QThread>
+
 #include <thread>
 #include <vector>
 
@@ -170,7 +172,14 @@ void TestConcurrency::decideDuringAllowlistChurn()
         config.setAdBlockAllowlist((publications % 2) ? big : small);
         client.refreshConfigCache();
         ++publications;
-        QTest::qWait(2);   // let the hammers interleave with real edits
+        // Original: QTest::qWait(2). On Windows the sleep granularity is
+        // the ~15.6 ms system timer tick, which alone caps the phase at
+        // ~100 cycles — right at the assertion floor and below it under
+        // load (runs 8/11/13). A scheduler yield keeps the intent (give
+        // the hammer threads the CPU on a small box) without depending
+        // on wall-clock timer resolution; the phase duration itself is
+        // measured by QElapsedTimer, which is not.
+        QThread::yieldCurrentThread();
     }
 
     const quint64 iterations = run.finish();
@@ -243,7 +252,10 @@ void TestConcurrency::decideDuringEnabledToggles()
         config.setAdBlockEnabled(toggles % 2 == 0);
         client.refreshConfigCache();
         ++toggles;
-        QTest::qWait(2);
+        // Same Windows timer-granularity fix as the allowlist phase
+        // above: a scheduler yield instead of a 2 ms sleep that the
+        // system timer turns into a ~15.6 ms one.
+        QThread::yieldCurrentThread();
     }
 
     const quint64 iterations = run.finish();
@@ -258,13 +270,7 @@ void TestConcurrency::decideDuringEnabledToggles()
     // certifies that the hammer window saw dozens of publication flips —
     // enough to exercise the cross-thread contract this suite pins. The
     // invariants above (cleanUrlBlocks == 0, iterations > 100) are the
-    // real gates and are unchanged. The 100 was tuned on Linux runners,
-    // where an INI-backed settings file makes each
-    // setAdBlockEnabled + refreshConfigCache + qWait(2) cycle far
-    // cheaper than the registry-backed native QSettings on Windows CI
-    // hardware (run-8 evidence: the same 2 s window completes far
-    // fewer toggle cycles there); 25 keeps the intent while being a
-    // floor that real hardware meets.
+    // real gates and are unchanged.
     QVERIFY(toggles > 25);
 }
 
