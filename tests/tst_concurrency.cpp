@@ -179,7 +179,14 @@ void TestConcurrency::decideDuringAllowlistChurn()
                             .arg(iterations)));
     QCOMPARE(run.result.blockedUrlMisses.load(), 0);
     QCOMPARE(run.result.cleanUrlBlocks.load(), 0);
-    QVERIFY(publications > 100);
+    // Same churn FLOOR (not a performance budget) as the toggle phase:
+    // with the registry-backed native QSettings on Windows CI hardware
+    // a setAdBlockAllowlist + refreshConfigCache cycle (the big variant
+    // republishes a 120-host list) costs far more than the INI file on
+    // the Linux runners the 100 was tuned on. 25 keeps the churn intent
+    // (dozens of real publications interleaved with the hammers); the
+    // invariants are the unchanged gates above.
+    QVERIFY(publications > 25);
 }
 
 void TestConcurrency::decideDuringReloadChurn()
