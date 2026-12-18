@@ -274,6 +274,15 @@ jobs:
                     -RedirectStandardOutput $out -RedirectStandardError $err `
                     -PassThru -NoNewWindow
               if (-not $p.WaitForExit(330000)) {
+                # Dump the thread table BEFORE the kill: on a hang this is
+                # the only way to see which thread is blocked and where.
+                $tp = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+                if ($tp) {
+                  Write-Host "$t : hung; thread states at kill time:"
+                  $tp.Threads | ForEach-Object {
+                    Write-Host ("  tid={0} state={1} wait={2}" -f $_.Id, $_.ThreadState, $_.WaitReason)
+                  }
+                }
                 $p.Kill($true)
                 Write-Host "$t : still hanging after 330s (killed for diagnostics)"
               } else {
@@ -297,6 +306,51 @@ jobs:
                     Write-Host "  (still locked: $($_.Exception.Message))"
                   }
                 }
+              }
+              # --- function-level isolation: re-run ONLY the functions the
+              # results file marks as failed, each in a fresh process, so
+              # sequence pollution (shared settings/registry state inside
+              # one process) is separated from genuine single-function
+              # failures.
+              $failing = @()
+              if (Test-Path $res) {
+                $failing = Select-String -Path $res -Pattern '^  FAIL!\s+: \w+::(\w+)\(\)' |
+                  ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique
+              }
+              foreach ($fn in $failing) {
+                if ($fn -eq 'initTestCase' -or $fn -eq 'cleanupTestCase') { continue }
+                Write-Host "===== $t :: $fn : isolated re-run (fresh process) ====="
+                $ires = "build\diag\$t-$fn.txt"
+                $fp = Start-Process -FilePath (Resolve-Path "build\$t.exe").Path `
+                      -ArgumentList @($fn, '-o', $ires) `
+                      -RedirectStandardOutput "build\diag\$t-$fn.out" `
+                      -RedirectStandardError "build\diag\$t-$fn.err" `
+                      -PassThru -NoNewWindow
+                if (-not $fp.WaitForExit(90000)) {
+                  $tp2 = Get-Process -Id $fp.Id -ErrorAction SilentlyContinue
+                  if ($tp2) {
+                    Write-Host "$t::$fn : hung; thread states at kill time:"
+                    $tp2.Threads | ForEach-Object {
+                      Write-Host ("  tid={0} state={1} wait={2}" -f $_.Id, $_.ThreadState, $_.WaitReason)
+                    }
+                  }
+                  $fp.Kill($true)
+                  Write-Host "$t::$fn : hung 90s in isolation (killed)"
+                } else {
+                  Write-Host ("$t::$fn isolated exit code: 0x{0:X8}" -f ($fp.ExitCode -band 0xFFFFFFFF))
+                }
+                Stop-Process -Name python,QtWebEngineProcess -Force -ErrorAction SilentlyContinue
+                if (Test-Path $ires) {
+                  Write-Host "--- $t::$fn isolated results ---"
+                  Get-Content $ires -Tail 60 | ForEach-Object { Write-Host "  $_" }
+                }
+              }
+              if ($t -eq 'tst_stores') {
+                # Where did the pending-wipe flag actually land? The
+                # Windows native QSettings format is the registry.
+                Write-Host '--- registry probe: clearStorageOnNextStart ---'
+                reg query 'HKCU\Software' /s /f clearStorageOnNextStart 2>&1 |
+                  ForEach-Object { Write-Host "  $_" }
               }
             } catch {
               Write-Host "diagnostics for $t hit an error: $($_.Exception.Message)"
@@ -736,6 +790,15 @@ jobs:
                     -RedirectStandardOutput $out -RedirectStandardError $err `
                     -PassThru -NoNewWindow
               if (-not $p.WaitForExit(330000)) {
+                # Dump the thread table BEFORE the kill: on a hang this is
+                # the only way to see which thread is blocked and where.
+                $tp = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+                if ($tp) {
+                  Write-Host "$t : hung; thread states at kill time:"
+                  $tp.Threads | ForEach-Object {
+                    Write-Host ("  tid={0} state={1} wait={2}" -f $_.Id, $_.ThreadState, $_.WaitReason)
+                  }
+                }
                 $p.Kill($true)
                 Write-Host "$t : still hanging after 330s (killed for diagnostics)"
               } else {
@@ -759,6 +822,51 @@ jobs:
                     Write-Host "  (still locked: $($_.Exception.Message))"
                   }
                 }
+              }
+              # --- function-level isolation: re-run ONLY the functions the
+              # results file marks as failed, each in a fresh process, so
+              # sequence pollution (shared settings/registry state inside
+              # one process) is separated from genuine single-function
+              # failures.
+              $failing = @()
+              if (Test-Path $res) {
+                $failing = Select-String -Path $res -Pattern '^  FAIL!\s+: \w+::(\w+)\(\)' |
+                  ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique
+              }
+              foreach ($fn in $failing) {
+                if ($fn -eq 'initTestCase' -or $fn -eq 'cleanupTestCase') { continue }
+                Write-Host "===== $t :: $fn : isolated re-run (fresh process) ====="
+                $ires = "build\diag\$t-$fn.txt"
+                $fp = Start-Process -FilePath (Resolve-Path "build\$t.exe").Path `
+                      -ArgumentList @($fn, '-o', $ires) `
+                      -RedirectStandardOutput "build\diag\$t-$fn.out" `
+                      -RedirectStandardError "build\diag\$t-$fn.err" `
+                      -PassThru -NoNewWindow
+                if (-not $fp.WaitForExit(90000)) {
+                  $tp2 = Get-Process -Id $fp.Id -ErrorAction SilentlyContinue
+                  if ($tp2) {
+                    Write-Host "$t::$fn : hung; thread states at kill time:"
+                    $tp2.Threads | ForEach-Object {
+                      Write-Host ("  tid={0} state={1} wait={2}" -f $_.Id, $_.ThreadState, $_.WaitReason)
+                    }
+                  }
+                  $fp.Kill($true)
+                  Write-Host "$t::$fn : hung 90s in isolation (killed)"
+                } else {
+                  Write-Host ("$t::$fn isolated exit code: 0x{0:X8}" -f ($fp.ExitCode -band 0xFFFFFFFF))
+                }
+                Stop-Process -Name python,QtWebEngineProcess -Force -ErrorAction SilentlyContinue
+                if (Test-Path $ires) {
+                  Write-Host "--- $t::$fn isolated results ---"
+                  Get-Content $ires -Tail 60 | ForEach-Object { Write-Host "  $_" }
+                }
+              }
+              if ($t -eq 'tst_stores') {
+                # Where did the pending-wipe flag actually land? The
+                # Windows native QSettings format is the registry.
+                Write-Host '--- registry probe: clearStorageOnNextStart ---'
+                reg query 'HKCU\Software' /s /f clearStorageOnNextStart 2>&1 |
+                  ForEach-Object { Write-Host "  $_" }
               }
             } catch {
               Write-Host "diagnostics for $t hit an error: $($_.Exception.Message)"
