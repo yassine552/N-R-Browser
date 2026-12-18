@@ -240,6 +240,56 @@ jobs:
             Tee-Object -FilePath ctest.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Test-failure diagnostics (crash-surviving per-test result files)
+        if: failure()
+        run: |
+          # The MSVC CRT fully buffers a piped test binary's stdout; when
+          # a test process crashes, that buffered output (the QTest banner
+          # and every assertion so far) is lost, so ctest reports the failure
+          # with no test output at all. QTest's -o option writes the same
+          # results to a FILE as the test runs, which survives the crash
+          # and pins the exact test function and assertion that died.
+          # This step re-runs ONLY the tests ctest reported as failed or
+          # timed out and prints their exit codes and partial results —
+          # purely additive evidence collection, nothing is skipped or
+          # retried for the pipeline result itself.
+          if (-not (Test-Path ctest.log)) { Write-Host 'no ctest.log'; exit 0 }
+          $failed = Select-String -Path ctest.log -Pattern '^\s*(\d+) - (tst_\w+) \((Failed|Timeout)\)' |
+            ForEach-Object { $_.Matches[0].Groups[2].Value } | Sort-Object -Unique
+          if (-not $failed) { Write-Host 'no failed tests recorded in ctest.log'; exit 0 }
+          Write-Host "diagnostics for: $($failed -join ', ')"
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $env:QTWEBENGINE_DISABLE_SANDBOX = '1'
+          $env:NOR_BUILD_DIR = (Resolve-Path build).Path
+          New-Item -ItemType Directory -Force build\diag | Out-Null
+          foreach ($t in $failed) {
+            if (-not (Test-Path "build\$t.exe")) { continue }
+            $res = "build\diag\$t.txt"
+            $out = "build\diag\$t.out"
+            $err = "build\diag\$t.err"
+            Write-Host "===== $t : re-run with -o (results file survives a crash) ====="
+            $p = Start-Process -FilePath (Resolve-Path "build\$t.exe").Path `
+                  -ArgumentList @('-o', $res) `
+                  -RedirectStandardOutput $out -RedirectStandardError $err `
+                  -PassThru -NoNewWindow
+            if (-not $p.WaitForExit(330000)) {
+              $p.Kill($true)
+              Write-Host "$t : still hanging after 330s (killed for diagnostics)"
+            } else {
+              Write-Host ("$t exit code: 0x{0:X8}" -f ($p.ExitCode -band 0xFFFFFFFF))
+            }
+            if (Test-Path $res) {
+              Write-Host "--- $t results (file written by the test itself) ---"
+              Get-Content $res | ForEach-Object { Write-Host "  $_" }
+            }
+            foreach ($f in $out, $err) {
+              if ((Test-Path $f) -and ((Get-Item $f).Length -gt 0)) {
+                Write-Host "--- $f tail ---"
+                Get-Content $f -Tail 20 | ForEach-Object { Write-Host "  $_" }
+              }
+            }
+          }
+
       - name: Runtime smoke tests (built browser against the local test server)
         run: |
           # Same E2E harness tests/scripts/run_smoke_tests.sh drives on
@@ -495,6 +545,7 @@ jobs:
             build.log
             ctest.log
             inno.log
+            build/diag/
             build/smoke/
           if-no-files-found: ignore
           retention-days: 14
@@ -634,6 +685,56 @@ jobs:
           ctest --test-dir build --output-on-failure 2>&1 |
             Tee-Object -FilePath ctest.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test-failure diagnostics (crash-surviving per-test result files)
+        if: failure()
+        run: |
+          # The MSVC CRT fully buffers a piped test binary's stdout; when
+          # a test process crashes, that buffered output (the QTest banner
+          # and every assertion so far) is lost, so ctest reports the failure
+          # with no test output at all. QTest's -o option writes the same
+          # results to a FILE as the test runs, which survives the crash
+          # and pins the exact test function and assertion that died.
+          # This step re-runs ONLY the tests ctest reported as failed or
+          # timed out and prints their exit codes and partial results —
+          # purely additive evidence collection, nothing is skipped or
+          # retried for the pipeline result itself.
+          if (-not (Test-Path ctest.log)) { Write-Host 'no ctest.log'; exit 0 }
+          $failed = Select-String -Path ctest.log -Pattern '^\s*(\d+) - (tst_\w+) \((Failed|Timeout)\)' |
+            ForEach-Object { $_.Matches[0].Groups[2].Value } | Sort-Object -Unique
+          if (-not $failed) { Write-Host 'no failed tests recorded in ctest.log'; exit 0 }
+          Write-Host "diagnostics for: $($failed -join ', ')"
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $env:QTWEBENGINE_DISABLE_SANDBOX = '1'
+          $env:NOR_BUILD_DIR = (Resolve-Path build).Path
+          New-Item -ItemType Directory -Force build\diag | Out-Null
+          foreach ($t in $failed) {
+            if (-not (Test-Path "build\$t.exe")) { continue }
+            $res = "build\diag\$t.txt"
+            $out = "build\diag\$t.out"
+            $err = "build\diag\$t.err"
+            Write-Host "===== $t : re-run with -o (results file survives a crash) ====="
+            $p = Start-Process -FilePath (Resolve-Path "build\$t.exe").Path `
+                  -ArgumentList @('-o', $res) `
+                  -RedirectStandardOutput $out -RedirectStandardError $err `
+                  -PassThru -NoNewWindow
+            if (-not $p.WaitForExit(330000)) {
+              $p.Kill($true)
+              Write-Host "$t : still hanging after 330s (killed for diagnostics)"
+            } else {
+              Write-Host ("$t exit code: 0x{0:X8}" -f ($p.ExitCode -band 0xFFFFFFFF))
+            }
+            if (Test-Path $res) {
+              Write-Host "--- $t results (file written by the test itself) ---"
+              Get-Content $res | ForEach-Object { Write-Host "  $_" }
+            }
+            foreach ($f in $out, $err) {
+              if ((Test-Path $f) -and ((Get-Item $f).Length -gt 0)) {
+                Write-Host "--- $f tail ---"
+                Get-Content $f -Tail 20 | ForEach-Object { Write-Host "  $_" }
+              }
+            }
+          }
 
       - name: Runtime smoke tests (built browser against the local test server)
         run: |
@@ -850,6 +951,7 @@ jobs:
             configure.log
             build.log
             ctest.log
+            build/diag/
             build/smoke/
           if-no-files-found: ignore
           retention-days: 14
