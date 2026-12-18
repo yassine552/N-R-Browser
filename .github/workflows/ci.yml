@@ -368,7 +368,11 @@ jobs:
           host: windows
           target: desktop
           arch: win64_msvc2022_64
-          modules: 'qtwebengine qtshadertools'
+          # qtwebchannel + qtpositioning are REQUIRED by QtWebEngineCore's
+          # CMake config (verified from the 6.8.3 win64_msvc2022_64 module
+          # archive): aqt does not resolve inter-module dependencies the
+          # way the online installer does.
+          modules: 'qtwebengine qtwebchannel qtpositioning qtshadertools'
 
       - name: Install OpenSSL and Inno Setup (both pinned)
         shell: pwsh
@@ -405,14 +409,18 @@ jobs:
           # OpenSSL >= 3 is a hard code dependency (Ed25519Verifier uses
           # the EVP API; find_package(OpenSSL 3.0 REQUIRED) in
           # src/updater/CMakeLists.txt). The PINNED choco openssl 4.1.1
-          # package installs to the Shining Light installer's own default:
-          # C:\Program Files\OpenSSL-Win64 — NOT C:\Program Files\OpenSSL.
-          # CMake's FindOpenSSL resolves from that root the include tree,
-          # libcrypto.lib under lib\VC\...\MD and the DLLs under bin\.
-          $opensslRoot = 'C:\Program Files\OpenSSL-Win64'
-          if (-not (Test-Path "$opensslRoot\include\openssl\ssl.h")) {
-            Write-Error "choco OpenSSL missing at $opensslRoot"; exit 1
+          # package installs to the Shining Light installer's own default
+          # directory, which has changed across releases (verified live on
+          # the 2026 runner image: it deploys to C:\Program Files\OpenSSL,
+          # NOT C:\Program Files\OpenSSL-Win64). Detect the actual root by
+          # the presence of the dev headers.
+          $opensslRoot = @('C:\Program Files\OpenSSL-Win64', 'C:\Program Files\OpenSSL') |
+                          Where-Object { Test-Path (Join-Path $_ 'include\openssl\ssl.h') } |
+                          Select-Object -First 1
+          if (-not $opensslRoot) {
+            Write-Error 'OpenSSL dev files (include\openssl\ssl.h) not found in any candidate root'; exit 1
           }
+          Write-Host "OpenSSL root: $opensslRoot"
           cmake -S . -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release `
                 -DNOR_ADBLOCK_BACKEND=Rust `
                 -DOPENSSL_ROOT_DIR="$opensslRoot" 2>&1 |
@@ -471,17 +479,33 @@ jobs:
           Copy-Item "$tx\qtbase_ar.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           Copy-Item "$tx\qtbase_fr.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           # OpenSSL runtime DLLs: the updater's Ed25519 verification.
-          # OpenSSL 4.x DLL names carry the new major version:
-          # libcrypto-4-x64.dll / libssl-4-x64.dll (deterministic for the
-          # pinned 4.1.1 package) — NOT the libcrypto-3-x64.dll of the
-          # 3.x series this step looked for before.
-          foreach ($dll in 'libcrypto-4-x64.dll', 'libssl-4-x64.dll') {
-            $src = "C:\Program Files\OpenSSL-Win64\bin\$dll"
-            if (-not (Test-Path $src)) {
-              Write-Error "OpenSSL runtime DLL missing: $src"; exit 1
-            }
-            Copy-Item $src build\deploy\
+          # Resolved by pattern from the detected root (the DLL suffix
+          # follows the OpenSSL major version) — the same approach the
+          # dedicated windows-build.yml uses. The root is detected again
+          # here because PowerShell variables do not cross step boundaries.
+          $opensslRoot = @('C:\Program Files\OpenSSL-Win64', 'C:\Program Files\OpenSSL') |
+                          Where-Object { Test-Path (Join-Path $_ 'include\openssl\ssl.h') } |
+                          Select-Object -First 1
+          if (-not $opensslRoot) {
+            Write-Error 'OpenSSL dev files not found in any candidate root'; exit 1
           }
+          $cryptoDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libcrypto-*-x64.dll' |
+                        Select-Object -First 1
+          if (-not $cryptoDll) {
+            $cryptoDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libcrypto*.dll' |
+                          Select-Object -First 1
+          }
+          $sslDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libssl-*-x64.dll' |
+                     Select-Object -First 1
+          if (-not $sslDll) {
+            $sslDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libssl*.dll' |
+                       Select-Object -First 1
+          }
+          if (-not $cryptoDll -or -not $sslDll) {
+            Write-Error "OpenSSL runtime DLLs not found in $opensslRoot\bin"; exit 1
+          }
+          Write-Host "OpenSSL runtime: $($cryptoDll.Name), $($sslDll.Name)"
+          Copy-Item $cryptoDll.FullName, $sslDll.FullName build\deploy\
           Get-ChildItem build\deploy | Select-Object Name
 
       - name: Build the Inno Setup installer
