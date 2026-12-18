@@ -1065,6 +1065,17 @@ void TestSafeBrowsing::managerShutdownDuringIndexBuildIsDeterministic()
         db.setDatabaseName(dbPath);
         QVERIFY2(db.open(), qPrintable(db.lastError().text()));
         {
+            // Throwaway fixture data: skip the fsync at commit. The
+            // native stack dump of the hang (run-11 diagnostics) pins the
+            // main thread inside KERNELBASE!FlushFileBuffers from the
+            // sqlite commit of this 20k-row seed — on the CI storage that
+            // flush stalls for minutes, starves the QtTest watchdog and
+            // kills the whole function. Durability of the seeded fixture
+            // is irrelevant to what the test verifies.
+            QSqlQuery pragma(db);
+            QVERIFY(pragma.exec(QStringLiteral("PRAGMA synchronous=OFF")));
+        }
+        {
             QSqlQuery create(db);
             QVERIFY(create.exec(QStringLiteral(
                 "CREATE TABLE IF NOT EXISTS domains ("
