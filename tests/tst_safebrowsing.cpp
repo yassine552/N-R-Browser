@@ -174,7 +174,12 @@ QString TestSafeBrowsing::startServer()
                                .filePath(QStringLiteral("../scripts/testserver.py"));
     if (!QFile::exists(script))
         return QString();
-    m_server.start(QStringLiteral("python3"),
+    m_server.start(
+#ifdef Q_OS_WIN
+                    QStringLiteral("python"),
+#else
+                    QStringLiteral("python3"),
+#endif
                    QStringList() << script << QString::number(port));
     if (!m_server.waitForStarted(5000))
         return QString();
