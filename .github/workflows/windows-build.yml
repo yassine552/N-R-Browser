@@ -128,11 +128,21 @@ jobs:
           host: windows
           target: desktop
           arch: ${{ env.QT_ARCH }}
-          # qtwebchannel is REQUIRED by QtWebEngineCore's CMake config:
-          # aqt does not resolve inter-module dependencies the way the
-          # online installer does (run-2 evidence: "Qt6WebChannel could not
-          # be found" without it). qtdeclarative/QML is in the base install.
-          modules: 'qtwebengine qtwebchannel qtshadertools'
+          # Complete aqt module set for find_package(Qt6 ... WebEngineWidgets
+          # WebEngineCore ...), taken from the actual 6.8.3 win64_msvc2022_64
+          # qtwebengine module archive (lib/cmake/Qt6WebEngineCore/
+          # Qt6WebEngineCoreDependencies.cmake):
+          #   WebEngineCore deps:    Core, Gui, Network, Quick, WebChannel,
+          #                          Positioning
+          #   WebEngineWidgets deps: Core, Gui, Widgets, WebEngineCore,
+          #                          QuickWidgets, Quick, PrintSupport
+          # Core/Gui/Network/Widgets/PrintSupport = qtbase; Quick/QuickWidgets
+          # = qtdeclarative — both in the base archive set. aqt does not
+          # resolve inter-module dependencies the way the online installer
+          # does, so WebChannel and Positioning must be listed explicitly
+          # (run-2/-3 evidence: "Qt6WebChannel could not be found", then
+          # "dependency Qt6Positioning could not be found").
+          modules: 'qtwebengine qtwebchannel qtpositioning qtshadertools'
 
       - name: Install OpenSSL and Inno Setup (both pinned)
         run: |
@@ -540,11 +550,21 @@ jobs:
           host: windows
           target: desktop
           arch: ${{ env.QT_ARCH }}
-          # qtwebchannel is REQUIRED by QtWebEngineCore's CMake config:
-          # aqt does not resolve inter-module dependencies the way the
-          # online installer does (run-2 evidence: "Qt6WebChannel could not
-          # be found" without it). qtdeclarative/QML is in the base install.
-          modules: 'qtwebengine qtwebchannel qtshadertools'
+          # Complete aqt module set for find_package(Qt6 ... WebEngineWidgets
+          # WebEngineCore ...), taken from the actual 6.8.3 win64_msvc2022_64
+          # qtwebengine module archive (lib/cmake/Qt6WebEngineCore/
+          # Qt6WebEngineCoreDependencies.cmake):
+          #   WebEngineCore deps:    Core, Gui, Network, Quick, WebChannel,
+          #                          Positioning
+          #   WebEngineWidgets deps: Core, Gui, Widgets, WebEngineCore,
+          #                          QuickWidgets, Quick, PrintSupport
+          # Core/Gui/Network/Widgets/PrintSupport = qtbase; Quick/QuickWidgets
+          # = qtdeclarative — both in the base archive set. aqt does not
+          # resolve inter-module dependencies the way the online installer
+          # does, so WebChannel and Positioning must be listed explicitly
+          # (run-2/-3 evidence: "Qt6WebChannel could not be found", then
+          # "dependency Qt6Positioning could not be found").
+          modules: 'qtwebengine qtwebchannel qtpositioning qtshadertools'
 
       - name: Install OpenSSL (pinned)
         run: |
