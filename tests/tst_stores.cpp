@@ -11,8 +11,10 @@
 #include <core/Paths.h>
 #include <privacy/RequestInterceptor.h>
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QSettings>
 #include <QTemporaryDir>
 
 class TestStores : public QObject
@@ -59,6 +61,29 @@ private:
 };
 
 // ------------------------------------------------------------ bookmarks ----
+
+void TestStores::initTestCase()
+{
+    // Paths::pendingClearSiteStorage()/setPendingClearSiteStorage use a
+    // default-constructed QSettings, whose location is defined by the
+    // organization/application names — production main() sets both before
+    // anything touches settings (the SEC-01 contract pinned in
+    // tst_chromiumflags). Without them the Windows native format gets an
+    // empty registry path and the pending-wipe round trip writes nowhere
+    // (run-9 evidence: a registry-wide probe finds the value nowhere).
+    // Mirror the production names, Linux keeps its XDG redirection.
+    QCoreApplication::setOrganizationName(QStringLiteral("NOR"));
+    QCoreApplication::setApplicationName(QStringLiteral("nor-browser"));
+}
+
+void TestStores::cleanupTestCase()
+{
+    // Leave no residue in the canonical location: remove exactly the key
+    // the pending-wipe tests wrote (never the user's whole privacy group).
+    QSettings s;
+    s.remove(QStringLiteral("privacy/clearStorageOnNextStart"));
+    s.sync();
+}
 
 void TestStores::bookmarksOpen()
 {
