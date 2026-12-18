@@ -314,7 +314,7 @@ jobs:
               # failures.
               $failing = @()
               if (Test-Path $res) {
-                $failing = Select-String -Path $res -Pattern '^  FAIL!\s+: \w+::(\w+)\(\)' |
+                $failing = Select-String -Path $res -Pattern '^FAIL!\s+: \w+::(\w+)\(\)' |
                   ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique
               }
               foreach ($fn in $failing) {
@@ -830,7 +830,7 @@ jobs:
               # failures.
               $failing = @()
               if (Test-Path $res) {
-                $failing = Select-String -Path $res -Pattern '^  FAIL!\s+: \w+::(\w+)\(\)' |
+                $failing = Select-String -Path $res -Pattern '^FAIL!\s+: \w+::(\w+)\(\)' |
                   ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique
               }
               foreach ($fn in $failing) {
