@@ -46,7 +46,11 @@ env:
   QT_VERSION: '6.8.3'
   NOR_VERSION: '1.3.0'
   QT_ARCH: win64_msvc2022_64
-  OPENSSL_ROOT: 'C:\Program Files\OpenSSL-Win64'
+  # OPENSSL_ROOT is detected at run time by the OpenSSL install step
+  # (the Shining Light installer's default directory varies: observed
+  # live on 2026 runners the choco 4.1.1 package deploys to
+  # C:\Program Files\OpenSSL, not C:\Program Files\OpenSSL-Win64)
+  # and exported through GITHUB_ENV for all later steps.
 
 jobs:
   windows-rust:
@@ -129,19 +133,31 @@ jobs:
       - name: Install OpenSSL and Inno Setup (both pinned)
         run: |
           # Both choco packages are PINNED (same pins as ci.yml):
-          #   openssl 4.1.1 — the full Shining Light "Win64 OpenSSL v4.1.1"
-          #     build (developer .lib files under lib\VC, runtime DLLs
-          #     under bin; SHA-512-checked by the package). Installs to
-          #     C:\Program Files\OpenSSL-Win64.
-          #   innosetup 6.7.1 — Inno Setup 6.7.1; its chocolateyInstall
-          #     also creates the iscc.exe command shim run below.
+          #   openssl 4.1.1 — the full Shining Light "Win64 OpenSSL
+          #     v4.1.1" build (developer .lib files under lib\VC,
+          #     runtime DLLs under bin; SHA-512-checked by the package).
+          #   innosetup 6.7.1 — Inno Setup 6.7.1 (the runner image ships
+          #     exactly this version; the pinned install is then a no-op
+          #     that keeps the pin honest if the image changes).
           choco install --no-progress openssl --version=4.1.1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           choco install --no-progress innosetup --version=6.7.1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Test-Path "$env:OPENSSL_ROOT\include\openssl\ssl.h")) {
-            Write-Error "choco OpenSSL missing at $env:OPENSSL_ROOT"; exit 1
+          # The Shining Light installer keeps its own default directory
+          # and it has changed across releases (verified live on the
+          # 2026 runner image: the 4.1.1 package deploys to
+          # C:\Program Files\OpenSSL). Detect the actual root by the
+          # presence of the dev headers and export it to later steps.
+          $candidates = @('C:\Program Files\OpenSSL-Win64', 'C:\Program Files\OpenSSL')
+          $opensslRoot = $candidates | Where-Object {
+            Test-Path (Join-Path $_ 'include\openssl\ssl.h')
+          } | Select-Object -First 1
+          if (-not $opensslRoot) {
+            Write-Error 'OpenSSL dev files (include\openssl\ssl.h) not found in any candidate root'
+            exit 1
           }
+          Write-Host "OpenSSL root: $opensslRoot"
+          "OPENSSL_ROOT=$opensslRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           $iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue).Path
           if (-not $iscc) { Write-Error 'iscc.exe (Inno Setup 6) not on PATH'; exit 1 }
           Write-Host "iscc: $iscc"
@@ -324,16 +340,27 @@ jobs:
           Copy-Item "$tx\qtbase_ar.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           Copy-Item "$tx\qtbase_fr.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           # OpenSSL runtime DLLs: the updater's Ed25519 verification.
-          # OpenSSL 4.x DLL names carry the new major version:
-          # libcrypto-4-x64.dll / libssl-4-x64.dll (deterministic for the
-          # pinned 4.1.1 package).
-          foreach ($dll in 'libcrypto-4-x64.dll', 'libssl-4-x64.dll') {
-            $src = "$env:OPENSSL_ROOT\bin\$dll"
-            if (-not (Test-Path $src)) {
-              Write-Error "OpenSSL runtime DLL missing: $src"; exit 1
-            }
-            Copy-Item $src build\deploy\
+          # The DLL names carry the OpenSSL major version (libcrypto-
+          # 4-x64.dll / libssl-4-x64.dll for the pinned 4.1.1 package);
+          # resolved by pattern from the detected root so packaging
+          # never depends on the exact suffix.
+          $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto-*-x64.dll' |
+                        Select-Object -First 1
+          if (-not $cryptoDll) {
+            $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto*.dll' |
+                          Select-Object -First 1
           }
+          $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl-*-x64.dll' |
+                     Select-Object -First 1
+          if (-not $sslDll) {
+            $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl*.dll' |
+                       Select-Object -First 1
+          }
+          if (-not $cryptoDll -or -not $sslDll) {
+            Write-Error "OpenSSL runtime DLLs not found in $($env:OPENSSL_ROOT)\bin"; exit 1
+          }
+          Write-Host "OpenSSL runtime: $($cryptoDll.Name), $($sslDll.Name)"
+          Copy-Item $cryptoDll.FullName, $sslDll.FullName build\deploy\
           Get-ChildItem build\deploy | Select-Object Name
 
       - name: Verify the deployed package (runtime files, WebEngine, version)
@@ -348,8 +375,7 @@ jobs:
             'Qt6WebEngineCore.dll', 'Qt6WebEngineWidgets.dll',
             'QtWebEngineProcess.exe',
             'resources\icudtl.dat',
-            'platforms\qwindows.dll',
-            'libcrypto-4-x64.dll', 'libssl-4-x64.dll'
+            'platforms\qwindows.dll'
           )
           foreach ($f in $must) {
             if (-not (Test-Path (Join-Path 'build\deploy' $f))) {
@@ -358,6 +384,18 @@ jobs:
           }
           $pak = Get-ChildItem 'build\deploy\locales' -Recurse -Filter '*.pak' -ErrorAction SilentlyContinue
           if (-not $pak) { Write-Error 'deploy missing WebEngine locales (*.pak)'; exit 1 }
+          # OpenSSL runtime: resolved by the same patterns as the deploy
+          # step (the exact DLL suffix follows the OpenSSL major version).
+          if (-not (Get-ChildItem 'build\deploy' -Filter 'libcrypto*-x64.dll' -ErrorAction SilentlyContinue)) {
+            Write-Error 'deploy missing the OpenSSL libcrypto runtime DLL'; exit 1
+          }
+          if (-not (Get-ChildItem 'build\deploy' -Filter 'libssl*-x64.dll' -ErrorAction SilentlyContinue)) {
+            Write-Error 'deploy missing the OpenSSL libssl runtime DLL'; exit 1
+          }
+          Get-ChildItem 'build\deploy' -Filter 'libcrypto*.dll' -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
+          Get-ChildItem 'build\deploy' -Filter 'libssl*.dll' -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
           # The generated version resource must carry the release
           # version (packaging/windows/nor-browser.rc.in <- CMake
           # project version 1.3.0).
@@ -506,9 +544,19 @@ jobs:
           # Ed25519 verification needs OpenSSL in BOTH configurations.
           choco install --no-progress openssl --version=4.1.1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Test-Path "$env:OPENSSL_ROOT\include\openssl\ssl.h")) {
-            Write-Error "choco OpenSSL missing at $env:OPENSSL_ROOT"; exit 1
+          # Detect the actual install root (observed live on the 2026
+          # runner image: C:\Program Files\OpenSSL) and export it to
+          # the later steps through GITHUB_ENV.
+          $candidates = @('C:\Program Files\OpenSSL-Win64', 'C:\Program Files\OpenSSL')
+          $opensslRoot = $candidates | Where-Object {
+            Test-Path (Join-Path $_ 'include\openssl\ssl.h')
+          } | Select-Object -First 1
+          if (-not $opensslRoot) {
+            Write-Error 'OpenSSL dev files (include\openssl\ssl.h) not found in any candidate root'
+            exit 1
           }
+          Write-Host "OpenSSL root: $opensslRoot"
+          "OPENSSL_ROOT=$opensslRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Configure (CMake, BuiltIn ad-block backend, no Rust)
         run: |
@@ -680,8 +728,7 @@ jobs:
             'Qt6WebEngineCore.dll', 'Qt6WebEngineWidgets.dll',
             'QtWebEngineProcess.exe',
             'resources\icudtl.dat',
-            'platforms\qwindows.dll',
-            'libcrypto-4-x64.dll', 'libssl-4-x64.dll'
+            'platforms\qwindows.dll'
           )
           foreach ($f in $must) {
             if (-not (Test-Path (Join-Path 'build\deploy' $f))) {
@@ -690,6 +737,18 @@ jobs:
           }
           $pak = Get-ChildItem 'build\deploy\locales' -Recurse -Filter '*.pak' -ErrorAction SilentlyContinue
           if (-not $pak) { Write-Error 'deploy missing WebEngine locales (*.pak)'; exit 1 }
+          # OpenSSL runtime: resolved by the same patterns as the deploy
+          # step (the exact DLL suffix follows the OpenSSL major version).
+          if (-not (Get-ChildItem 'build\deploy' -Filter 'libcrypto*-x64.dll' -ErrorAction SilentlyContinue)) {
+            Write-Error 'deploy missing the OpenSSL libcrypto runtime DLL'; exit 1
+          }
+          if (-not (Get-ChildItem 'build\deploy' -Filter 'libssl*-x64.dll' -ErrorAction SilentlyContinue)) {
+            Write-Error 'deploy missing the OpenSSL libssl runtime DLL'; exit 1
+          }
+          Get-ChildItem 'build\deploy' -Filter 'libcrypto*.dll' -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
+          Get-ChildItem 'build\deploy' -Filter 'libssl*.dll' -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
           $pv = (Get-Item build\deploy\nor-browser.exe).VersionInfo.ProductVersion
           if ($pv -ne $env:NOR_VERSION) {
             Write-Error "ProductVersion is '$pv', expected '$($env:NOR_VERSION)'"; exit 1
