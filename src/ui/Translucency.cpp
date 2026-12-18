@@ -61,10 +61,19 @@ bool resolveXcb(XcbApi &api)
 
 // The xcb connection Qt already uses (same screen, same connection) —
 // obtained through the public QNativeInterface::QX11Application.
+// Guarded by QT_CONFIG(xcb): the native interface exists only in Qt
+// builds with X11 support (Linux); on Windows/macOS builds the class is
+// not declared and this TU must still compile. isSupported() already
+// gates everything at runtime on platformName() == "xcb", so on those
+// platforms translucency simply stays unsupported.
 xcb_connection_t *qtXcbConnection()
 {
+#if QT_CONFIG(xcb)
     const auto *x11 = qGuiApp->nativeInterface<QNativeInterface::QX11Application>();
     return x11 ? x11->connection() : nullptr;
+#else
+    return nullptr;
+#endif
 }
 
 xcb_atom_t internAtom(XcbApi &api, xcb_connection_t *conn, const char *name)
