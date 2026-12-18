@@ -113,8 +113,9 @@ by installs, upgrades or uninstalls.
 Two workflows drive the native Windows builds:
 
 - **`.github/workflows/windows-build.yml`** — the dedicated Windows
-  build workflow for this branch: `windows-2022` (Windows Server
-  2022) + MSVC 2022 x64 + Qt 6.8.3 (`win64_msvc2022_64`, WebEngine) +
+  build workflow for this branch: `windows-latest` (GitHub-hosted
+  Windows Server image) + MSVC 2022 x64 + Qt 6.8.3
+  (`win64_msvc2022_64`, WebEngine) +
   CTest + windeployqt, with two required jobs:
   - `windows-rust` — the shipped configuration (Rust ad-block engine,
     toolchain 1.99.1) → `nor-browser-<version>-windows-x64.zip` +
