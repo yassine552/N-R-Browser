@@ -21,8 +21,37 @@ namespace {
 // Hard safety limits for a browser-integrated translation client.
 constexpr auto kRequestTimeout = 30s;          // per HTTP request
 constexpr qint64 kMaxResponseBytes = 8 * 1024 * 1024; // 8 MB per response
+constexpr qint64 kResponseBufferSlack = 64 * 1024;   // read-buffer headroom over the cap
 constexpr int kBatchMaxItems = 40;             // segments per request
 constexpr int kBatchMaxChars = 6000;           // characters per request
+
+// SEC-02: the response-size gate used to run only AFTER the body was
+// fully buffered (post-hoc), so a misbehaving user-configured endpoint
+// could grow the reply buffer unbounded — bounded only by the 30 s
+// transfer timeout. The cap is preventive now, in two layers:
+//   1. the read-buffer ceiling stops the transfer outright even if no
+//      reader ever drains the socket;
+//   2. a readyRead check aborts the reply as soon as the body provably
+//      exceeds the budget, so `finished` arrives promptly with an error
+//      instead of after gigabytes of buffering.
+// The receiver of the connection is the reply itself: the check dies
+// with it, nothing outlives the reply, and delivery stays on the
+// service thread exactly as before.
+void capResponseSize(QNetworkReply *reply)
+{
+    reply->setReadBufferSize(kMaxResponseBytes + kResponseBufferSlack);
+    QObject::connect(reply, &QNetworkReply::readyRead, reply, [reply]() {
+        if (reply->size() > kMaxResponseBytes) {
+            // Mark the reason: after abort() neither size() nor the error
+            // code reliably says "oversized" any more (size() reports the
+            // announced Content-Length, and abort maps to the generic
+            // OperationCanceledError), so the finished handler reads this
+            // marker back to keep its error message truthful.
+            reply->setProperty("norOversizeAborted", true);
+            reply->abort();
+        }
+    });
+}
 
 QString stripTrailingSlash(QString path)
 {
@@ -247,11 +276,28 @@ void TranslationService::translate(const QStringList &texts, const QString &sour
                          QByteArrayLiteral("NOR-Browser/1.0 (translation)"));
 
     QNetworkReply *reply = m_nam->post(request, QJsonDocument(payload).toJson(QJsonDocument::Compact));
+    capResponseSize(reply);
     connect(reply, &QNetworkReply::finished, this, [reply, texts, callback]() {
         reply->deleteLater();
+        // Oversize = the readyRead cap aborted the transfer, or a body
+        // that finished/was cut off already provably over budget
+        // (size(): announced Content-Length; bytesAvailable(): bytes the
+        // socket buffered — covers a stalled chunked body whose announced
+        // length is unknown).
+        const bool oversize = reply->property("norOversizeAborted").toBool()
+                              || reply->size() > kMaxResponseBytes
+                              || reply->bytesAvailable() > kMaxResponseBytes;
         if (reply->error() != QNetworkReply::NoError) {
             // Give the user something actionable for the common cases.
+            // A cap abort (SEC-02) reports its own truthful reason before
+            // the generic per-error mapping: a body already provably
+            // over budget was rejected for its size, not its transport.
             QString message;
+            if (oversize) {
+                message = QStringLiteral("The translation service response is suspiciously large.");
+                callback(QStringList(), QString(), message);
+                return;
+            }
             switch (reply->error()) {
             case QNetworkReply::AuthenticationRequiredError:
             case QNetworkReply::ContentAccessDenied:
@@ -278,7 +324,7 @@ void TranslationService::translate(const QStringList &texts, const QString &sour
             callback(QStringList(), QString(), message);
             return;
         }
-        if (reply->size() > kMaxResponseBytes) {
+        if (oversize) {
             callback(QStringList(), QString(),
                      QStringLiteral("The translation service response is suspiciously large."));
             return;
@@ -322,10 +368,25 @@ void TranslationService::fetchLanguages(LanguagesCallback callback)
     request.setRawHeader(QByteArrayLiteral("User-Agent"),
                          QByteArrayLiteral("NOR-Browser/1.0 (translation)"));
     QNetworkReply *reply = m_nam->get(request);
+    // Same SEC-02 preventive cap as /translate: the languages endpoint is
+    // the same user-configured server, and this path previously had no
+    // size gate at all (not even the old post-hoc check).
+    capResponseSize(reply);
     connect(reply, &QNetworkReply::finished, this, [reply, callback]() {
         reply->deleteLater();
+        const bool oversize = reply->property("norOversizeAborted").toBool()
+                              || reply->size() > kMaxResponseBytes
+                              || reply->bytesAvailable() > kMaxResponseBytes;
         if (reply->error() != QNetworkReply::NoError) {
+            if (oversize) {
+                callback({}, QStringLiteral("The language list response is suspiciously large."));
+                return;
+            }
             callback({}, reply->errorString());
+            return;
+        }
+        if (oversize) {
+            callback({}, QStringLiteral("The language list response is suspiciously large."));
             return;
         }
         callback(parseLanguagesResponse(reply->readAll()), QString());

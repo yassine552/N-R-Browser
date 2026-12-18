@@ -125,6 +125,23 @@ during this upgrade are listed at the bottom for the record.
     restart); WebGL-dependent fingerprinting surfaces also fall back as
     documented in `docs/PRIVACY.md`.
 
+17. **Safe Browsing is host-based and list-quality-bound.** Category
+    blocking (v1.3) matches HOSTS (domain + subdomains), never URLs:
+    a page cannot be blocked individually and a category list cannot
+    read which pages you visit. Curated lists can be wrong or
+    incomplete — wrongly listed sites are un-blocked via the
+    whitelist, and every source is replaceable in Settings. The
+    embedded seed lists protect from the first run but are small by
+    design; full coverage arrives with the first (or any later)
+    update, and the honest per-category counts are always visible.
+    Embedded-resource plumbing detail: the seed lists ship in the
+    `nor-safebrowsing` static library's own qrc; a missing
+    `Q_INIT_RESOURCE` would silently drop them (kept explicit in
+    `DomainListManager.cpp`).
+18. **Category-list updates need the network** (same as filter
+    lists). Offline the last committed database plus the seeds keep
+    protecting; no new domains arrive.
+
 ## Resolved in this release (for the record)
 
 - ✅ **Tab management (v1.2).** Every tab now has a real X close button

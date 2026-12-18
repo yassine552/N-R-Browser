@@ -1,0 +1,169 @@
+# NØR Browser v1.3 — Installers & GitHub Auto-Updater Report
+
+- **Date:** 2026-12-12
+- **Task:** make NØR Browser installable and updatable on Windows and Linux — a Windows EXE installer, a Linux DEB + AppImage, a GitHub-Releases auto-updater integrated into the browser (verified: SHA-256 + Ed25519), and a CI/CD workflow that produces release assets with unified version numbers
+- **Baseline:** post-P1 tree (P0 NAV-01/MEM-01/SEC-01 + P1 MEM-02/MEM-03/SEC-02/CPU-01/CPU-02/RAM-01/CPU-08 all in place, see `docs/P1_IMPLEMENTATION_REPORT.md`), verified intact before the first edit
+- **Result:** version unified at **1.3.0**; new `nor-updater` module + one menu entry + one dialog (the entire UI footprint of the update system); a real **102–103 MB DEB** and a real **130 MB AppImage** were built and smoke-tested in this environment; the Windows installer (Inno Setup) and the CI pipeline are implemented in source and will be proven on the first GitHub Actions run — every untested claim is labeled as such below
+- **Language note:** كُلِّف التقرير بأن يشرح التنفيذ والاختبارات والمشكلات المتبقية؛ جسم التقرير بالإنجليزية اتساقاً مع بقية وثائق المستودع (`docs/` كاملة بالإنجليزية)، والملخص التنفيذي التالي بالعربية.
+
+**الملخص التنفيذي (عربي):** تم توحيد رقم الإصدار إلى 1.3.0 كمصدر وحيد في CMake، وأُضيف نظام تحديث كامل داخل المتصفح (قائمة *مساعدة ← التحقق من التحديثات*) يفحص إصدارات GitHub `yassine552/N-R-Browser` الرسمية فقط، ويعرض الإصدارين الحالي والجديد مع سجل التغييرات، وينزّل بعد موافقة صريحة، ويثبّت **فقط** بعد التحقق من توقيع Ed25519 الرقمي والمجموع SHA-256 الموقّعين — أي فشل يُبقي النسخة الحالية سليمة. المفتاح الخاص للتوقيع **لا يُخزَّن في GitHub ولا في السورس**؛ يسلَّم للمالك خارج الحزمة مع سكربتات التوقيع وتدوير المفاتيح. بُنيت حزمة DEB حقيقية (102MB، فحص دخاني 5/5 من داخل الشجرة المثبتة) وحزمة AppImage حقيقية (130MB، اختبار تشغيل 5/5)، ومثبّت Windows عبر Inno Setup وسير عمل GitHub Actions جاهزان ويُثبتان عند أول تشغيل على GitHub. ملاحظة مهمة: بيئة التطوير لينكس فقط، فلا تُنسب لنسخة Windows أي جاهزية قبل اجتياز CI واختبار يدوي على ويندوز.
+
+---
+
+## 0. Environment disclosure — third recycle; restoration; baseline & backup
+
+The sandbox was recycled again before this task began. Verified state:
+
+- The **source tree survived intact** with the full P0/P1 history (HEAD `1844a3f`, "docs: P1 report Part 2"); all P0/P1 markers re-verified before the first edit (`SEC-01` org/app ordering in `main.cpp`, `QPointer` guards in `SelectionTranslationPopup`/`SettingsDialog`, `tst_concurrency` in `tests/CMakeLists.txt`, MEM-02 length-table in `DomainSet.cpp`). The only working-tree noise was a mode bit flip (`100644→100755`) from the sandbox filesystem — normalized with `core.fileMode=false`, zero content changes.
+- The **build toolchain was gone again**. Restored user-space: pip `cmake 4.5.1` + `ninja` + `aqtinstall 3.3.0`; **Qt 6.8.3** (`linux_gcc_64`, modules `qtwebengine qtshadertools` + the separately-shipped `qtwebchannel qtpositioning`) into `toolchain/Qt` — one patch level newer than the previous sessions' 6.8.2, same 6.8 series the project requires (`find_package(Qt6 6.8 ...)`); GL/X11 dev files for CMake's `find_package(OpenGL)` plus the xcb runtime family extracted from `apt-get download` into `toolchain/syslibs` (no root available); `toolchain/env.sh` recreated. OpenSSL headers + `libcrypto.so.3`/`libssl.so.3` come from the container image (needed for the new Ed25519 verifier).
+- **Baseline evidence before any edit:** Release build **162/162 targets**, `ctest` **13/13** (`/tmp/ctest-baseline.log`).
+- **Permanent backup:** the whole pre-task tree is preserved as the git baseline commit itself; the final source ZIP (below) is produced from the completed tree.
+
+## 1. Design decisions made after inspecting the project
+
+The task required choosing tools *after* inspecting the CMake structure. Facts that drove the choices:
+
+| Fact | Decision |
+|---|---|
+| The project already installs a desktop entry + hicolor icons via CMake `install()` and ships `packaging/linux/install.sh` (user-local, needs system Qt) | DEB ships a **self-contained runtime** under `/opt/nor-browser` — one package serves Debian 12/13 **and** PikaOS (Ubuntu-based, Qt 6.4) whose system Qt versions differ; the desktop entry is reused with a patched `Exec` |
+| Debian 13 renamed many runtime packages (`libasound2t64`…) | bundle `libcrypto.so.3`/`libssl.so.3` (Apache-2.0, ABI-stable) and use `Depends: a | b` alternations; compute the rest of `Depends` from the **actual** `ldd` closure, not guesswork |
+| No FUSE in the sandbox; `appimagetool` bundles its own `mksquashfs` and `desktop-file-validate` | AppImage built with the **official appimagetool** (downloaded from the AppImage project's releases, extracted without FUSE) — no linuxdeployqt, no patchelf, no rpath surgery: the app dir is a plain **Qt mini-prefix** driven by a generated `qt.conf` |
+| Windows side already had `nor-browser.rc` (version hardcoded 1.2.0) | replaced by **`nor-browser.rc.in` generated by CMake** — the file/product version can never drift from the project version again |
+| The updater must verify a digital signature without shipping private keys | **Ed25519 detached signature over `SHA256SUMS`**, verified with OpenSSL 3 EVP (system `libcrypto` on Linux, bundled DLL on Windows); the **public** key is compiled into the browser (`src/updater/ReleaseSigningKey.h`); the **private** key exists only on the maintainer's medium — never in the repo, never in GitHub, never in Actions secrets |
+
+## 2. Unified versioning
+
+`CMakeLists.txt` `project(nor-browser VERSION 1.3.0)` is now the single source of truth and feeds:
+
+- `NOR_VERSION` for the app and the updater comparison baseline,
+- the **generated** Windows version resource (`packaging/windows/nor-browser.rc.in`),
+- the DEB `Version:` field, the AppImage name, the Inno `AppVersion`,
+- the release asset names, and the CI's tag-vs-CMake consistency gate
+  (`release` job fails the build when `vX.Y.Z` ≠ the CMake version).
+
+Verified: the packaged binary reports `nor-browser 1.3.0`; `dpkg-deb -I` shows `Version: 1.3.0`.
+
+## 3. The auto-updater — architecture and security contract
+
+New module `src/updater` (`nor-updater`, static lib: Qt Core/Network + OpenSSL::Crypto, no WebEngine, no UI):
+
+- `SemVer` — strict `X.Y.Z` parsing (+optional `v` prefix), pre-release detection; unparseable or pre-release versions **never count as newer**.
+- `Ed25519Verifier` — one-shot EVP verify; fail-closed on any malformed input.
+- `UpdaterService` — check → metadata validation → download → **4-step verification** → platform hand-off. One new state machine, eight states, fully covered by tests.
+
+**Check** (`GET https://api.github.com/repos/yassine552/N-R-Browser/releases/latest`):
+drafts and pre-releases are rejected twice (API endpoint + explicit flag/tag re-check); the release must carry **three exact-name assets** — the platform package, `SHA256SUMS`, `SHA256SUMS.sig` — or it is refused with an error. HTTPS is enforced (http only ever allowed for loopback test seams); redirects follow Qt's `NoLessSafeRedirectPolicy` and the final URL is re-checked; feed responses are size-capped (4 MiB, the SEC-02 lesson).
+
+**Verify** (all four must pass, else the current installation stays untouched):
+1. Ed25519 signature over the raw `SHA256SUMS` bytes with the compiled-in public key;
+2. the manifest must contain the exact platform asset name (`sha256sum` format, `*binary` mode accepted);
+3. the downloaded package must hash to the signed value;
+4. when GitHub publishes its own `digest` field, it must agree too.
+
+**Install** — by detected channel, after a *second* explicit user consent:
+- **Windows** (`windows-installer`): start the verified Inno Setup EXE (it closes the app and handles UAC visibly); user data lives in `%LOCALAPPDATA%\NOR\nor-browser`, outside `{app}`.
+- **Linux DEB** (`linux-deb`): hand the verified `.deb` to the **system package installer** via `QDesktopServices` — the browser never runs `apt`, `pkexec` or `sudo`; elevation happens in the OS's own UI, user-initiated.
+- **Linux AppImage** (`linux-appimage`): atomic in-place replace of the `$APPIMAGE` file — stage `.new-update`, flip the current to `.old`, rename; on any failure the `.old` is restored (tested).
+- **Unsupported installs** (build-tree / manual copies): the dialog shows the release notes and links to the releases page; **no** self-install is attempted.
+
+**Failure isolation:** everything downloads into a `QTemporaryDir`; nothing in the running installation is modified before full verification; `cancel()`/destructor abort in-flight requests cleanly. Downloads are capped at 1 GiB; asset size is checked against the feed before hashing.
+
+**Privacy:** the check runs only from **Help → Check for Updates**. Nothing phones home on a schedule — no new background network traffic of any kind was added.
+
+**Signing key policy (the task's hard requirement):**
+- `scripts/generate_signing_key.sh <dir-outside-repo>` creates the Ed25519 keypair, refuses to write into a git repo, refuses to overwrite an existing key, and patches the public half into `ReleaseSigningKey.h`.
+- `scripts/sign_release.sh <key> <SHA256SUMS>` produces `SHA256SUMS.sig` **on the maintainer's machine** and verifies it against the key pair.
+- CI **never signs**: the workflow creates a **draft** release with assets + unsigned `SHA256SUMS`. The maintainer signs locally, uploads `SHA256SUMS.sig`, then publishes. Until the signature exists, every shipped browser refuses the release (fail-closed by design).
+- The production keypair delivered with v1.3.0 was **regenerated at packaging time**: the private half of the pair first generated during this task could not be preserved across the sandbox recycle (by design it is never committed anywhere), so `generate_signing_key.sh` was run once more immediately before delivery and the header re-patched. The public key (`76d493af…67141`) is compiled into the browser and verified round-trip against the delivered private half — including a verify against the raw hex exactly as `ReleaseSigningKey.h` provides it to the updater (`openssl pkeyutl -verify`: **Signature Verified Successfully**). The **private key is delivered to the owner separately from this source archive** and is not — at any point — in the repository, in GitHub, or in the source ZIP. If the owner prefers a self-generated key, a single run of `scripts/generate_signing_key.sh <dir-outside-repo>` rotates the pair and patches the header.
+
+## 4. The updater UI (the entire UI change)
+
+- One menu action: **Help → Check for Updates…** (`BrowserWindow`, `m_checkUpdates`, above "About").
+- One dialog (`src/ui/UpdateDialog`): current/new version, release notes, progress bar, and consent buttons per state; per-channel install hints (what the installer will do, that data is preserved, that the browser never elevates).
+- Full **EN/AR/FR** support: `lupdate` regenerated all three `.ts` files (557 source strings, 64 new); every new string is translated in Arabic and French (two older unfinished strings were also completed); `retranslateUi()` wiring matches the existing dialog pattern.
+- No other UI, behavior or feature was touched.
+
+## 5. Linux DEB — implementation and tests
+
+`scripts/stage_linux_runtime.sh` (shared by DEB and AppImage) builds a **Qt mini-prefix** — `bin/nor-browser.bin` + `qt.conf` (`Prefix=..`) + `lib/` (23–24 Qt/ICU libraries resolved as a transitive closure, plus `libQt6XcbQpa` etc. pulled in via a second closure walk over the dlopen'ed **plugins**, plus `libcrypto.so.3`/`libssl.so.3`) + `libexec/QtWebEngineProcess` + `resources/` (pak files, `icudtl.dat`, v8 snapshot) + `plugins/` (xcb/minimal/offscreen platforms, xcb-GL integrations, **TLS-openssl** — the updater's HTTPS, iconengines+imageformats for the SVG UI, compose/ibus input, **SQLite driver**) + `translations/` (qtbase ar/fr + `qtwebengine_locales`). A sanity pass re-resolves every bundled ELF with the bundle on the library path and fails the build if anything still resolves into the source Qt prefix.
+
+`scripts/make_deb.sh` assembles `/opt/nor-browser` + `/usr/bin` symlink + desktop entry (`Exec=/opt/nor-browser/bin/nor-browser`) + AppStream metainfo + hicolor icons (16–256) + `copyright`/LICENSE/notices/OFL docs + `postinst`/`postrm` (desktop/icon cache refresh only — **nothing ever deletes user data**), `md5sums`, and the **computed `Depends`** list (55 packages from the real `ldd` closure via `dpkg -S`, merged with the always-required xcb stack, with `t64` alternations).
+
+**Tests performed here** (no root in this environment — `dpkg -i` itself is executed by the CI container job):
+- `dpkg-deb -I/-c`: control, `Version: 1.3.0`, md5sums, executable maintainer scripts, `/usr/bin` symlink, Exec-patched desktop file — all present and correct.
+- `desktop-file-validate`: **PASS** for both the source and the packaged desktop file.
+- `dpkg-deb -x` (clean-install simulation: fresh tree, only the declared `Depends` present via the user-space sysroot) → **launcher works**, `--version` → `nor-browser 1.3.0`.
+- **Navigation smoke 5/5 PASS** from the packaged tree with screenshot evidence (`/tmp/pkg-smoke.png`), after fixing two real packaging defects the test exposed (§9).
+- The CI `linux` job adds the full lifecycle: `dpkg -i` → smoke → `dpkg -r` → binary gone **and** a seeded user-data file survives removal.
+
+## 6. Linux AppImage — implementation and tests
+
+`scripts/make_appimage.sh` reuses the same staging (root `usr/`), adds `AppRun` (LD_LIBRARY_PATH + exec), the desktop file, the icon/`.DirIcon`, then runs the official `appimagetool` (bundled `mksquashfs`).
+
+**Tests performed here:** built a real `NOR-Browser-1.3.0-x86_64.AppImage` (130 MB; an AppDir permission warning from the temp-dir mode was found and fixed with `chmod -R a+rX`); ran it via `--appimage-extract-and-run` (this sandbox has no FUSE; the runtime sets `$APPIMAGE` the same way in extract-and-run mode) → **navigation smoke 5/5 PASS** with screenshot evidence. The CI job repeats the same test in a container. Normal double-click FUSE mounting is standard AppImage runtime behavior and will be exercised on the first CI run + manual desktop test.
+
+## 7. Windows installer — implementation; honest test status
+
+- `packaging/windows/nor-browser.iss` (Inno Setup 6): fixed `AppId` (stable across versions ⇒ **in-place upgrades over the existing install**), 64-bit only, bundles the full windeployqt output **plus** `libcrypto-3-x64.dll`/`libssl-3-x64.dll`, Start-Menu shortcut + optional desktop shortcut + **uninstall entry**, `CloseApplications` for the running browser, license page, and a deliberately empty `[UninstallDelete]` + a Ready-page memo telling the user that `%LOCALAPPDATA%\NOR\nor-browser` is never touched.
+- The version resource is now **generated** from `nor-browser.rc.in`, so the EXE's file/product version is always the CMake version.
+- CI `windows` job: VS2022 + Qt 6.8.3 (win64_msvc2022_64) + OpenSSL (choco) → build (BuiltIn ad-block engine — the Rust backend stays a source-build option; shipping a Windows-Rust combination that has never been built or tested anywhere would violate the "no untested claims" rule) → **CTest** → `windeployqt` → `iscc /DNOR_VERSION=…`.
+
+**Test status — read before shipping:** this environment is Linux-only, so *nothing Windows has been executed here*: no local MSVC build, no windeployqt, no `iscc` run, no installer execution. The `.iss` was hand-reviewed against the Inno Setup 6 documentation and the known windeployqt output layout; the workflow is YAML-validated. The first GitHub Actions run on `windows-latest` plus one manual clean-install/upgrade/uninstall on Windows 10/11 is **required** before advertising Windows support anywhere.
+
+## 8. CI/CD — `.github/workflows/ci.yml`
+
+- **linux job** runs in an `ubuntu:22.04` container (glibc 2.35 — the Qt 6.8 reference platform ⇒ the packages also run on Debian 12, Ubuntu 22.04/24.04, PikaOS): apt toolchain + runtime deps → aqtinstall Qt 6.8.3 → Release build → **CTest** → `make_deb.sh` + `make_appimage.sh` → **real package lifecycle test** (`dpkg -i` → smoke under `xvfb-run` → `dpkg -r`, asserting user data survives) → AppImage smoke → artifacts.
+- **windows job** as in §7 → installer artifact.
+- **release job** (tag builds only, `needs: [linux, windows]`): asserts tag == CMake version == workflow version, normalizes the unified asset names, writes `SHA256SUMS`, creates a **DRAFT** GitHub release. Signing/publishing is the maintainer's step (§3). No secrets of any kind are used by the workflow.
+- Asset naming (exact strings the updater matches):
+  `NOR-Browser-Setup-<v>-x64.exe`, `nor-browser_<v>_amd64.deb`, `NOR-Browser-<v>-x86_64.AppImage`, `SHA256SUMS` (+ `SHA256SUMS.sig` after signing).
+
+## 9. Test evidence (all in this environment unless stated)
+
+| Verification | Result |
+|---|---|
+| Baseline before any edit (Release + CTest) | **162/162 targets, 13/13 tests** |
+| From-scratch Release build after the change (fresh directory, 175/175 targets) | clean build, zero errors |
+| Full suite after the change (Release, from-scratch tree) | **14/14 tests** (13 previous + `tst_updater`), no existing test deleted or weakened |
+| New `tst_updater` (24 test functions, offline: loopback mock HTTP + runtime-generated Ed25519 keys via the `openssl` CLI; **no private key material in the repo**; no real network host contacted) | **24/24 PASS** in Release **and 24/24 under ASan+UBSan** — SemVer, manifest parsing, signature valid/tampered/wrong-key, check flows (stable found / up-to-date / older / draft / prerelease flag / prerelease tag / missing signature / unreachable feed), download flows (verified happy path with byte-identical file + cleanup, tampered package, bad signature, digest mismatch, size mismatch), cancel-mid-download + restart, **destroy-mid-download** (P1-style lifetime regression), unsupported-channel refusal, AppImage replace-with-rollback (asserts new bytes + `.old` backup) |
+| ASan found and fixed a real defect during this task | `UpdaterService::cleanupTemp()` called `abort()` on the in-flight reply while `finished()` fired **synchronously**, nulling the `QPointer` the same frame still dereferenced → SEGV (address 0x0) in `cancel()` during download. Fixed by detaching the pointer before `abort()`; `cancelDuringDownload` + `destroyDuringDownload` pin the contract. This is exactly why the sanitizer run was not skipped. |
+| 18-mode smoke matrix (project runner, **from-scratch Release tree**, Xvfb) | **17/18 green, 123/124 checks** — navigation 5/5, private 4/4, language-switching 5/5 (the new menu action retranslates), downloads 4/4, network-blocking 15/15, privacy 7/7, fingerprint 23/23, tls 2/2, https 1/1, safe-browsing 12/12, top-sites 15/15, webgl2 2/2, translation 10/10, tabs 12/12, console 3/3, persist 1+2. The single red mode is `cosmetic-filtering` (built-in backend has no cosmetic support) — the documented pre-existing Rust-backend boundary, identical on the pre-change baseline |
+| DEB package | built (102–103 MB); structure `dpkg-deb -I/-c` verified; `desktop-file-validate` **PASS**; extraction-run `--version` **1.3.0**; **navigation smoke 5/5 PASS** from the installed tree with screenshot; SQLite/xcb defects found and fixed (below) |
+| AppImage | built (130 MB) via official appimagetool; `--appimage-extract-and-run` **navigation smoke 5/5 PASS** with screenshot |
+| Production signing keypair | round-trip verified: `openssl pkeyutl -verify` → **Signature Verified Successfully**; the browser's verification path itself is proven by `tst_updater` (same algorithm/format, ephemeral keys) |
+| Workflow YAML | `yaml.safe_load` parse OK; jobs/triggers/steps reviewed; first real run pending (§11) |
+
+Two real packaging defects the packaged-binary smoke exposed (and the reason a packaged run — not just build-tree tests — matters):
+1. the Qt xcb platform plugin needed `libQt6XcbQpa` and the platform plugins dragged unwanted private libs — fixed by trimming platforms to xcb/minimal/offscreen and adding the plugin closure walk;
+2. the **SQLite driver plugin was not bundled** (bookmarks/history/Safe Browsing databases dead in the package) — fixed; zero `QSQLITE driver not loaded` in the final packaged smoke logs.
+
+## 10. Scope discipline — what did NOT change
+
+- All P0/P1 fixes intact (verified by markers + full suite green); no AdBlock engine change; no settings/privacy behavior change; no new browsing features.
+- The only UI additions are the requested updater menu entry + dialog.
+- No git history rewritten; commits added on top of the P1 baseline (`git log` linear, task-scoped).
+- Private signing key material exists nowhere in the repository or the delivered source ZIP (`.gitignore` also blocks accidents).
+
+## 11. Remaining issues, limits and required next steps (nothing hidden)
+
+1. **Windows is untested** (§7): the Inno Setup EXE, the windeployqt bundle and the Windows updater flow must be proven by the first CI run plus a manual install/upgrade/uninstall on Windows 10/11. Until then, no Windows support should be claimed publicly.
+2. **The GitHub side has not been exercised end-to-end**: the repo `yassine552/N-R-Browser` has no releases yet, so the real feed URL has never been contacted by a released build. The updater logic itself is fully tested offline (mock feed + signatures). First release runbook: push → CI green → tag `v1.3.0` → draft release appears with assets + `SHA256SUMS` → download, `scripts/sign_release.sh`, upload `SHA256SUMS.sig`, publish → verify a v1.3.0 install finds and installs the update.
+3. **PikaOS is not directly tested**: the DEB should work on it (self-contained runtime, glibc ≥ 2.35 satisfied by PikaOS's Ubuntu base; `t64` alternations cover the package-rename churn), but the honest statement is *expected to work — tested only on Debian 13*. A manual install on PikaOS is the missing step. Same for Debian 12 / Ubuntu 22.04/24.04.
+4. **CI pipeline unproven**: the workflow is written and validated as far as possible offline; GitHub Actions specifics (runner quirks, choco package paths, action versions) may need the usual first-run adjustments.
+5. **Native Wayland is not shipped** (xcb/XWayland only — the universal path); AppImage FUSE mounting was not exercised in this FUSE-less sandbox (extract-and-run was).
+6. **Upstream Qt 6.8.3 vs previous sessions' 6.8.2** — same required 6.8 series; the whole suite was re-run on 6.8.3, so the tree is proven on the newer patch; future builds should pin 6.8.3 for release parity with these packages.
+7. **Package sizes** (~102 MB DEB, ~130 MB AppImage) are the price of shipping a private Qt runtime; trimming (dropping translations, stripped libs) is possible later but was out of scope. Related: the updater buffers the downloaded package in memory (capped at 1 GiB) before writing it to the temp file — fine for the ~100–260 MB real assets, but a stream-to-disk writer is a natural future improvement.
+8. The pre-existing `cosmetic-filtering` smoke boundary (Rust backend not present in this environment) is unchanged and still the only non-green smoke mode.
+9. The delivered `SHA256SUMS.sig` flow means releases are **blocked-by-design** until the maintainer signs — that is the intended fail-closed behavior, listed here so it is not mistaken for a bug.
+
+## 12. File inventory
+
+**New:** `src/updater/` (`SemVer.{h,cpp}`, `Ed25519Verifier.{h,cpp}`, `ReleaseSigningKey.h`, `UpdaterService.{h,cpp}`, `CMakeLists.txt`), `src/ui/UpdateDialog.{h,cpp}`, `tests/tst_updater.cpp`, `packaging/windows/nor-browser.iss`, `packaging/windows/nor-browser.rc.in`, `packaging/linux/nor-browser.appdata.xml`, `scripts/stage_linux_runtime.sh`, `scripts/make_deb.sh`, `scripts/make_appimage.sh`, `scripts/sign_release.sh`, `scripts/generate_signing_key.sh`, `.github/workflows/ci.yml`, `INSTALLER_UPDATE_REPORT.md` (this file).
+
+**Modified:** `CMakeLists.txt` (version 1.3.0 + unified-version vars + updater module), `src/app/CMakeLists.txt` (generated rc), `src/ui/CMakeLists.txt` (dialog + nor-updater link), `tests/CMakeLists.txt` (tst_updater), `src/app/BrowserWindow.{h,cpp}` (menu action + dialog + retranslate), `translations/nor-browser_{en,ar,fr}.ts`, `scripts/make_release.py` (new required-file list), `docs/BUILD.md`, `docs/WINDOWS_BUILD.md`, `.gitignore`.
+
+**Removed:** `packaging/windows/nor-browser.rc` (replaced by the generated `.rc.in`).
+
+---
+
+*SPDX-License-Identifier: GPL-3.0-or-later · SPDX-FileCopyrightText: 2026 The NØR Browser authors*

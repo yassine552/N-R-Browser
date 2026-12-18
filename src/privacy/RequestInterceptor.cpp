@@ -5,14 +5,17 @@
 #include <adblock/AdBlockClient.h>
 #include <core/AppConfig.h>
 #include <adblock/FilterRule.h>
+#include <safebrowsing/SafeBrowsingEngine.h>
 
 using namespace std::chrono_literals;
 
 RequestInterceptor::RequestInterceptor(AppConfig &config, AdBlockClient &client,
+                                       SafeBrowsing::SafeBrowsingEngine *safeBrowsing,
                                        QObject *parent)
     : QWebEngineUrlRequestInterceptor(parent)
     , m_config(config)
     , m_client(client)
+    , m_safeBrowsing(safeBrowsing)
 {
     refreshPolicy();
 }
@@ -217,6 +220,45 @@ void RequestInterceptor::interceptRequest(QWebEngineUrlRequestInfo &info)
         if (fpScheme == QLatin1String("http") || fpScheme == QLatin1String("https")
             || fpScheme == QLatin1String("nor")) {
             info.block(true);
+            return;
+        }
+    }
+
+    // --- Safe Browsing (website-category blocking) -------------------------
+    // Defense in depth next to the navigation gate in WebPage (which shows
+    // the branded blocked page): every request to a blocked host is
+    // stopped here as well, so subframes, speculative prefetches, XHR,
+    // WebSockets and any other subresource never reach the host — a
+    // blocked site receives zero network traffic from NØR, even when the
+    // friendly page is NOT shown (e.g. an <iframe> on an allowed page:
+    // the frame simply stays empty).
+    //
+    // Main-frame navigations are NOT hard-blocked here: WebPage's
+    // navigation gate already refuses them with the branded page, and a
+    // blocked request would render a blank engine error page instead.
+    // For the rare paths that skip acceptNavigationRequest the request is
+    // REDIRECTED to the internal blocked page, keeping the UX identical.
+    // (The two paths are mutually exclusive per navigation: if the gate
+    // refuses first, no network request is ever issued.)
+    if (m_safeBrowsing) {
+        const SafeBrowsing::Decision sbDecision = m_safeBrowsing->evaluate(requestUrl);
+        if (sbDecision.blocked) {
+            using RT = QWebEngineUrlRequestInfo::ResourceType;
+            const bool isMainFrameRequest = info.resourceType() == RT::ResourceTypeMainFrame
+                || info.resourceType() == RT::ResourceTypeNavigationPreloadMainFrame;
+            if (isMainFrameRequest) {
+                // Friendly page (covers preloads/service-worker paths that
+                // bypass acceptNavigationRequest; counted once here).
+                const QString host = requestUrl.host().toLower();
+                m_safeBrowsing->noteBlocked(sbDecision.category);
+                info.redirect(SafeBrowsing::SafeBrowsingEngine::blockedPageUrl(
+                    host, sbDecision.category));
+            } else {
+                // Everything else (subframes, prefetches, subresources):
+                // hard block, no network I/O, the frame stays empty.
+                m_safeBrowsing->noteBlocked(sbDecision.category);
+                info.block(true);
+            }
             return;
         }
     }

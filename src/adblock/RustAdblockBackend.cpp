@@ -50,10 +50,17 @@ void RustAdblockBackend::addList(const QString &listText)
     // rule count is known (that decides whether per-rule debug info is
     // affordable).
     m_pendingLists.append(listText);
-    // Line-based statistics in the same spirit as the built-in backend:
-    // lines that are neither comments nor metadata are "offered"; "@@"
-    // lines are exceptions; cosmetic ("##") lines belong to the engine
-    // but are not network rules.
+    countListLocked(listText);
+}
+
+// Shared offered-rule counting (caller holds the write lock): lines that
+// are neither comments nor metadata are "offered"; "@@" lines are
+// exceptions; cosmetic ("##") lines belong to the engine but are not
+// network rules. Split out of addList() so the statistics-only path
+// (addListStats, engine-cache hit) counts with EXACTLY the same
+// semantics — the two must never drift apart.
+void RustAdblockBackend::countListLocked(const QString &listText)
+{
     const QStringList lines = listText.split(QLatin1Char('\n'));
     for (QString rawLine : lines) {
         rawLine = rawLine.trimmed();
@@ -67,6 +74,19 @@ void RustAdblockBackend::addList(const QString &listText)
         else
             ++m_offeredBlocking;
     }
+}
+
+void RustAdblockBackend::addListStats(const QString &listText)
+{
+    // Engine-cache hit path (FilterListManager::loadEngineCacheIfValid →
+    // AdBlockClient::ingestStatsOnly): restore the offered-rule counts
+    // from the list texts. Deliberately does NOT append to m_pendingLists
+    // and does NOT call any FFI entry point: the deserialized engine must
+    // stay untouched, and a buffered text could otherwise make a later
+    // build() rebuild (and replace) the restored engine from these
+    // statistics-only inputs.
+    QWriteLocker locker(&m_lock);
+    countListLocked(listText);
 }
 
 void RustAdblockBackend::build()

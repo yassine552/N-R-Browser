@@ -23,10 +23,11 @@ inline bool isNewTabUrl(const QUrl &url)
     return url.scheme() == QLatin1String("nor") && url.host() == QLatin1String("newtab");
 }
 
-// Serves the custom "nor://newtab" page, "nor://favicon/<host>" icons and
-// "nor://background/<id>" New-Tab wallpapers. The HTML is regenerated on
-// every request, so language switching, RTL layout, the Top-Sites list and
-// the background customization are always current after the page reloads.
+// Serves the custom "nor://newtab" page, "nor://blocked" (Safe Browsing
+// interstitial), "nor://favicon/<host>" icons and "nor://background/<id>"
+// New-Tab wallpapers. The HTML is regenerated on every request, so
+// language switching, RTL layout, the Top-Sites list and the background
+// customization are always current after the page reloads.
 //
 // The page is self-contained (no remote subresource ever loads): the
 // search engine, the Top Sites, the cached favicons, the customization

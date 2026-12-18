@@ -65,6 +65,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
+    def _send_text(self, body: str, code: int = 200):
+        payload = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/hello":
@@ -539,6 +548,63 @@ class Handler(BaseHTTPRequestHandler):
                 'the viewport. <a href="/hello">a link</a></div>'
                 '<div id="marker"></div>'
                 "</body></html>")
+        elif path == "/sb-links":
+            # Safe Browsing E2E fixture: navigations to a RESERVED example
+            # domain (blocked.example.org is IANA-reserved and never
+            # resolves) exercising every blocked path: direct link, a
+            # 30x redirect, target=_blank popup and an embedded iframe.
+            self._send(
+                "<html><head><title>NOR Smoke SB links</title></head><body>"
+                '<h1>Safe Browsing link fixture</h1>'
+                '<p><a id="direct" href="http://blocked.example.org/page">direct</a></p>'
+                '<p><a id="redir" href="/sb-redirect">redirect</a></p>'
+                '<p><a id="popup" href="http://blocked.example.org/popup" target="_blank">popup</a></p>'
+                '<p><a id="frame" href="/sb-iframe">frame</a></p>'
+                '<p><a id="allowed" href="/hello">allowed page</a></p>'
+                "</body></html>")
+        elif path == "/sb-redirect":
+            # 30x redirect onto a Safe-Browsing-blocked host.
+            self.send_response(302)
+            self.send_header("Location", "http://blocked.example.org/redirected")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif path == "/sb-iframe":
+            # Allowed page embedding a blocked iframe: the frame must be
+            # hard-blocked at the request level while the page itself loads.
+            self._send(
+                "<html><head><title>NOR Smoke SB iframe</title></head><body>"
+                "<h1>Parent page (allowed)</h1>"
+                '<iframe id="frame" src="http://blocked.example.org/embed" '
+                'width="300" height="120"></iframe>'
+                "</body></html>")
+        elif path == "/sb-adult":
+            # Plain-domain category list (adult_content), plausible for the
+            # updater (>= 256 bytes, >= 25 parseable domains, plain format).
+            lines = ["# NOR test list: adult_content", ""]
+            lines += [f"adult-{i}.sb-test.example" for i in range(60)]
+            self._send_text("\n".join(lines))
+        elif path == "/sb-gambling":
+            # hosts-format category list (gambling).
+            lines = ["# NOR test list: gambling", ""]
+            lines += [f"0.0.0.0 gamble-{i}.sb-test.example" for i in range(60)]
+            self._send_text("\n".join(lines))
+        elif path == "/sb-corrupt":
+            # Not a domain list at all: an HTML error page the updater must
+            # refuse to commit (fail-safe: the previous DB stays in use).
+            self._send(
+                "<html><head><title>Gateway error</title></head>"
+                "<body><h1>503 Upstream unavailable</h1></body></html>",
+                code=200)
+        elif path == "/sb-junky":
+            # CPU-01 shape: plausible-looking (>= 256 bytes, every line
+            # domain-like) with enough candidate lines to pass the cheap
+            # GUI-thread gates, but too few VALID domains (whole-suffix
+            # entries are rejected by normalizeHost) - the worker-side
+            # authoritative parse must reject the whole list.
+            lines = ["# NOR test list: junky (worker-rejected)"]
+            lines += [f"junky-{i}.sb-test.example" for i in range(5)]
+            lines += [".co.uk" for _ in range(40)]
+            self._send_text("\n".join(lines))
         else:
             self._send("<html><head><title>NOR Smoke 404</title></head>"
                        "<body><h1>Not found</h1></body></html>", code=404)

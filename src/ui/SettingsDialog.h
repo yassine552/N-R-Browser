@@ -112,6 +112,21 @@ private slots:
     void addAllowlistHost();
     void removeAllowlistHost();
 
+    // ---- Privacy: Safe Browsing (website-category blocking) ----
+    void toggleSafeBrowsing(bool on);
+    void toggleSbAdult(bool on);
+    void toggleSbGambling(bool on);
+    void toggleSbSportsBetting(bool on);
+    void toggleSbAutoUpdate(bool on);
+    void sbUpdateNow();
+    void addSbCustomHost();
+    void removeSbCustomHost();
+    void addSbWhitelistHost();
+    void removeSbWhitelistHost();
+    void exportSbLists();
+    void importSbLists();
+    void resetSbStats();
+
     // ---- Privacy: cookies / signals ----
     void toggleBlock3pCookies(bool on);
     void toggleSessionOnlyCookies(bool on);
@@ -173,6 +188,7 @@ private:
     QWidget *buildPageAbout();
     void loadValues();
     void refreshPrivacyStats();
+    void refreshSafeBrowsingInfo();
     void refreshPermissions();
     void refreshPerformanceInfo();
     void refreshAboutInfo();
@@ -326,6 +342,30 @@ private:
     QPushButton *m_allowAddButton = nullptr;
     QPushButton *m_allowRemoveButton = nullptr;
 
+    // Privacy: Safe Browsing (website-category blocking).
+    QGroupBox *m_sbGroup = nullptr;
+    QCheckBox *m_sbEnabledCheck = nullptr;
+    QCheckBox *m_sbAdultCheck = nullptr;
+    QCheckBox *m_sbGamblingCheck = nullptr;
+    QCheckBox *m_sbSportsBettingCheck = nullptr;
+    QCheckBox *m_sbAutoUpdateCheck = nullptr;
+    QPushButton *m_sbUpdateNowButton = nullptr;
+    QLabel *m_sbStatusLabel = nullptr;
+    QListWidget *m_sbCustomWidget = nullptr;
+    QLineEdit *m_sbCustomEdit = nullptr;
+    QPushButton *m_sbCustomAddButton = nullptr;
+    QPushButton *m_sbCustomRemoveButton = nullptr;
+    QPushButton *m_sbImportButton = nullptr;
+    QPushButton *m_sbExportButton = nullptr;
+    QLabel *m_sbCustomLabel = nullptr;
+    QListWidget *m_sbWhitelistWidget = nullptr;
+    QLineEdit *m_sbWhitelistEdit = nullptr;
+    QPushButton *m_sbWhitelistAddButton = nullptr;
+    QPushButton *m_sbWhitelistRemoveButton = nullptr;
+    QLabel *m_sbWhitelistLabel = nullptr;
+    QLabel *m_sbStatsLabel = nullptr;
+    QPushButton *m_sbResetStatsButton = nullptr;
+
     // Privacy: cookies & signals.
     QCheckBox *m_3pCookiesCheck = nullptr;
     QCheckBox *m_sessionCookiesCheck = nullptr;
@@ -393,4 +433,8 @@ private:
     QGroupBox *m_permSitesGroup = nullptr;
 
     bool m_loading = true;
+    // NAV-01: the BuiltIn-engine "remote lists inactive" notice is shown
+    // at most once per dialog session (see the updateFinished hookup in
+    // the constructor).
+    bool m_remoteListsNoticeShown = false;
 };

@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QUrl>
 #include <QVector>
@@ -47,7 +48,14 @@ private:
     void setState(DownloadState s);
     void bindProgressSignals();
 
-    QWebEngineDownloadRequest *m_request = nullptr; // owned by the profile
+    // MEM-03 hygiene (audit §3): the request is owned by the profile and
+    // goes stale after terminal states / profile teardown. The audit
+    // verified no defect today (cancel() is state-gated and the terminal
+    // state always arrives before destruction), but a QPointer makes
+    // the stale window a safe no-op instead of a latent dangling path:
+    // cancel() null-checks first, so "request already destroyed" can
+    // never become a dereference.
+    QPointer<QWebEngineDownloadRequest> m_request;
     QUrl m_url;
     QString m_fileName;
     QString m_directory;

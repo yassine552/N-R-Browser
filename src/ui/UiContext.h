@@ -16,6 +16,10 @@ class LanguageManager;
 class SearchEngines;
 class TopSitesStore;
 class TranslationService;
+namespace SafeBrowsing {
+class DomainListManager;
+class SafeBrowsingEngine;
+}
 
 /*
  * UiContext: the service bundle UI components receive (constructor
@@ -48,6 +52,8 @@ struct UiContext
     AdBlockClient *adBlock = nullptr;
     FilterListManager *filterLists = nullptr;
     TranslationService *translations = nullptr;
+    SafeBrowsing::DomainListManager *safeBrowsingLists = nullptr;
+    SafeBrowsing::SafeBrowsingEngine *safeBrowsing = nullptr;
 
     QString engineUserAgent;
 };

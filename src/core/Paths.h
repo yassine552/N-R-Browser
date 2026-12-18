@@ -16,6 +16,10 @@ public:
     static QString webEngineDir();
     // User-supplied filter lists directory.
     static QString filterListsDir();
+    // Safe Browsing state directory (category-list database).
+    static QString safeBrowsingDir();
+    // Safe Browsing SQLite database (inside safeBrowsingDir()).
+    static QString safeBrowsingDbPath();
     static QString bookmarksDbPath();
     static QString historyDbPath();
     // Top-Sites user state (pins/removals) and the local favicon cache.

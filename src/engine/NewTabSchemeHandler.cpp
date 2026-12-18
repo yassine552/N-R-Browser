@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The NØR Browser authors
 #include <engine/NewTabSchemeHandler.h>
 
+#include <engine/BlockedPageHandler.h>
 #include <core/AppConfig.h>
 #include <core/BackgroundStore.h>
 #include <data/FaviconStore.h>
@@ -743,6 +744,29 @@ QString NewTabSchemeHandler::buildHtml() const
 void NewTabSchemeHandler::requestStarted(QWebEngineUrlRequestJob *job)
 {
     const QUrl url = job->requestUrl();
+    // Safe Browsing blocked page (nor://blocked?d=<host>&c=<category>):
+    // same registered handler, dispatched by host — a second
+    // installUrlSchemeHandler for the same scheme would race the new-tab
+    // handler, so the blocked page is served here instead (the proven
+    // favicon/background pattern).
+    if (url.host() == QLatin1String("blocked")) {
+        // Command URLs are executed by WebPage::acceptNavigationRequest;
+        // reaching the handler means a page tried to smuggle one in as a
+        // document or subresource — refuse.
+        if (url.path().startsWith(QLatin1String("/action/"))) {
+            job->fail(QWebEngineUrlRequestJob::RequestDenied);
+            return;
+        }
+        if (job->requestMethod() != QByteArrayLiteral("GET")) {
+            job->fail(QWebEngineUrlRequestJob::RequestDenied);
+            return;
+        }
+        auto *buffer = new QBuffer(job);
+        buffer->setData(
+            BlockedPageHandler::pageHtml(url, m_config).toUtf8());
+        job->reply(QByteArrayLiteral("text/html; charset=utf-8"), buffer);
+        return;
+    }
     if (url.host() == QLatin1String("newtab")) {
         // Command URLs (nor://newtab/action/...) are handled and blocked by
         // WebPage::acceptNavigationRequest; reaching this handler means a

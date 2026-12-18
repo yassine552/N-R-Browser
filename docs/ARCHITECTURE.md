@@ -86,10 +86,11 @@ is on the include path.
 | Application Core | `src/core` | `nor-core` | Foundation services with no engine/UI coupling: typed settings facade, filesystem paths, UI language, search engines, LibreTranslate client, new-tab backgrounds, early Chromium flag policy | `AppConfig`, `Paths`, `LanguageManager`, `SearchEngines`, `TranslationService`, `BackgroundStore`, `ChromiumFlags` |
 | Database / Storage | `src/data` | `nor-data` | SQLite-backed local stores (the “database” layer) | `HistoryStore`, `BookmarkStore`, `TopSitesStore`, `FaviconStore` |
 | Ad Blocking | `src/adblock` | `nor-adblock` | The complete ad-blocking domain: backend abstraction, built-in C++ engine, Rust FFI wrapper, list management/downloads, engine cache. **The only module that touches the Rust C ABI.** | `AdblockBackend`, `AdBlockClient`, `RustAdblockBackend`, `BuiltInAdblockBackend`, `FilterRule`, `PrivacyFilter`, `FilterListManager` |
+| Safe Browsing | `src/safebrowsing` | `nor-safebrowsing` | Website-category blocking domain: compact immutable domain→category index, IDN-safe normalization and subdomain-safe matching, SQLite category database with async HTTPS list updates and worker-thread index builds, thread-safe policy/decision facade. No WebEngine dependency (headlessly testable). | `DomainSet`, `DomainCategoryMatcher`, `DomainListManager`, `SafeBrowsingEngine` |
 | Privacy & Security | `src/privacy` | `nor-privacy` | WebEngine-coupled privacy enforcement: request interception (DNT/GPC/Data-Saver/engine calls) and fingerprint shielding scripts | `RequestInterceptor`, `FingerprintShield` |
 | Downloads | `src/downloads` | `nor-downloads` | WebEngine download lifecycle: progress, unique names, open-after-download | `DownloadManager` |
 | UI Components & Themes | `src/ui` | `nor-ui` | All engine-independent widgets and services: design tokens/theme, translucency, icon provider, dialogs, translation bar, address-bar suggestions. **No dependency on the window/page layer.** | `Theme`, `Translucency`, `IconProvider`, `SettingsDialog`, `HistoryDialog`, `BookmarksDialog`, `DownloadsDialog`, `ClearDataDialog`, `TranslationBar`, `SelectionTranslationPopup`, `AddressBarSuggestions` |
-| Browser Engine | `src/engine` | `nor-engine` | WebEngine glue below the window: profile ownership/hardening, the `nor://` scheme handler, full-page translation | `ProfileManager`, `NewTabSchemeHandler`, `PageTranslator` |
+| Browser Engine | `src/engine` | `nor-engine` | WebEngine glue below the window: profile ownership/hardening, the `nor://` scheme handler (New Tab + the Safe Browsing `nor://blocked` interstitial), full-page translation | `ProfileManager`, `NewTabSchemeHandler`, `BlockedPageHandler`, `PageTranslator` |
 | Application (chrome) | `src/app` | `nor-browser` (exe) | Composition root and browser chrome: application orchestration, main window, pages, views, tab management, navigation (address bar, find bar), the `--smoke*` E2E harness | `BrowserApplication`, `BrowserWindow`, `WebPage`, `WebView`, `TabWidget`, `AddressBar`, `FindBar` |
 
 Conceptual domains from the feature list map onto this structure as
@@ -158,14 +159,22 @@ follows (documented in `docs/MODULES.md` in detail):
   synchronous there.
 - **Qt WebEngine IO thread** calls
   `RequestInterceptor::interceptRequest()` and (through the interceptor)
-  `AdBlockClient::decide()`. These paths read **snapshotted policy**
+  `AdBlockClient::decide()` and `SafeBrowsing::SafeBrowsingEngine::evaluate()`.
+  These paths read **snapshotted policy**
   published under a mutex (`refreshConfigCache()` / `refreshPolicy()`),
   never `QSettings`. Statistics use dedicated mutexes; the backend
   pointer is swapped behind a `QReadWriteLock`.
+- **Safe Browsing worker thread** (the codebase's first private worker
+  `QThread`): every SQLite open/commit and every category-index build
+  for `DomainListManager` runs there, reached only through queued
+  calls; the finished immutable index crosses back as ONE refcounted
+  `QSharedPointer` (single refcount group — the raw-pointer
+  re-wrapping double-free trap is avoided by design). Downloads stay
+  asynchronous on the GUI thread.
 - **Network** is asynchronous (`QNetworkAccessManager`); replies are
   processed on the GUI thread.
-- Nothing blocks the GUI thread; there are no worker `QThread`s to
-  manage. This model is preserved unchanged by the refactoring.
+- Nothing blocks the GUI thread. The one worker `QThread` is owned by
+  `DomainListManager` and joined (quit + wait) in its destructor.
 
 ---
 
@@ -178,6 +187,11 @@ deletion order required for WebEngine safety:
    translation bars and popups parented to them),
 2. `ProfileManager` (which deletes profiles; interceptors and scheme
    handlers are QObject-children of their profile and die with it),
+2b. the Safe Browsing services (`SafeBrowsingEngine` then
+   `DomainListManager`): the engine's destructor persists pending
+   statistics through `AppConfig`, so both must die while `AppConfig`
+   is still alive — explicitly, before the QObject-children cascade
+   below (which would free `AppConfig` first, registration order),
 3. remaining services as plain QObject children of the application.
 
 The private (off-the-record) profile is destroyed via `deleteLater()`
@@ -199,13 +213,14 @@ refactoring:
   disable the Chromium sandbox because containers lack user namespaces.
 - **E2E smoke suite** (`tests/scripts/run_smoke_tests.sh`): starts the
   deterministic local test server and a virtual display and drives the
-  real browser through 19 `--smoke*` modes (navigation, private
+  real browser through the `--smoke*` modes (navigation, private
   browsing, language switching, downloads, cosmetic filtering, network
   blocking with real EasyList/EasyPrivacy, privacy hardening,
   fingerprint shield, TLS rejection, real HTTPS, Top Sites, WebGL2
   reduction, translation, chrome matrix, New Tab matrix, showcase, and
   — added with the v1.2 completion work — tab management, the
-  JavaScript console contract, and restart persistence). The
+  JavaScript console contract, and restart persistence; v1.3 adds the
+  Safe Browsing enforcement matrix). The
   implementation lives in `src/app/BrowserApplicationSmoke.cpp`.
 
 Regression gates used during the refactoring (measured on the pristine

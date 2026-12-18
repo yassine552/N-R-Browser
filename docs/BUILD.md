@@ -104,12 +104,194 @@ run manually — see `main.cpp --help`.
 
 ## Packaging
 
+### Source archive
+
 ```bash
 python3 scripts/make_release.py         # → release/NOR-Browser-source.zip
 ```
 
 Includes the full source tree plus smoke-test screenshots as evidence;
-excludes build outputs, `release/` and `.git`.
+excludes build outputs, `dist/`, `release/` and `.git`.
+
+### Linux DEB / AppImage (v1.3)
+
+The official Linux packages are self-contained: the browser ships with
+its own Qt 6.8+ + WebEngine + ICU + OpenSSL runtime under `/opt/nor-browser`
+(DEB) or inside the AppImage, so a single build serves Debian 12/13,
+Ubuntu 22.04/24.04 and PikaOS regardless of the distro's Qt version.
+
+#### The DEB packaging system — `scripts/build_deb.sh` (v1.3, canonical)
+
+```bash
+./scripts/build_deb.sh                    # version from CMakeLists.txt
+./scripts/build_deb.sh --version 1.3.0    # explicit version
+./scripts/build_deb.sh --check            # verify an existing DEB
+./scripts/build_deb.sh --clean            # remove build/ dist/ only
+./scripts/build_deb.sh --help             # all options
+```
+
+Result: `dist/nor-browser_<version>_<arch>.deb` plus a full runtime
+report at `dist/nor-browser-runtime-report.txt` (Qt discovery paths, ICU
+mode, every library with bundled/system decision and reason, and the
+computed Depends).
+
+The pipeline: tool preflight → **Qt layout discovery** → CMake/Ninja
+Release build → **SONAME-classified dependency closure staging** → DEB
+metadata with `Depends` computed from the staged ELF files → verification
+battery → `dist/`.
+
+Requirements (beyond the build requirements in §Requirements): `dpkg`,
+`dpkg-deb`, `readelf`, `ldd`, `awk`, `dpkg -S`-capable distro (Debian,
+Ubuntu, PikaOS…). `cmake`/`ninja` are only required when a (re)build is
+actually due; an up-to-date `build/nor-browser` is reused instead of
+recompiling. No sudo, no installs, no user-data access.
+
+**Qt layout discovery.** All Qt paths come from `qmake -query`, never
+from hardcoded guesses, so both layouts work:
+
+| Piece | aqtinstall (`--qt-prefix <prefix>`) | distro packages (default) |
+|---|---|---|
+| QtWebEngineProcess | `<prefix>/libexec/QtWebEngineProcess` | `/usr/lib/qt6/libexec/QtWebEngineProcess` |
+| WebEngine resources | `<prefix>/resources` | `/usr/share/qt6/resources` |
+| translations / locales | `<prefix>/translations[/qtwebengine_locales]` | `/usr/share/qt6/translations[/qtwebengine_locales]` |
+| plugins | `<prefix>/plugins` | `/usr/lib/x86_64-linux-gnu/qt6/plugins` |
+
+On Debian/PikaOS the needed runtime pieces come from
+`libqt6webenginecore6-bin` (the process), `libqt6webengine6-data`
+(resources + locales) and `libqt6webenginecore6` (the library, which
+links the system ICU — e.g. `libicu78` in Debian sid). When a piece is
+missing the build stops with the exact file and the paths probed.
+
+**Library classification (closure).** The transitive `NEEDED` closure
+is walked from the app binary, `QtWebEngineProcess` AND every staged
+plugin, recursively; each SONAME is classified by name:
+
+- `libQt6*.so*`, `libicu*.so*`, `libcrypto.so.*`, `libssl.so.*` →
+  bundled into `/opt/nor-browser/lib` (the self-contained runtime);
+- everything else (libc, X11/GL/EGL/wayland/ALSA, `libstdc++`…) → left
+  on the target system and turned into `Depends:` via `dpkg -S`, with
+  `libasound2 | libasound2t64`-style alternations for the Debian 13
+  `t64` renames plus the xcb stack supplements.
+
+`dpkg -S` answers for diverted files BEGIN with informational
+`diversion by … from/to:` notice lines; the owner extraction parses the
+whole output, skips those notices, strips multiarch qualifiers
+(`libxcb1:amd64` → `libxcb1`) and accepts only syntactically valid
+Debian package names — an invalid token is a hard build error, never a
+dependency. Before the real build, the generated `DEBIAN/control` is
+also syntax-checked by dpkg-deb itself on a tiny scratch package, so
+a malformed `Depends:` fails fast with the offending file preserved.
+
+Bundling the GPU/X11 stack would break other machines — the old
+"everything under $QT_PREFIX" test silently bundled those when Qt was
+`/usr`; classification is by SONAME now, and the walk refuses to produce
+a package with unresolved or foreign-path dependencies.
+
+**WebEngine staging rules.** The whole resources directory is staged and
+verified byte-for-byte against the installed Qt (`diff -r`); `icudtl.dat`
+is only bundled when the installed Qt ships it (aqt kits do; distro Qt
+links system ICU instead, and the actual ELF NEEDED entries of
+`libQt6WebEngineCore` are checked to tell the two apart); both `bin/`
+and `libexec/` carry a `qt.conf` so the process itself resolves the
+bundle; required plugins (xcb, tls/openssl, sqlite) are hard
+requirements — a missing one fails the build instead of shipping a
+broken package. The UI's SVG icons are NOT a plugin dependency: every
+icon is rendered in-process through `QSvgRenderer` (the
+`libQt6Svg.so.6` library, CMake `Qt6 Svg` component), and that LIBRARY
+is the hard requirement. The two "libqsvg" PLUGINS are deliberately
+not staged — `imageformats/libqsvg.so` (Debian package
+`qt6-svg-plugins`) is the QImageReader image-format plugin and
+`iconengines/libqsvgicon.so` is the `QIcon(path.svg)` engine; the
+browser uses neither, and the old scripts' demand for the nonexistent
+file `iconengines/libqsvg.so` was a plugin-kind mix-up — the filename
+belongs to no Qt distribution. A plugin-kind guard now rejects any
+known plugin found outside its own group directory, both at staging
+time and inside `--check` (which re-runs the whole acceptance battery —
+metadata, contents, symlink targets, ELF resolve-invariant inside the
+package, build-path leak scans — without rebuilding).
+
+**DEB layout.**
+
+```
+/opt/nor-browser/{bin,nor-browser + nor-browser.bin + qt.conf,
+                  libexec/QtWebEngineProcess + qt.conf,
+                  lib/, plugins/, resources/, translations/}
+/usr/bin/nor-browser -> /opt/nor-browser/bin/nor-browser
+/usr/share/{applications,metainfo,icons,doc/nor-browser}
+```
+
+User data stays in `~/.local/share/NOR/nor-browser` — install, upgrade
+and removal never touch it.
+
+**Self-containment limits (honesty statement).** Bundled: Qt (incl.
+WebEngine), ICU, OpenSSL, WebEngine resources/locales/v8 snapshot.
+Declared via Depends, NOT bundled: libc/glibc, libstdc++, libgcc, the
+X11/GLX/EGL/wayland/ALSA/fontconfig stacks and other driver-facing
+libraries — bundling those breaks hardware acceleration and distro
+updates. On very unusual targets (non-X11 kiosks etc.) verify with
+`--check` and the runtime report.
+
+#### AppImage and the legacy entry points
+
+```bash
+scripts/make_deb.sh      <build-dir> <qt-prefix> <version> <out.deb>
+scripts/make_appimage.sh  <build-dir> <qt-prefix> <version> <out.AppImage> <appimagetool>
+# both reuse scripts/stage_linux_runtime.sh — a compatibility wrapper
+# with the same signature that now runs the SAME discovery + closure
+# libraries as build_deb.sh (scripts/lib/), so it also works against
+# the distro Qt. build_deb.sh is the canonical, verified DEB path.
+```
+
+CI (`.github/workflows/ci.yml`) builds both packages in an
+`ubuntu:22.04` container (aqt Qt) and runs a real
+`dpkg -i → smoke → dpkg -r` lifecycle test (user data must survive
+removal).
+
+#### Diagnosing Qt WebEngine path problems
+
+- `ERROR: QtWebEngineProcess not found` → install
+  `libqt6webenginecore6-bin` (Debian/PikaOS) or a full aqt kit; the
+  message lists every path probed.
+- `Could not find QtWebEngineProcess` at RUNTIME → the launcher sets
+  `LD_LIBRARY_PATH`; `qt.conf` must sit next to BOTH `nor-browser.bin`
+  and `QtWebEngineProcess` (both are verified by `--check`). Inspect
+  with `QT_DEBUG_PLUGINS=1 /opt/nor-browser/bin/nor-browser` and
+  `strace -f -e openat /opt/nor-browser/libexec/QtWebEngineProcess`.
+- Blank pages / missing .pak → compare
+  `dist/nor-browser-runtime-report.txt` ("Resources" section) with the
+  installed Qt resources dir; the staging step `diff -r`-verifies them.
+- A different-system machine failing where the build host worked →
+  look at the report's "system library map": those libs must come from
+  the target's packages (see the Depends list).
+
+#### Adding another distro
+
+The package is distro-agnostic by construction (discovery + SONAME
+classification + t64 alternations). For a genuinely new family: build
+on that distro, run `./scripts/build_deb.sh --check`, extend
+`nor_t64_normalize` in `scripts/lib/deb_common.sh` only if its package
+renames need an alternation, and add a `dpkg -i → run → dpkg -r`
+lifecycle test like the CI one.
+
+#### Testing the packaging system itself
+
+```bash
+bash scripts/tests/test_build_deb_system.sh   # 100+ checks, no Qt needed
+```
+
+It builds a synthetic Debian-layout Qt fixture out of real ELF stubs
+compiled on the fly (fake `qmake6`, `QtWebEngineProcess`, plugins,
+resources — all under a path WITH A SPACE) and exercises the real
+discovery, closure, DEB metadata, `--check` and failure paths against
+the real `dpkg`/`dpkg-deb`. It does NOT build the real browser — that
+still needs Qt + CMake (§Requirements).
+
+### Release signing
+
+Releases are signed **outside** GitHub by the maintainer:
+`scripts/sign_release.sh` (see the header of that script and
+`INSTALLER_UPDATE_REPORT.md` §3). Key rotation:
+`scripts/generate_signing_key.sh <dir-outside-repo>`.
 
 ## Troubleshooting
 
@@ -117,6 +299,7 @@ excludes build outputs, `release/` and `.git`.
 - **`NOR_ADBLOCK_BACKEND=Rust was requested but no cargo toolchain`** — install rustup and export `NOR_CARGO`, or build with `-DNOR_ADBLOCK_BACKEND=BuiltIn`.
 - **WebEngine tests fail in a container** — ensure `QTWEBENGINE_DISABLE_SANDBOX=1` is set (CTest sets it automatically) and that the XDG env vars in the test properties point into the build tree.
 - **Headless GL errors under offscreen** — the smoke suite intentionally uses Xvfb (software-GLX via Mesa) instead of the offscreen platform; run it through the script.
+- **DEB packaging / WebEngine path errors** — see §"Linux DEB / AppImage → Diagnosing Qt WebEngine path problems" (`build_deb.sh --check`, the runtime report, `QT_DEBUG_PLUGINS`).
 - **Windows builds** — see `docs/WINDOWS_BUILD.md` (MSVC or MinGW, `qt_add_translations` uses the same LinguistTools).
 
 ---

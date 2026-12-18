@@ -130,10 +130,22 @@ bool FilterListManager::isPlausibleFilterList(const QByteArray &raw)
 
 void FilterListManager::initialize()
 {
-    if (!loadEngineCacheIfValid()) {
-        m_client.reload();
-        saveEngineCache();
+    if (loadEngineCacheIfValid()) {
+        // Cache hit: the engine was deserialized and the lists were NOT
+        // re-parsed, so reload() — the place where the client's policy
+        // snapshot is normally refreshed — never ran. Snapshot the
+        // ad-block toggle and the site allowlist now so decide() honors
+        // them from the very first request after startup (the snapshot
+        // would otherwise keep its constructor defaults: enabled, empty
+        // allowlist). The BuiltIn path never gets here: its capability
+        // probe fails at the top of loadEngineCacheIfValid() and falls
+        // through to reload() + saveEngineCache() below, exactly as
+        // before.
+        m_client.refreshConfigCache();
+        return;
     }
+    m_client.reload();
+    saveEngineCache();
 }
 
 QStringList FilterListManager::cachedListFiles() const
@@ -160,21 +172,33 @@ bool FilterListManager::loadEngineCacheIfValid()
         return false;
 
     // Rebuild the expected input set: built-in + custom lists + cached
-    // download files. The cache is only valid when nothing changed.
+    // download files. The cache is only valid when nothing changed. The
+    // same texts are kept (in input order) to restore the offered-rule
+    // counts after a successful deserialize — the engine carries the
+    // rules, the statistics are re-derived from these texts.
+    QStringList texts;
     QStringList expected;
     QFile builtIn(QStringLiteral(":/filters/starter-blocklist.txt"));
-    if (builtIn.open(QIODevice::ReadOnly))
-        expected.append(QString::fromLatin1(
-            sha256(builtIn.readAll())));
+    if (builtIn.open(QIODevice::ReadOnly)) {
+        const QByteArray raw = builtIn.readAll();
+        texts.append(QString::fromUtf8(raw));
+        expected.append(QString::fromLatin1(sha256(raw)));
+    }
     for (const QString &path : m_config.customFilterLists()) {
         QFile f(path);
-        if (f.open(QIODevice::ReadOnly))
-            expected.append(QString::fromLatin1(sha256(f.readAll())));
+        if (f.open(QIODevice::ReadOnly)) {
+            const QByteArray raw = f.readAll();
+            texts.append(QString::fromUtf8(raw));
+            expected.append(QString::fromLatin1(sha256(raw)));
+        }
     }
     for (const QString &fileName : cachedListFiles()) {
         QFile f(Paths::filterListsDir() + QLatin1Char('/') + fileName);
-        if (f.open(QIODevice::ReadOnly))
-            expected.append(QString::fromLatin1(sha256(f.readAll())));
+        if (f.open(QIODevice::ReadOnly)) {
+            const QByteArray raw = f.readAll();
+            texts.append(QString::fromUtf8(raw));
+            expected.append(QString::fromLatin1(sha256(raw)));
+        }
     }
     expected.sort();
 
@@ -191,7 +215,13 @@ bool FilterListManager::loadEngineCacheIfValid()
     if (!m_client.deserializeEngine(engine))
         return false;   // corrupt cache: rebuild
 
-    // Counts (settings display) come from the list texts, not the cache.
+    // Counts (settings display) come from the list texts, not the cache:
+    // the deserialized engine restored the rules but carries no
+    // offered-rule counts. Re-derive them on the live backend from the
+    // same texts the metadata was validated against; the statistics-only
+    // ingestion never touches the restored engine and buffers nothing,
+    // so no later build() can rebuild from these texts.
+    m_client.ingestStatsOnly(texts);
     return true;
 }
 
@@ -251,6 +281,26 @@ void FilterListManager::updateNow()
     m_warnings.clear();
     m_changedThisRun = 0;
     m_failedThisRun = 0;
+
+    // NAV-01 (audit §2): the BuiltIn linear-scan engine must never be fed
+    // remote EasyList/EasyPrivacy-scale downloads — measured with the
+    // default pair: 103,622 retained rules, ~127 ms per decide(), ~815 MiB
+    // engine RAM and ~9.8 s of GUI-thread parsing at every startup, because
+    // a backend without engine-cache support also re-parses on every launch.
+    // Capability gate (not a build-name check): only backends that support
+    // the serialized engine cache (the Rust adblock-rust engine) are
+    // large-list capable. The BuiltIn engine keeps the embedded starter
+    // list plus user custom lists. Configured URLs and previously
+    // downloaded files are deliberately left untouched, so a Rust build
+    // (or any future cache-capable backend) resumes updating from them.
+    if (!m_client.engineCacheSupported()) {
+        m_warnings << QStringLiteral(
+            "remote filter lists are inactive: the built-in ad-block engine "
+            "supports only the embedded starter list and local custom lists; "
+            "build with the Rust backend for EasyList/EasyPrivacy downloads");
+        emit updateFinished(m_changedThisRun, m_failedThisRun);
+        return;
+    }
 
     // Drop cached files whose URL is no longer configured.
     const QSet<QString> wanted = [&]() {

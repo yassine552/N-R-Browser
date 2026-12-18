@@ -13,9 +13,11 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
+#include <QMetaObject>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QReadWriteLock>
+#include <QTimer>
 #include <QUrl>
 
 #include <core/Paths.h>
@@ -26,9 +28,35 @@ AdBlockClient::AdBlockClient(AppConfig &config, QObject *parent)
     : QObject(parent)
     , m_config(config)
 {
-    // The backend is created in reload(); keep a BuiltIn instance until then
-    // so decide() is safe to call at any time.
+    // Create the build's real backend right away — the same selection
+    // reload() makes below. The engine-cache startup path
+    // (FilterListManager::loadEngineCacheIfValid) probes
+    // engineCacheSupported() and deserializes into the backend BEFORE
+    // any reload() runs; with a BuiltIn placeholder installed here the
+    // probe answered for the wrong engine, which made the serialized
+    // cache unreachable on Rust builds and made updateNow()'s capability
+    // gate report the placeholder's answer. A default-constructed
+    // backend is still safe to decide() with at any time (the Rust
+    // engine is null until build()/deserializeEngine() and then allows
+    // everything; the built-in engine has no rules yet) — the same
+    // contract reload() relies on for its own backend swap.
+#ifdef NOR_HAVE_RUST_ADBLOCK
+    m_backend = new RustAdblockBackend();
+#else
     m_backend = new BuiltInAdblockBackend();
+#endif
+
+    // RAM-01: single-shot coalescing timer for blockedCountChanged (see
+    // the header). Lives on this object's thread; started via a queued
+    // invoke from WebEngine's IO thread.
+    m_counterSignalTimer = new QTimer(this);
+    m_counterSignalTimer->setSingleShot(true);
+    m_counterSignalTimer->setInterval(kCounterSignalIntervalMs);
+    m_counterSignalTimer->setTimerType(Qt::CoarseTimer);
+    connect(m_counterSignalTimer, &QTimer::timeout, this, [this]() {
+        m_counterSignalPending.storeRelease(0);
+        emit blockedCountChanged(blockedTotal());
+    });
 }
 
 AdBlockClient::~AdBlockClient()
@@ -40,7 +68,8 @@ void AdBlockClient::refreshConfigCache()
 {
     QMutexLocker locker(&m_policyMutex);
     m_enabled = m_config.adBlockEnabled();
-    m_allowlist = m_config.adBlockAllowlist();
+    const QStringList entries = m_config.adBlockAllowlist();
+    m_allowlistHosts = QSet<QString>(entries.cbegin(), entries.cend());
 }
 
 void AdBlockClient::reload()
@@ -81,13 +110,23 @@ void AdBlockClient::reload()
     // Downloaded lists cached by the filter-list manager (if present).
     // The manager itself lives in BrowserApplication; cached files under
     // Paths::filterListsDir() are read here so the engine works offline.
-    const QDir listsDir(Paths::filterListsDir());
-    const QStringList cached = listsDir.entryList(
-        QStringList() << QStringLiteral("*.txt"), QDir::Files, QDir::Name);
-    for (const QString &fileName : cached) {
-        QFile f(listsDir.filePath(fileName));
-        if (f.open(QIODevice::ReadOnly | QIODevice::Text))
-            backend->addList(QString::fromUtf8(f.readAll()));
+    //
+    // NAV-01 (audit §2): only large-list-capable backends ingest remote
+    // downloads — capability gate via the backend being built (the same
+    // supportsEngineCache() contract FilterListManager::updateNow() uses,
+    // asked of the new engine, which is not yet published so no lock is
+    // needed). The BuiltIn linear-scan engine stays on the embedded
+    // starter list + user custom lists; cached downloads are left on
+    // disk untouched and simply not parsed.
+    if (backend->supportsEngineCache()) {
+        const QDir listsDir(Paths::filterListsDir());
+        const QStringList cached = listsDir.entryList(
+            QStringList() << QStringLiteral("*.txt"), QDir::Files, QDir::Name);
+        for (const QString &fileName : cached) {
+            QFile f(listsDir.filePath(fileName));
+            if (f.open(QIODevice::ReadOnly | QIODevice::Text))
+                backend->addList(QString::fromUtf8(f.readAll()));
+        }
     }
 
     backend->build();
@@ -102,21 +141,26 @@ void AdBlockClient::reload()
     emit rulesChanged();
 }
 
-bool AdBlockClient::hostMatchesAllowed(const QString &host, const QString &allowed)
-{
-    if (host == allowed)
-        return true;
-    // Allow "example.com" to also cover "www.example.com".
-    return host.endsWith(QLatin1Char('.') + allowed);
-}
-
 bool AdBlockClient::hostAllowed(const QString &host) const
 {
     QMutexLocker locker(&m_policyMutex);
-    for (const QString &allowed : m_allowlist)
-        if (hostMatchesAllowed(host, allowed))
+    // CPU-08 (c): label walk with allocation-free probes (the NAV-01 /
+    // CPU-08(1) house pattern — QString::fromRawData, no copies). An
+    // entry matches the host itself or any label-aligned suffix:
+    // "example.com" covers "www.example.com" — the exact semantics of
+    // the old linear scan, proven equivalent by the tst_adblock
+    // equivalence-matrix test, in O(labels) instead of O(entries).
+    const QChar *data = host.constData();
+    const qsizetype size = host.size();
+    qsizetype pos = 0;
+    forever {
+        if (m_allowlistHosts.contains(QString::fromRawData(data + pos, size - pos)))
             return true;
-    return false;
+        const qsizetype dot = host.indexOf(QLatin1Char('.'), pos);
+        if (dot < 0)
+            return false;
+        pos = dot + 1;
+    }
 }
 
 FilterDecision AdBlockClient::decide(const QUrl &requestUrl, const QUrl &firstPartyUrl,
@@ -218,6 +262,19 @@ bool AdBlockClient::deserializeEngine(const QByteArray &data)
     return m_backend->deserializeEngine(data);
 }
 
+void AdBlockClient::ingestStatsOnly(const QStringList &listTexts)
+{
+    // Engine-cache hit path (FilterListManager::loadEngineCacheIfValid):
+    // the deserialized engine restored the rules but carries no
+    // offered-rule counts; re-derive them from the same list texts the
+    // cache metadata was validated against. The backend implementation
+    // does not touch the restored engine and buffers nothing (see
+    // RustAdblockBackend::addListStats), so a later build() can never
+    // rebuild from these texts.
+    for (const QString &text : listTexts)
+        m_backend->addListStats(text);
+}
+
 void AdBlockClient::resetBlockedTotal()
 {
     {
@@ -230,21 +287,36 @@ void AdBlockClient::resetBlockedTotal()
 
 void AdBlockClient::noteBlocked()
 {
-    int total = 0;
     {
         QMutexLocker locker(&m_statsMutex);
-        total = ++m_blockedTotal;
+        ++m_blockedTotal;
     }
-    emit blockedCountChanged(total);
+    scheduleCounterSignal();
 }
 
 void AdBlockClient::noteBlockedForSite(const QString &firstPartyHost)
 {
-    int total = 0;
     {
         QMutexLocker locker(&m_statsMutex);
-        total = ++m_blockedTotal;
+        ++m_blockedTotal;
         m_blockedPerSite[firstPartyHost.toLower()]++;
     }
-    emit blockedCountChanged(total);
+    scheduleCounterSignal();
+}
+
+void AdBlockClient::scheduleCounterSignal()
+{
+    // RAM-01: at most one blockedCountChanged emission per coalescing
+    // window. Only the caller that transitions the pending flag 0 -> 1
+    // posts the (single) queued start request - a storm of blocked
+    // requests from WebEngine's IO thread posts ONE cross-thread event
+    // per window instead of one per block, and the timer then emits the
+    // final cumulative total when it fires on this object's thread.
+    // blockedTotal() stays exact at all times (callers poll freely).
+    if (m_counterSignalPending.testAndSetOrdered(0, 1)) {
+        QMetaObject::invokeMethod(this, [this]() {
+            if (!m_counterSignalTimer->isActive())
+                m_counterSignalTimer->start();
+        }, Qt::QueuedConnection);
+    }
 }

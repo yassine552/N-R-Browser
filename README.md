@@ -13,7 +13,7 @@ adding more languages.
 |---|---|
 | Product name | NØR Browser |
 | Executable / CMake target | `nor-browser` |
-| Version | 1.2.0 |
+| Version | 1.3.0 |
 | Language | C++17 |
 | UI toolkit | Qt 6.8 Widgets |
 | Rendering | Qt WebEngine (Chromium) |
@@ -108,6 +108,16 @@ adding more languages.
   on the full pair; measured).
 - Per-site blocking statistics in the address bar ("N on this site · M
   this session") plus the session-wide indicator.
+- **Safe Browsing — website-category blocking (v1.3), fully local:**
+  blocks adult content, gambling and sports betting sites (each
+  switchable) with a branded interstitial, using an embedded seed list
+  plus auto-updated public category lists (HTTPS, validated, offline
+  cache) and a compact hash index (~38 B/domain, ~0.13 µs per decision,
+  measured). Exact-domain + subdomain matching with IDN/punycode
+  safety, no substring false positives, per-user custom rules and a
+  whitelist that wins over everything. Works in private windows; the
+  blocked page never sees more than host + category. See
+  `docs/SAFE_BROWSING.md`.
 - **Privacy hardening (all ON by default, all switchable, all
   end-to-end tested):** third-party cookies rejected through the
   cookie-store filter (first-party cookies unaffected), `DNT: 1` and
@@ -451,6 +461,9 @@ nor-browser/
 - `docs/BUILD.md` — build system guide: targets, options, incremental
   builds, troubleshooting (Linux and Windows).
 - `docs/FILTER_RULES.md` — supported ad-block rule syntax and limits.
+- `docs/SAFE_BROWSING.md` — Safe Browsing (website-category blocking):
+  design, guarantees, data sources and measured performance.
+- `docs/SAFE_BROWSING_AUDIT.md` — the pre-implementation audit behind it.
 - `docs/PRIVACY.md` — exactly what the browser does and does not store.
 - `docs/TRANSLATION.md` — setting up page/selection translation
   (bring-your-own LibreTranslate-compatible service).

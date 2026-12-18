@@ -34,6 +34,20 @@ constexpr const char *kKeyAllowlist = "blocking/allowlist";
 constexpr const char *kKeyListUrls = "blocking/listUrls";
 constexpr const char *kKeyListAutoUpdate = "blocking/listAutoUpdate";
 constexpr const char *kKeyListState = "blocking/listState";
+
+// ---- Safe Browsing (website-category blocking) ----
+constexpr const char *kKeySbEnabled = "safebrowsing/enabled";
+constexpr const char *kKeySbBlockAdult = "safebrowsing/blockAdultContent";
+constexpr const char *kKeySbBlockGambling = "safebrowsing/blockGambling";
+constexpr const char *kKeySbBlockSportsBetting = "safebrowsing/blockSportsBetting";
+constexpr const char *kKeySbListSources = "safebrowsing/listSources";
+constexpr const char *kKeySbAutoUpdate = "safebrowsing/autoUpdate";
+constexpr const char *kKeySbUpdateInterval = "safebrowsing/updateIntervalHours";
+constexpr const char *kKeySbUpdateState = "safebrowsing/updateState";
+constexpr const char *kKeySbCustomBlocked = "safebrowsing/customBlocked";
+constexpr const char *kKeySbWhitelist = "safebrowsing/whitelist";
+constexpr const char *kKeySbStats = "safebrowsing/stats";
+
 constexpr const char *kKeySuggestions = "ui/addressBarSuggestions";
 constexpr const char *kKeyDataSaver = "datasaver/enabled";
 constexpr const char *kKeyDsBlockImages = "datasaver/blockImages";
@@ -135,6 +149,33 @@ void AppConfig::initDefaults()
             QStringLiteral("https://easylist.to/easylist/easyprivacy.txt")});
     if (!m_settings->contains(kKeyListAutoUpdate))
         m_settings->setValue(kKeyListAutoUpdate, true);
+    // Safe Browsing ships on with all three categories active. The sources
+    // are public, HTTPS-served category lists (see docs/SAFE_BROWSING.md);
+    // they are downloaded, never uploaded to, and the engine works offline
+    // from the last cached database (plus the embedded seed lists).
+    if (!m_settings->contains(kKeySbEnabled))
+        m_settings->setValue(kKeySbEnabled, true);
+    if (!m_settings->contains(kKeySbBlockAdult))
+        m_settings->setValue(kKeySbBlockAdult, true);
+    if (!m_settings->contains(kKeySbBlockGambling))
+        m_settings->setValue(kKeySbBlockGambling, true);
+    if (!m_settings->contains(kKeySbBlockSportsBetting))
+        m_settings->setValue(kKeySbBlockSportsBetting, true);
+    if (!m_settings->contains(kKeySbListSources))
+        m_settings->setValue(kKeySbListSources, QStringLiteral(
+            "{"
+            "\"adult_content\":[\"https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/porn-only/hosts\"],"
+            "\"gambling\":[\"https://raw.githubusercontent.com/olbat/ut1-blacklists/master/blacklists/gambling/domains\"],"
+            "\"sports_betting\":[\"https://raw.githubusercontent.com/Sinfonietta/hostfiles/master/gambling-hosts\"]"
+            "}"));
+    if (!m_settings->contains(kKeySbAutoUpdate))
+        m_settings->setValue(kKeySbAutoUpdate, true);
+    if (!m_settings->contains(kKeySbUpdateInterval))
+        m_settings->setValue(kKeySbUpdateInterval, 24);
+    if (!m_settings->contains(kKeySbCustomBlocked))
+        m_settings->setValue(kKeySbCustomBlocked, QStringList());
+    if (!m_settings->contains(kKeySbWhitelist))
+        m_settings->setValue(kKeySbWhitelist, QStringList());
     if (!m_settings->contains(kKeySuggestions))
         m_settings->setValue(kKeySuggestions, true);
     // Privacy hardening defaults: third-party cookie blocking, DNT + GPC
@@ -332,6 +373,58 @@ void AppConfig::setCustomFilterLists(const QStringList &paths) { m_settings->set
 
 QStringList AppConfig::adBlockAllowlist() const { return m_settings->value(kKeyAllowlist).toStringList(); }
 void AppConfig::setAdBlockAllowlist(const QStringList &hosts) { m_settings->setValue(kKeyAllowlist, hosts); emit changed(); }
+
+// ---- Safe Browsing --------------------------------------------------------
+
+bool AppConfig::safeBrowsingEnabled() const { return m_settings->value(kKeySbEnabled).toBool(); }
+void AppConfig::setSafeBrowsingEnabled(bool enabled) { m_settings->setValue(kKeySbEnabled, enabled); emit changed(); }
+
+bool AppConfig::safeBrowsingBlockAdultContent() const { return m_settings->value(kKeySbBlockAdult).toBool(); }
+void AppConfig::setSafeBrowsingBlockAdultContent(bool block) { m_settings->setValue(kKeySbBlockAdult, block); emit changed(); }
+
+bool AppConfig::safeBrowsingBlockGambling() const { return m_settings->value(kKeySbBlockGambling).toBool(); }
+void AppConfig::setSafeBrowsingBlockGambling(bool block) { m_settings->setValue(kKeySbBlockGambling, block); emit changed(); }
+
+bool AppConfig::safeBrowsingBlockSportsBetting() const { return m_settings->value(kKeySbBlockSportsBetting).toBool(); }
+void AppConfig::setSafeBrowsingBlockSportsBetting(bool block) { m_settings->setValue(kKeySbBlockSportsBetting, block); emit changed(); }
+
+QString AppConfig::safeBrowsingListSources() const { return m_settings->value(kKeySbListSources).toString(); }
+void AppConfig::setSafeBrowsingListSources(const QString &json) { m_settings->setValue(kKeySbListSources, json); emit changed(); }
+
+bool AppConfig::safeBrowsingAutoUpdate() const { return m_settings->value(kKeySbAutoUpdate).toBool(); }
+void AppConfig::setSafeBrowsingAutoUpdate(bool enabled) { m_settings->setValue(kKeySbAutoUpdate, enabled); emit changed(); }
+
+int AppConfig::safeBrowsingUpdateIntervalHours() const
+{
+    bool ok = false;
+    const int hours = m_settings->value(kKeySbUpdateInterval).toInt(&ok);
+    // Corrupt/absent values fall back to the default rather than trusting
+    // garbage: a zero interval would mean "re-download on every request".
+    if (!ok || hours < 1)
+        return 24;
+    return qMin(hours, 24 * 30);
+}
+void AppConfig::setSafeBrowsingUpdateIntervalHours(int hours)
+{
+    m_settings->setValue(kKeySbUpdateInterval, qMax(1, qMin(hours, 24 * 30)));
+    emit changed();
+}
+
+QString AppConfig::safeBrowsingUpdateState() const { return m_settings->value(kKeySbUpdateState).toString(); }
+// No changed() on purpose: the update state is internal bookkeeping, not
+// a preference; settings listeners must not rebuild engines for it.
+void AppConfig::setSafeBrowsingUpdateState(const QString &json) { m_settings->setValue(kKeySbUpdateState, json); m_settings->sync(); }
+
+QStringList AppConfig::safeBrowsingCustomBlocked() const { return m_settings->value(kKeySbCustomBlocked).toStringList(); }
+void AppConfig::setSafeBrowsingCustomBlocked(const QStringList &hosts) { m_settings->setValue(kKeySbCustomBlocked, hosts); emit changed(); }
+
+QStringList AppConfig::safeBrowsingWhitelist() const { return m_settings->value(kKeySbWhitelist).toStringList(); }
+void AppConfig::setSafeBrowsingWhitelist(const QStringList &hosts) { m_settings->setValue(kKeySbWhitelist, hosts); emit changed(); }
+
+QString AppConfig::safeBrowsingStats() const { return m_settings->value(kKeySbStats).toString(); }
+// Same bookkeeping rule as the update state: statistics writes must not
+// trigger settings-driven engine rebuilds.
+void AppConfig::setSafeBrowsingStats(const QString &json) { m_settings->setValue(kKeySbStats, json); m_settings->sync(); }
 
 bool AppConfig::dataSaverEnabled() const { return m_settings->value(kKeyDataSaver).toBool(); }
 void AppConfig::setDataSaverEnabled(bool enabled) { m_settings->setValue(kKeyDataSaver, enabled); emit changed(); }
@@ -951,12 +1044,15 @@ void AppConfig::setAddressBarStyle(const QString &style)
 void AppConfig::resetToDefaults()
 {
     // Preserve (documented in the Settings UI): the UI language, window
-    // geometry, per-site permissions and custom filter-list files —
-    // usability and user data, not preferences. Everything else goes back
-    // to the shipped defaults.
+    // geometry, per-site permissions, custom filter-list files and the
+    // Safe Browsing custom domains + whitelist — usability and user
+    // data, not preferences. Everything else goes back to the shipped
+    // defaults.
     const QString keepLanguage = language();
     const QByteArray keepGeometry = windowGeometry();
     const QStringList keepCustomLists = customFilterLists();
+    const QStringList keepSbCustom = safeBrowsingCustomBlocked();
+    const QStringList keepSbWhitelist = safeBrowsingWhitelist();
 
     // Snapshot the per-site permissions (Permissions/<origin>/<feature>).
     QHash<QString, QString> keepPermissions;
@@ -977,6 +1073,8 @@ void AppConfig::resetToDefaults()
     m_settings->setValue(kKeyLanguage, keepLanguage);
     m_settings->setValue(kKeyWindowGeometry, keepGeometry);
     m_settings->setValue(kKeyCustomLists, keepCustomLists);
+    m_settings->setValue(kKeySbCustomBlocked, keepSbCustom);
+    m_settings->setValue(kKeySbWhitelist, keepSbWhitelist);
     if (!keepPermissions.isEmpty()) {
         m_settings->beginGroup(QStringLiteral("Permissions"));
         for (auto it = keepPermissions.constBegin(); it != keepPermissions.constEnd(); ++it)

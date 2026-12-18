@@ -221,7 +221,7 @@ FilterRule FilterRule::parse(const QString &line, bool *ok, QString *skipReason)
 }
 
 bool FilterRule::matches(const QUrl &requestUrl, const QUrl &firstPartyUrl,
-                         quint32 resourceType) const
+                         quint32 resourceType, const QString &encodedUrlLower) const
 {
     if (contentTypes && (resourceType & contentTypes) == 0)
         return false;
@@ -233,8 +233,18 @@ bool FilterRule::matches(const QUrl &requestUrl, const QUrl &firstPartyUrl,
             return false;
     }
 
-    const QString urlStr = requestUrl.toString(QUrl::FullyEncoded).toLower();
+    // CPU-08: the caller hoists this serialization out of the rule
+    // loop; the empty-string fallback keeps the overload self-sufficient.
+    const QString urlStr = encodedUrlLower.isEmpty()
+        ? requestUrl.toString(QUrl::FullyEncoded).toLower()
+        : encodedUrlLower;
     return pattern.match(urlStr).hasMatch();
+}
+
+bool FilterRule::matches(const QUrl &requestUrl, const QUrl &firstPartyUrl,
+                         quint32 resourceType) const
+{
+    return matches(requestUrl, firstPartyUrl, resourceType, QString());
 }
 
 QString FilterRule::registrableDomain(const QString &host)

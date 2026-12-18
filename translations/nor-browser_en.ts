@@ -32,31 +32,85 @@
 <context>
     <name>BackgroundStore</name>
     <message>
-        <location filename="../src/core/BackgroundStore.cpp" line="266"/>
+        <location filename="../src/core/BackgroundStore.cpp" line="267"/>
         <source>File does not exist.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/core/BackgroundStore.cpp" line="277"/>
-        <location filename="../src/core/BackgroundStore.cpp" line="295"/>
+        <location filename="../src/core/BackgroundStore.cpp" line="278"/>
+        <location filename="../src/core/BackgroundStore.cpp" line="296"/>
         <source>Unsupported or corrupted image.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/core/BackgroundStore.cpp" line="281"/>
+        <location filename="../src/core/BackgroundStore.cpp" line="282"/>
         <source>This image is too large to use as a background.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/core/BackgroundStore.cpp" line="317"/>
+        <location filename="../src/core/BackgroundStore.cpp" line="318"/>
         <source>Could not process the image.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/core/BackgroundStore.cpp" line="320"/>
-        <location filename="../src/core/BackgroundStore.cpp" line="324"/>
+        <location filename="../src/core/BackgroundStore.cpp" line="321"/>
+        <location filename="../src/core/BackgroundStore.cpp" line="325"/>
         <source>Could not save the background.</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BlockedPage</name>
+    <message>
+        <location filename="../src/engine/BlockedPageHandler.cpp" line="39"/>
+        <source>Adult content</source>
+        <translation>Adult content</translation>
+    </message>
+    <message>
+        <location filename="../src/engine/BlockedPageHandler.cpp" line="41"/>
+        <source>Gambling</source>
+        <translation>Gambling</translation>
+    </message>
+    <message>
+        <location filename="../src/engine/BlockedPageHandler.cpp" line="43"/>
+        <source>Sports betting</source>
+        <translation>Sports betting</translation>
+    </message>
+    <message>
+        <location filename="../src/engine/BlockedPageHandler.cpp" line="45"/>
+        <source>Custom rule</source>
+        <translation>Custom rule</translation>
+    </message>
+    <message>
+        <location filename="../src/engine/BlockedPageHandler.cpp" line="47"/>
+        <source>Blocked</source>
+        <translation>Blocked</translation>
+    </message>
+    <message>
+        <location filename="../src/engine/BlockedPageHandler.cpp" line="116"/>
+        <location filename="../src/engine/BlockedPageHandler.cpp" line="118"/>
+        <source>Website Blocked</source>
+        <translation>Website Blocked</translation>
+    </message>
+    <message>
+        <location filename="../src/engine/BlockedPageHandler.cpp" line="122"/>
+        <source>NØR Safe Browsing stopped this website because it belongs to a blocked category.</source>
+        <translation>NØR Safe Browsing stopped this website because it belongs to a blocked category.</translation>
+    </message>
+    <message>
+        <location filename="../src/engine/BlockedPageHandler.cpp" line="126"/>
+        <source>You can change the blocked categories or allow this website in Settings → Privacy &amp; Security → Safe Browsing.</source>
+        <translation>You can change the blocked categories or allow this website in Settings → Privacy &amp; Security → Safe Browsing.</translation>
+    </message>
+    <message>
+        <location filename="../src/engine/BlockedPageHandler.cpp" line="131"/>
+        <source>Go back</source>
+        <translation>Go back</translation>
+    </message>
+    <message>
+        <location filename="../src/engine/BlockedPageHandler.cpp" line="133"/>
+        <source>Go to homepage</source>
+        <translation>Go to homepage</translation>
     </message>
 </context>
 <context>
@@ -106,370 +160,375 @@
 <context>
     <name>BrowserWindow</name>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="808"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="842"/>
         <source>Open in new tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="809"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="843"/>
         <source>Remove bookmark</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="708"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="733"/>
         <source>No bookmarks yet — press Ctrl+D to add this page</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1045"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1538"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1090"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1602"/>
         <source>About NØR Browser</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1262"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1318"/>
         <source>New Tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="491"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1272"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1553"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="514"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1328"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1620"/>
         <source>Private</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1541"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1606"/>
         <source>Data Saver</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1070"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1512"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1126"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1576"/>
         <source>Back</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="503"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="519"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="528"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="544"/>
         <source>NØR menu</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="518"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1547"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="543"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1614"/>
         <source>Translate</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="574"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="755"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="599"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="782"/>
         <source>Show original</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="582"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="607"/>
         <source>This page cannot be translated</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="583"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="608"/>
         <source>Set up a translation service first…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="587"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="612"/>
         <source>Translate page to %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="590"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="615"/>
         <source>Translate page to…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="603"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1544"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="628"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1609"/>
         <source>Translate selection…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="611"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="636"/>
         <source>Translation settings…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="665"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="690"/>
         <source>File</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="678"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="703"/>
         <source>View</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="694"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="719"/>
         <source>History</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="702"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="727"/>
         <source>Bookmarks</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="724"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="749"/>
         <source>Tools</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="738"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="763"/>
         <source>Help</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="756"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1543"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="783"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1608"/>
         <source>Translate page…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1046"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1091"/>
         <source>&lt;b&gt;NØR Browser %1&lt;/b&gt;&lt;br/&gt;A private-by-design web browser.&lt;br/&gt;&lt;br/&gt;Built with Qt %2 and Qt WebEngine.&lt;br/&gt;No accounts, no telemetry, no cloud.&lt;br/&gt;&lt;br/&gt;Free software under the GNU GPL v3 or later (GPL-3.0-or-later).&lt;br/&gt;© 2026 The NØR Browser authors — see the LICENSE file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1064"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1521"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1120"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1585"/>
         <source>Reopen closed tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1069"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1125"/>
         <source>Focus the address bar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1071"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1513"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1127"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1577"/>
         <source>Forward</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1072"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1514"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1128"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1578"/>
         <source>Reload</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1074"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1130"/>
         <source>Find in page</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1076"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1132"/>
         <source>Downloads</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1077"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1133"/>
         <source>Browsing history</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1078"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1134"/>
         <source>Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1079"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1135"/>
         <source>Zoom in / out / reset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1080"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1136"/>
         <source>Zoom in / out</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1081"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1137"/>
         <source>Switch to tab 1–8</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1082"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1138"/>
         <source>Switch to the last tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1084"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1140"/>
         <source>Stop loading / close overlay</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1094"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1150"/>
         <source>Keyboard shortcuts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1138"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1194"/>
         <source>Translate selection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1139"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1195"/>
         <source>No translation service is configured.
 Set one up in Settings &gt; Translation.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1515"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1579"/>
         <source>Stop</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1073"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1516"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1129"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1580"/>
         <source>Home</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1075"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1517"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1131"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1581"/>
         <source>Bookmark this page</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1518"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1582"/>
         <source>Bookmark this page (Ctrl+D)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1062"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1519"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1118"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1583"/>
         <source>New tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1063"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1520"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1119"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1584"/>
         <source>Close tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1065"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1522"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1121"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1586"/>
         <source>Duplicate tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1066"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1523"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1122"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1587"/>
         <source>New window</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1067"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1524"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1123"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1588"/>
         <source>New private window</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1068"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1525"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1124"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1589"/>
         <source>Quit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1526"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1590"/>
         <source>Find in page…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1527"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1591"/>
         <source>Zoom in</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1528"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1592"/>
         <source>Zoom out</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="438"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1529"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="459"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1593"/>
         <source>Reset zoom</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1284"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1340"/>
         <source>Zoom %1% — click to reset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1083"/>
-        <location filename="../src/app/BrowserWindow.cpp" line="1530"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1139"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1594"/>
         <source>Full screen</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1531"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1595"/>
         <source>Bookmarks bar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1532"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1596"/>
         <source>Browsing history…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1533"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1597"/>
         <source>Manage bookmarks…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1534"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1598"/>
         <source>Downloads…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1535"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1599"/>
         <source>Downloads (Ctrl+J)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1536"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1600"/>
         <source>Clear browsing data…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1537"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1601"/>
         <source>Settings…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1539"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1603"/>
+        <source>Check for Updates…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/app/BrowserWindow.cpp" line="1604"/>
         <source>Block ads and trackers</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1540"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1605"/>
         <source>Block known ad and tracker requests (recommended)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1542"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1607"/>
         <source>Find in page (Ctrl+F)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1545"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1610"/>
         <source>Keyboard shortcuts…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/BrowserWindow.cpp" line="1551"/>
+        <location filename="../src/app/BrowserWindow.cpp" line="1618"/>
         <source>Search or enter address</source>
         <translation type="unfinished"></translation>
     </message>
@@ -550,7 +609,7 @@ Set one up in Settings &gt; Translation.</source>
 <context>
     <name>DownloadManager</name>
     <message>
-        <location filename="../src/downloads/DownloadManager.cpp" line="205"/>
+        <location filename="../src/downloads/DownloadManager.cpp" line="210"/>
         <source>Save File</source>
         <translation type="unfinished"></translation>
     </message>
@@ -701,404 +760,426 @@ Set one up in Settings &gt; Translation.</source>
 <context>
     <name>NewTabPage</name>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="567"/>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="575"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="580"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="588"/>
         <source>Search with %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="569"/>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="576"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="582"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="589"/>
         <source>Search the web</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="617"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="638"/>
         <source>New Tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="618"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="639"/>
         <source>Where to next?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="621"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="642"/>
         <source>Search</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="623"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="644"/>
         <source>Top sites</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="625"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="646"/>
         <source>Sites you visit most will appear here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="627"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="648"/>
         <source>Open in new tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="629"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="650"/>
         <source>Open in new window</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="631"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="652"/>
         <source>Pin</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="633"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="654"/>
         <source>Unpin</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="635"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="656"/>
         <source>Edit…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="637"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="658"/>
         <source>Remove from Top Sites</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="639"/>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="641"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="660"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="662"/>
         <source>Add shortcut</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="643"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="664"/>
         <source>All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="645"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="666"/>
         <source>Dark</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="647"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="668"/>
         <source>Nature</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="649"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="670"/>
         <source>Abstract</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="651"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="672"/>
         <source>Gradients</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="653"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="674"/>
         <source>Purple</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="655"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="676"/>
         <source>My images</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="657"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="678"/>
         <source>Image fit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="659"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="680"/>
         <source>Fill</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="661"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="682"/>
         <source>Fit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="663"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="684"/>
         <source>Tile</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="665"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="686"/>
         <source>Position</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="667"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="688"/>
         <source>Center</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="669"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="690"/>
         <source>Top</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="671"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="692"/>
         <source>Bottom</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="673"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="694"/>
         <source>Shuffle on every new tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="675"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="696"/>
         <source>Edit site</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="677"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="698"/>
         <source>Name</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="679"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="700"/>
         <source>Address</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="681"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="702"/>
         <source>Save</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="683"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="704"/>
         <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="685"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="706"/>
         <source>Enter a valid http(s) address.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="688"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="711"/>
         <source>Customize New Tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="690"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="713"/>
         <source>Background</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="692"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="715"/>
         <source>Solid color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="694"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="717"/>
         <source>Shuffle</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="696"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="719"/>
         <source>Import image…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="698"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="721"/>
         <source>Blur effect</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="700"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="723"/>
         <source>Search bar transparency</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="702"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="725"/>
         <source>Show Top Sites</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="704"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="727"/>
         <source>Reset to defaults</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="706"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="729"/>
         <source>Done</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="708"/>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="731"/>
         <source>This image could not be imported.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="33"/>
-        <source>Aurora</source>
+        <source>Mokka Tree</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="34"/>
-        <source>Deep Space</source>
+        <source>Aurora</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="35"/>
-        <source>Night Ridge</source>
+        <source>Deep Space</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="36"/>
-        <source>Dawn</source>
+        <source>Night Ridge</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="37"/>
-        <source>Minimal Mesh</source>
+        <source>Dawn</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="38"/>
-        <source>Slate</source>
+        <source>Minimal Mesh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="39"/>
-        <source>Dusk Dunes</source>
+        <source>Slate</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="40"/>
-        <source>Graphite</source>
+        <source>Dusk Dunes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="41"/>
-        <source>Obsidian</source>
+        <source>Graphite</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="42"/>
-        <source>Carbon Weave</source>
+        <source>Obsidian</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="43"/>
-        <source>Midnight Fjord</source>
+        <source>Carbon Weave</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="44"/>
-        <source>Tundra Mist</source>
+        <source>Midnight Fjord</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="45"/>
-        <source>Pine Hollow</source>
+        <source>Tundra Mist</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="46"/>
-        <source>Orbital</source>
+        <source>Pine Hollow</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="47"/>
-        <source>Facets</source>
+        <source>Orbital</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="48"/>
-        <source>Evening Fade</source>
+        <source>Facets</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="49"/>
-        <source>Morning Light</source>
+        <source>Evening Fade</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="50"/>
-        <source>Violet Tide</source>
+        <source>Morning Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="51"/>
-        <source>Amethyst</source>
+        <source>Violet Tide</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/core/BackgroundStore.cpp" line="52"/>
+        <source>Amethyst</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/core/BackgroundStore.cpp" line="53"/>
         <source>Lilac Haze</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../src/engine/NewTabSchemeHandler.cpp" line="708"/>
         <source>This website is already in Top Sites.</source>
         <translation>This website is already in Top Sites.</translation>
     </message>
 </context>
 <context>
+    <name>NoSuchContext</name>
+    <message>
+        <location filename="../tests/tst_language.cpp" line="121"/>
+        <source>Untranslated</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>PageTranslator</name>
     <message>
-        <location filename="../src/engine/PageTranslator.cpp" line="176"/>
+        <location filename="../src/engine/PageTranslator.cpp" line="177"/>
         <source>This page cannot be translated.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/PageTranslator.cpp" line="198"/>
+        <location filename="../src/engine/PageTranslator.cpp" line="199"/>
         <source>Could not read the page text.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/PageTranslator.cpp" line="207"/>
+        <location filename="../src/engine/PageTranslator.cpp" line="208"/>
         <source>No translatable text found on this page.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/PageTranslator.cpp" line="212"/>
-        <location filename="../src/engine/PageTranslator.cpp" line="216"/>
+        <location filename="../src/engine/PageTranslator.cpp" line="213"/>
+        <location filename="../src/engine/PageTranslator.cpp" line="217"/>
         <source>No translation service is configured. Set one in Settings &gt; Translation.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/engine/PageTranslator.cpp" line="237"/>
+        <location filename="../src/engine/PageTranslator.cpp" line="238"/>
         <source>Translation service unavailable.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>QObject</name>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="122"/>
+        <source>%1 MB</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>SelectionTranslationPopup</name>
     <message>
-        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="37"/>
+        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="38"/>
         <source>Translate selection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="41"/>
-        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="218"/>
+        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="42"/>
+        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="227"/>
         <source>Close</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="74"/>
-        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="88"/>
-        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="219"/>
+        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="75"/>
+        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="89"/>
+        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="228"/>
         <source>Copy</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="87"/>
+        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="88"/>
         <source>Copied</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="175"/>
+        <location filename="../src/ui/SelectionTranslationPopup.cpp" line="184"/>
         <source>Translating…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1106,1012 +1187,1160 @@ Set one up in Settings &gt; Translation.</source>
 <context>
     <name>SettingsDialog</name>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="48"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="56"/>
         <source>Microphone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="49"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="57"/>
         <source>Camera</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="50"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="58"/>
         <source>Camera and microphone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="51"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="59"/>
         <source>Screen sharing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="52"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="60"/>
         <source>Screen and audio sharing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="53"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="61"/>
         <source>Mouse lock</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="54"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="62"/>
         <source>Notifications</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="55"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="63"/>
         <source>Location</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="56"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="64"/>
         <source>Clipboard</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="57"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="65"/>
         <source>Local fonts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1519"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="125"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2509"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2523"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2529"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2573"/>
+        <source>Safe Browsing</source>
+        <translation>Safe Browsing</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="126"/>
+        <source>Some category lists could not be updated. The previous lists stay in use.</source>
+        <translation>Some category lists could not be updated. The previous lists stay in use.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="154"/>
+        <source>Filter lists</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="155"/>
+        <source>Remote filter lists are inactive: this build uses the built-in ad-block engine, which supports only the embedded starter list and local custom lists. Build with the Rust ad-block engine to use EasyList and EasyPrivacy downloads.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1786"/>
+        <source>not yet updated</source>
+        <translation>not yet updated</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1791"/>
+        <source>Local database: %1 adult, %2 gambling, %3 sports betting — last update: %4</source>
+        <translation>Local database: %1 adult, %2 gambling, %3 sports betting — last update: %4</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1804"/>
+        <source>Blocked so far: %1 (adult: %2, gambling: %3, sports betting: %4, custom: %5)</source>
+        <translation>Blocked so far: %1 (adult: %2, gambling: %3, sports betting: %4, custom: %5)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1825"/>
         <source>adblock-rust (brave/adblock-rust 0.13.5)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1521"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1827"/>
         <source>Built-in C++ engine</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1524"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1830"/>
         <source>Engine: Qt WebEngine (Chromium %1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1525"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1555"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1831"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1861"/>
         <source>unknown</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1527"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1833"/>
         <source>Hardware acceleration: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1529"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1835"/>
         <source>disabled (software rendering experiment is on)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1530"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1836"/>
         <source>enabled (default)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1531"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1837"/>
         <source>WebGL 2: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1533"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1839"/>
         <source>disabled by the optional strict setting</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1534"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1840"/>
         <source>available (default)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1535"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1841"/>
         <source>Processor threads visible to the browser: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1537"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1843"/>
         <source>Ad-block engine: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1538"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1844"/>
         <source>Operating system: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1547"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1853"/>
         <source>&lt;b&gt;NØR Browser %1&lt;/b&gt;&lt;br/&gt;Private by design.&lt;br/&gt;&lt;br/&gt;Engine: Qt WebEngine (Chromium %2), Qt %3&lt;br/&gt;Ad blocking: EasyList + EasyPrivacy, %4&lt;br/&gt;Fingerprint shield: canvas, WebGL, WebAudio and hardware hints&lt;br/&gt;License: GPL-3.0-or-later (see the LICENSE file)&lt;br/&gt;&lt;br/&gt;No telemetry. No accounts. No fingerprint-proofness claims — see docs/PRIVACY.md for exactly what is and is not protected.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1557"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1863"/>
         <source>%1 rules loaded</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1688"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1994"/>
         <source>Testing the service…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1692"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2011"/>
         <source>Connection failed: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1694"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2014"/>
         <source>The service responded but reported no languages.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1696"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2017"/>
         <source>Service reachable — %1 languages available.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2220"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2497"/>
+        <source>Export Safe Browsing lists</source>
+        <translation>Export Safe Browsing lists</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2498"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2518"/>
+        <source>JSON (*.json);;All files (*)</source>
+        <translation>JSON (*.json);;All files (*)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2510"/>
+        <source>The lists could not be exported.</source>
+        <translation>The lists could not be exported.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2517"/>
+        <source>Import Safe Browsing lists</source>
+        <translation>Import Safe Browsing lists</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2524"/>
+        <source>The file could not be opened.</source>
+        <translation>The file could not be opened.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2530"/>
+        <source>The file contains no valid lists.</source>
+        <translation>The file contains no valid lists.</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/ui/SettingsDialog.cpp" line="2574"/>
+        <source>%n invalid entries were skipped during import.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2792"/>
         <source>Invalid site</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2221"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2793"/>
         <source>Enter a site address like example.com</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2318"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2491"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2558"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2890"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3063"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3130"/>
         <source>Appearance</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2318"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2491"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2890"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3063"/>
         <source>Toolbar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2319"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2492"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2891"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3064"/>
         <source>Privacy &amp; Security</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2319"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2493"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2891"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3065"/>
         <source>Performance</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2320"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2494"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2547"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2690"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2892"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3066"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3119"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3294"/>
         <source>Downloads</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2320"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2495"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2892"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3067"/>
         <source>Languages</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2320"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2495"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2892"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3067"/>
         <source>About</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2320"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2494"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2892"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3066"/>
         <source>Translation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2361"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2933"/>
         <source>%1 matching settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2362"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2934"/>
         <source>No settings match “%1”.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2389"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2505"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2961"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3077"/>
         <source>Restore defaults</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2390"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2962"/>
         <source>Reset every setting to its shipped default?
 
 Kept: your language, window size, site permissions and custom filter lists. Everything else — privacy, appearance, search, downloads and New Tab — is reset.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2420"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2992"/>
         <source>Restart required — some changes apply the next time NØR starts.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2430"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3002"/>
         <source>restart</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2458"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3030"/>
         <source>No service configured — nothing is ever sent.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2463"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3035"/>
         <source>Configured: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2465"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3037"/>
         <source>This address is not allowed. Use https:// (or http://localhost:port for a local instance).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2471"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3043"/>
         <source>No translations recorded yet.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2472"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3044"/>
         <source>%1 page translation(s) recorded (page address and languages only — never page text).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2484"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3056"/>
         <source>Search settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2507"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3079"/>
         <source>Close</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2510"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3082"/>
         <source>Startup</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2511"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3083"/>
         <source>When NØR starts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2512"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3084"/>
         <source>Open the New Tab page</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2513"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3085"/>
         <source>Open my home page</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2514"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3086"/>
         <source>Home page</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2518"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3090"/>
         <source>Layout and density</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2519"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3091"/>
         <source>Toolbar density</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2520"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3092"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3154"/>
         <source>Compact</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2521"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3093"/>
         <source>Comfortable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2522"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3094"/>
         <source>Spacious</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2523"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3095"/>
         <source>Icon size</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2524"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3096"/>
         <source>Small (16 px)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2525"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3097"/>
         <source>Default (18 px)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2526"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3098"/>
         <source>Large (22 px)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2527"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3099"/>
         <source>Address bar placement</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2528"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3100"/>
         <source>Centered</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2529"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3101"/>
         <source>Left-aligned</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2530"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3102"/>
         <source>Address bar shape</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2531"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3103"/>
         <source>Rounded</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2532"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3104"/>
         <source>Pill</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2533"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3105"/>
         <source>Show the bookmarks bar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2534"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3106"/>
         <source>Toolbar buttons</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2536"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3108"/>
         <source>Tick the buttons to show and drag them (or use the arrows) to reorder. Back, forward and reload are always visible.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2543"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3115"/>
         <source>Home</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2545"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3117"/>
         <source>Bookmark (star)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2549"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3121"/>
         <source>Translate</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2553"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3125"/>
         <source>Move up</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2554"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3126"/>
         <source>Move down</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2557"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3129"/>
         <source>Theme</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2562"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3134"/>
         <source>Accent color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2565"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3137"/>
         <source>Interface size</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2566"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3138"/>
         <source>Compact (85%)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2567"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3139"/>
         <source>Default (100%)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2568"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3140"/>
         <source>Large (115%)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2569"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3141"/>
         <source>Largest (130%)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2570"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3142"/>
         <source>New Tab page</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2571"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3143"/>
         <source>Show a background image on the New Tab page</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2572"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3144"/>
         <source>Background</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2573"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3145"/>
         <source>Glass blur effect</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2574"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3146"/>
         <source>Search box opacity</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2576"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3148"/>
         <source>Show Top Sites</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2577"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3149"/>
         <source>Number of shortcuts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2579"/>
-        <source>Base shortcuts on browsing history (uncheck to show pinned shortcuts only — nothing is derived from history)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2581"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3163"/>
         <source>Reset New Tab to defaults</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2585"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3167"/>
         <source>Default search engine</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2592"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3174"/>
         <source>Tracking protection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2593"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3175"/>
         <source>Block ads and trackers (EasyList + EasyPrivacy)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2597"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3179"/>
         <source>Remove source</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2608"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3190"/>
+        <source>Safe Browsing (website categories)</source>
+        <translation>Safe Browsing (website categories)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3192"/>
+        <source>Block websites by category (local matching, nothing is sent anywhere)</source>
+        <translation>Block websites by category (local matching, nothing is sent anywhere)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3193"/>
+        <source>Block adult content websites</source>
+        <translation>Block adult content websites</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3194"/>
+        <source>Block gambling websites</source>
+        <translation>Block gambling websites</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3195"/>
+        <source>Block sports betting websites</source>
+        <translation>Block sports betting websites</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3197"/>
+        <source>Update category lists automatically (HTTPS downloads, cached offline)</source>
+        <translation>Update category lists automatically (HTTPS downloads, cached offline)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3199"/>
+        <source>Always blocked (your own rules, subdomains included):</source>
+        <translation>Always blocked (your own rules, subdomains included):</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3204"/>
+        <source>Never blocked (wins over every category and custom rule):</source>
+        <translation>Never blocked (wins over every category and custom rule):</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3208"/>
+        <source>Import lists…</source>
+        <translation>Import lists…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3209"/>
+        <source>Export lists…</source>
+        <translation>Export lists…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3210"/>
+        <source>Reset statistics</source>
+        <translation>Reset statistics</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3212"/>
         <source>Cookies and site data</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2614"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3218"/>
         <source>Privacy signals</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2620"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3224"/>
         <source>Fingerprint protection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2626"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3230"/>
         <source>Protect against audio fingerprinting (imperceptible amplitude change)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2628"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3232"/>
         <source>Round the hardware hints (CPU count, device memory) to common values</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2630"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3234"/>
         <source>Deny local font enumeration by default (per-site Allow stays possible)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2633"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3237"/>
         <source>Hide user-installed fonts from websites (system fonts stay)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2637"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3241"/>
         <source>Reduce the WebGL surface: disable WebGL 2, keep WebGL 1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2639"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3243"/>
         <source>Letterboxing: round the page size to fixed steps (visible margins)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2641"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3245"/>
         <source>Report UTC time everywhere (pages and downloads)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2643"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3247"/>
         <source>Software rendering (uniform but slower graphics)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2644"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3248"/>
         <source>Experimental (off by default)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2646"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3250"/>
         <source>Sites exempt from fingerprint protection (all shields off there):</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2651"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3255"/>
         <source>These protections reduce what websites can measure; they do not make you anonymous. Determined scripts can detect that values are perturbed (the perturbation itself changes per site, per session and in private windows). Not covered: scripts inside dedicated workers, screen metrics, timezone and language lists unless an experimental option is on. Options marked with a restart symbol apply after NØR restarts.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2660"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3264"/>
         <source>Site permissions</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2662"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3266"/>
         <source>Sites remember your choices here. Local fonts are denied for every site unless you switch them to Allow.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2665"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3269"/>
         <source>Add site</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2687"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3291"/>
         <source>Engine and system</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2691"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3295"/>
         <source>Download folder</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2692"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3296"/>
         <source>Browse…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2696"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3300"/>
         <source>Translation service</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2699"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3303"/>
         <source>Page translation uses a LibreTranslate-compatible service YOU configure — for example a self-hosted instance (http://localhost:5000) or any server you trust. NØR ships no translation cloud and performs no scraping.
 Text you translate is sent to this service, and ONLY when you explicitly choose Translate. Nothing is sent otherwise, there are no accounts and no telemetry. Plain http is allowed only for localhost.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2708"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3312"/>
         <source>Service address</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2709"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3313"/>
         <source>API key (optional, stored only on this device)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2710"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3314"/>
         <source>Test</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2711"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3315"/>
         <source>Translation preferences</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2712"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3316"/>
         <source>Target language</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2713"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3317"/>
         <source>Follow the interface language</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2715"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3319"/>
         <source>Offer to translate pages that appear to be in another language (still requires your click)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2717"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3321"/>
         <source>Translation history</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2718"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3322"/>
         <source>Keep a history of page translations (address and languages only)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2720"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3324"/>
         <source>Clear history</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2724"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3328"/>
         <source>Language</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2725"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3329"/>
         <source>Interface language</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2727"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3331"/>
         <source>Arabic switches the whole interface to right-to-left. Full-page and selection translation live in the Translation section.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2588"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3170"/>
         <source>Add engine</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2589"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2602"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2606"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2649"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2686"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3171"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3184"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3188"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3202"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3207"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3253"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3290"/>
         <source>Remove</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2601"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3183"/>
         <source>Add list…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2604"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2647"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2664"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2684"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3186"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3200"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3205"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3251"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3268"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3288"/>
         <source>example.com</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2596"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2605"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2648"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2685"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3178"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3187"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3201"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3206"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3252"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3289"/>
         <source>Add</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2595"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3177"/>
         <source>https://easylist.to/easylist/easylist.txt</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2594"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3176"/>
         <source>Filter list sources (downloaded, cached offline):</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2600"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3182"/>
         <source>Additional filter lists (local files):</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2603"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3185"/>
         <source>Sites exempt from blocking:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2683"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3287"/>
         <source>Sites exempt from Data Saver:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2666"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3270"/>
         <source>Forget this site</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2667"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3271"/>
         <source>Forget all sites</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1507"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="1765"/>
         <source>%1 blocking rules, %2 exceptions, %3 unsupported lines skipped.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2204"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2776"/>
         <source>Choose download folder</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1866"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2234"/>
         <source>New engine</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1878"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2246"/>
         <source>Search engines</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1879"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2247"/>
         <source>At least one search engine is required.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1912"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2280"/>
         <source>Choose a filter list</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1913"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2281"/>
         <source>Filter lists (*.txt *.list);;All files (*)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1951"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2319"/>
         <source>Invalid list URL</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="1952"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2320"/>
         <source>Filter list URLs must use HTTPS.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2481"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2483"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3053"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3055"/>
         <source>Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2318"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2491"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2890"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3063"/>
         <source>General</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2318"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2492"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2584"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2890"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3064"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3166"/>
         <source>Search</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2319"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2493"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="2891"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3065"/>
         <source>Permissions</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2559"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3131"/>
         <source>Match my desktop theme</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2560"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3132"/>
         <source>Dark</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2561"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3133"/>
         <source>Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2586"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3168"/>
         <source>Name</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2586"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3168"/>
         <source>URL template (%s = query)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2693"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3297"/>
         <source>Always ask where to save downloads</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2587"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3169"/>
         <source>Suggest pages from history and bookmarks while typing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2679"/>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2680"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3283"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3284"/>
         <source>Data Saver</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2682"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3286"/>
         <source>Also block third-party images</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2681"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3285"/>
         <source>Block all images on sites without an exception</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2598"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3180"/>
         <source>Update filter lists automatically (downloads when online)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2599"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3181"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3198"/>
         <source>Update lists now</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2612"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3216"/>
         <source>Clear browsing data…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2609"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3213"/>
         <source>Block third-party cookies</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2611"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3215"/>
         <source>Keep cookies only until NØR closes (session-only cookies)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2615"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3219"/>
         <source>Send the Do Not Track signal (DNT: 1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2616"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3220"/>
         <source>Send the Global Privacy Control signal (Sec-GPC: 1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2618"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3222"/>
         <source>Use the standard Chromium User-Agent (removes the QtWebEngine tag)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2635"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3239"/>
         <source>WebRTC: share only the default public network interface</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2622"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3226"/>
         <source>Protect against canvas fingerprinting (invisible noise on image readback)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2624"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3228"/>
         <source>Mask the WebGL graphics adapter info (WebGL stays enabled)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2668"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3272"/>
         <source>No site has stored permissions yet.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2515"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3087"/>
         <source>nor://newtab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2672"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3276"/>
         <source>Ask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2673"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3277"/>
         <source>Allow</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/SettingsDialog.cpp" line="2674"/>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3278"/>
         <source>Deny</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3150"/>
         <source>Automatically add recently visited websites from local history</source>
         <translation>Automatically add recently visited websites from local history</translation>
     </message>
     <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3151"/>
         <source>Grid columns</source>
         <translation>Grid columns</translation>
     </message>
     <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3152"/>
         <source>Automatic</source>
         <translation>Automatic</translation>
     </message>
     <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3153"/>
         <source>Card size</source>
         <translation>Card size</translation>
     </message>
     <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3155"/>
         <source>Standard</source>
         <translation>Standard</translation>
     </message>
     <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3156"/>
         <source>Large</source>
         <translation>Large</translation>
     </message>
     <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3157"/>
         <source>Sorting</source>
         <translation>Sorting</translation>
     </message>
     <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3158"/>
         <source>Automatic (most visited)</source>
         <translation>Automatic (most visited)</translation>
     </message>
     <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3159"/>
         <source>Manual</source>
         <translation>Manual</translation>
     </message>
     <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3160"/>
         <source>Show website names</source>
         <translation>Show website names</translation>
     </message>
     <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3161"/>
         <source>Show website icons</source>
         <translation>Show website icons</translation>
     </message>
     <message>
+        <location filename="../src/ui/SettingsDialog.cpp" line="3162"/>
         <source>Enable hover effects</source>
         <translation>Enable hover effects</translation>
     </message>
@@ -2119,56 +2348,58 @@ Text you translate is sent to this service, and ONLY when you explicitly choose 
 <context>
     <name>TabWidget</name>
     <message>
-        <location filename="../src/app/BrowserApplicationSmoke.cpp" line="1380"/>
-        <location filename="../src/app/BrowserApplicationSmoke.cpp" line="1394"/>
-        <location filename="../src/app/TabWidget.cpp" line="470"/>
+        <location filename="../src/app/BrowserApplicationSmoke.cpp" line="1385"/>
+        <location filename="../src/app/BrowserApplicationSmoke.cpp" line="1399"/>
+        <location filename="../src/app/TabWidget.cpp" line="588"/>
+        <location filename="../tests/tst_language.cpp" line="97"/>
+        <location filename="../tests/tst_language.cpp" line="109"/>
         <source>New Tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/TabWidget.cpp" line="126"/>
-        <location filename="../src/app/TabWidget.cpp" line="539"/>
+        <location filename="../src/app/TabWidget.cpp" line="243"/>
+        <location filename="../src/app/TabWidget.cpp" line="657"/>
         <source>New tab (Ctrl+T)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/TabWidget.cpp" line="319"/>
-        <location filename="../src/app/TabWidget.cpp" line="543"/>
+        <location filename="../src/app/TabWidget.cpp" line="437"/>
+        <location filename="../src/app/TabWidget.cpp" line="661"/>
         <source>Close tab (Ctrl+W)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/TabWidget.cpp" line="493"/>
+        <location filename="../src/app/TabWidget.cpp" line="611"/>
         <source>Duplicate tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/TabWidget.cpp" line="494"/>
+        <location filename="../src/app/TabWidget.cpp" line="612"/>
         <source>Copy link address</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/TabWidget.cpp" line="499"/>
+        <location filename="../src/app/TabWidget.cpp" line="617"/>
         <source>Unmute tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/TabWidget.cpp" line="500"/>
+        <location filename="../src/app/TabWidget.cpp" line="618"/>
         <source>Mute tab</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/TabWidget.cpp" line="503"/>
+        <location filename="../src/app/TabWidget.cpp" line="621"/>
         <source>Close other tabs</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/TabWidget.cpp" line="504"/>
+        <location filename="../src/app/TabWidget.cpp" line="622"/>
         <source>Close tabs to the right</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/TabWidget.cpp" line="506"/>
+        <location filename="../src/app/TabWidget.cpp" line="624"/>
         <source>Close tab</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2234,152 +2465,455 @@ Text you translate is sent to this service, and ONLY when you explicitly choose 
     </message>
 </context>
 <context>
+    <name>UpdateDialog</name>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="16"/>
+        <source>NØR Browser Update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="29"/>
+        <location filename="../src/ui/UpdateDialog.cpp" line="114"/>
+        <source>Release notes will appear here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="109"/>
+        <source>Check again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="110"/>
+        <source>Download update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="111"/>
+        <source>Install update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="112"/>
+        <source>Open releases page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="113"/>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="131"/>
+        <source>Current version: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="142"/>
+        <source>Click &quot;Check again&quot; to look for a newer stable version.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="146"/>
+        <source>Checking for updates…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="149"/>
+        <source>NØR Browser is up to date.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="155"/>
+        <source>Current version: %1 — new version: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="158"/>
+        <source>A new stable version is available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="159"/>
+        <source>A new stable version is available (%1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="163"/>
+        <source>A new version is available, but this copy was not installed from a package, so it cannot update itself. Use the releases page.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="176"/>
+        <source>Downloading the verified update…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="179"/>
+        <source>Verifying the digital signature and checksum…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="182"/>
+        <source>The update is verified (signature and checksum). Nothing is installed until you choose to continue.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="188"/>
+        <source>The installer will close the browser, ask for your permission and update in place. Your bookmarks, history and settings are preserved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="192"/>
+        <source>The system package installer will open and ask for your password. The browser itself never elevates privileges.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/UpdateDialog.cpp" line="196"/>
+        <source>The new AppImage will replace the current file (a .old backup is kept). Restart the browser to finish.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>UpdaterService</name>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="243"/>
+        <source>Update check cancelled.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="260"/>
+        <source>Refusing an update check over an insecure URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="297"/>
+        <source>Could not reach the update server: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="302"/>
+        <source>The update server redirected to an insecure URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="308"/>
+        <source>The update feed response is too large to be valid.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="316"/>
+        <source>The update feed response is malformed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="323"/>
+        <source>The update feed returned a draft release; drafts are never installed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="328"/>
+        <source>The latest published release is marked as a pre-release; pre-releases are never offered.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="336"/>
+        <source>The release is missing a version tag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="347"/>
+        <source>The release tag %1 is not a valid version.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="352"/>
+        <source>Version %1 looks like a pre-release; pre-releases are never offered.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="380"/>
+        <source>No package name is defined for this platform.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="405"/>
+        <source>The release is missing its package, checksum or signature asset — refusing to offer it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="423"/>
+        <source>Refusing to download the update from an insecure URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="431"/>
+        <source>Could not create a temporary directory for the download.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="478"/>
+        <source>The download failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="482"/>
+        <source>The download was redirected to an insecure URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="487"/>
+        <source>The downloaded file is too large to be a valid update.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="500"/>
+        <location filename="../src/updater/UpdaterService.cpp" line="504"/>
+        <source>Could not write the downloaded data to disk.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="513"/>
+        <source>The downloaded file&apos;s size does not match the release.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="517"/>
+        <source>Refusing to download the checksum list from an insecure URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="526"/>
+        <source>Refusing to download the signature from an insecure URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="545"/>
+        <source>Could not read the release signature.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="552"/>
+        <source>The release signature is INVALID — the update is refused. The currently installed version stays untouched.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="561"/>
+        <source>The signed checksum list does not contain this package.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="569"/>
+        <source>The package checksum does not match the signed checksum list — the update is refused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="581"/>
+        <source>The package does not match the digest published by the release server.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="597"/>
+        <source>No verified update is ready to install.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="605"/>
+        <source>Unexpected install channel on Windows.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="612"/>
+        <source>Could not start the installer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="622"/>
+        <source>The running AppImage path could not be determined.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="629"/>
+        <source>Could not stage the new AppImage next to the current one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="638"/>
+        <source>Could not make the new AppImage executable.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="646"/>
+        <source>Could not back up the current AppImage — nothing was changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="654"/>
+        <source>Could not swap in the new AppImage. The previous version was restored.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="657"/>
+        <source>The AppImage was updated. Restart the browser to finish.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="666"/>
+        <source>Could not hand the package to the system package installer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/updater/UpdaterService.cpp" line="669"/>
+        <source>The system package installer was opened. Finish the update there.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>WebPage</name>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="162"/>
+        <location filename="../src/app/WebPage.cpp" line="164"/>
         <source>your microphone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="164"/>
+        <location filename="../src/app/WebPage.cpp" line="166"/>
         <source>your camera</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="166"/>
+        <location filename="../src/app/WebPage.cpp" line="168"/>
         <source>your camera and microphone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="168"/>
+        <location filename="../src/app/WebPage.cpp" line="170"/>
         <source>your screen</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="170"/>
+        <location filename="../src/app/WebPage.cpp" line="172"/>
         <source>your screen and audio</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="172"/>
+        <location filename="../src/app/WebPage.cpp" line="174"/>
         <source>your mouse pointer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="174"/>
+        <location filename="../src/app/WebPage.cpp" line="176"/>
         <source>notifications</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="176"/>
+        <location filename="../src/app/WebPage.cpp" line="178"/>
         <source>your location</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="178"/>
+        <location filename="../src/app/WebPage.cpp" line="180"/>
         <source>your clipboard</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="180"/>
+        <location filename="../src/app/WebPage.cpp" line="182"/>
         <source>your local fonts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="182"/>
+        <location filename="../src/app/WebPage.cpp" line="184"/>
         <source>a device</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="201"/>
+        <location filename="../src/app/WebPage.cpp" line="203"/>
         <source>Secure connection failed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="202"/>
+        <location filename="../src/app/WebPage.cpp" line="204"/>
         <source>The connection to %1 was rejected:
 %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="209"/>
+        <location filename="../src/app/WebPage.cpp" line="211"/>
         <source>Security warning</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="211"/>
+        <location filename="../src/app/WebPage.cpp" line="213"/>
         <source>&lt;b&gt;%1&lt;/b&gt; uses an invalid security certificate.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="212"/>
+        <location filename="../src/app/WebPage.cpp" line="214"/>
         <source>%1
 
 Your connection is not private right now. Visiting this site could allow attackers to impersonate it or read your traffic.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="216"/>
+        <location filename="../src/app/WebPage.cpp" line="218"/>
         <source>Proceed anyway</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="217"/>
+        <location filename="../src/app/WebPage.cpp" line="219"/>
         <source>Go back (recommended)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="259"/>
+        <location filename="../src/app/WebPage.cpp" line="261"/>
         <source>Permission request</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="260"/>
+        <location filename="../src/app/WebPage.cpp" line="262"/>
         <source>&lt;b&gt;%1&lt;/b&gt; wants to use %2.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="262"/>
+        <location filename="../src/app/WebPage.cpp" line="264"/>
         <source>Remember for this site</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="264"/>
+        <location filename="../src/app/WebPage.cpp" line="266"/>
         <source>Allow</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="265"/>
+        <location filename="../src/app/WebPage.cpp" line="267"/>
         <source>Block</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="291"/>
+        <location filename="../src/app/WebPage.cpp" line="293"/>
         <source>Authentication required</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="295"/>
+        <location filename="../src/app/WebPage.cpp" line="297"/>
         <source>Site &quot;%1&quot; asks for authentication.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="299"/>
+        <location filename="../src/app/WebPage.cpp" line="301"/>
         <source>User name:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="300"/>
+        <location filename="../src/app/WebPage.cpp" line="302"/>
         <source>Password:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="619"/>
+        <location filename="../src/app/WebPage.cpp" line="676"/>
         <source>Choose a background image</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/app/WebPage.cpp" line="620"/>
+        <location filename="../src/app/WebPage.cpp" line="677"/>
         <source>Images (*.jpg *.jpeg *.png *.bmp *.webp);;All files (*)</source>
         <translation type="unfinished"></translation>
     </message>

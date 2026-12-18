@@ -31,13 +31,22 @@ int main(int argc, char *argv[])
     // Custom URL schemes must be registered before QApplication exists.
     NewTabSchemeHandler::registerNorScheme();
 
+    // SEC-01 (audit §9): organization + application names must be set
+    // BEFORE applyEarlyChromiumPrivacyFlags() runs — it constructs a
+    // default QSettings and resolves QStandardPaths::AppConfigLocation,
+    // and both pick their location from these names. With them unset the
+    // early privacy flags read a phantom settings file instead of the
+    // user's real NOR/nor-browser.conf, so all five restart-required
+    // privacy toggles silently never took effect. Both setters are
+    // static and explicitly legal before QApplication exists.
+    QCoreApplication::setOrganizationName(QStringLiteral("NOR"));
+    QCoreApplication::setApplicationName(QStringLiteral("nor-browser"));
+
     // Chromium-level privacy flags must be set before the WebEngine spins
     // up (it initializes with QApplication).
     applyEarlyChromiumPrivacyFlags();
 
     QApplication app(argc, argv);
-    QApplication::setApplicationName(QStringLiteral("nor-browser"));
-    QApplication::setOrganizationName(QStringLiteral("NOR"));
     QApplication::setApplicationDisplayName(QStringLiteral("NØR Browser"));
     QApplication::setApplicationVersion(QStringLiteral(NOR_VERSION));
     // Quit is managed by BrowserApplication (private windows may outlive
@@ -124,6 +133,10 @@ int main(int argc, char *argv[])
     QCommandLineOption smokePersistOption(QStringList{ QStringLiteral("smoke-persist") },
                                           QStringLiteral("Restart persistence. Run with phase 'seed' on a fresh profile to apply a pinned shortcut and a background through the real New Tab page, then re-run the browser with phase 'verify' on the same profile home to check both survived the restart."),
                                           QStringLiteral("phase"));
+    QCommandLineOption smokeSafeBrowsingOption(
+        QStringList{ QStringLiteral("smoke-safebrowsing") },
+        QStringLiteral("Safe Browsing end-to-end against a local test server base URL: a custom rule for the reserved test host blocked.example.org must block direct navigation, link clicks, redirects, popups/new tabs and iframes (private windows included), show the branded nor://blocked page with working Back/Home buttons, respect the whitelist and the master switch, and increment statistics. Saves a screenshot when a second value (a directory) is given."),
+        QStringLiteral("baseUrl"));
     QCommandLineOption screenshotOption(QStringList{ QStringLiteral("screenshot") },
                                         QStringLiteral("Save a window screenshot (used with --smoke)."),
                                         QStringLiteral("path"));
@@ -135,6 +148,7 @@ int main(int argc, char *argv[])
                         smokeTopSitesOption,
                         smokeChromeOption, smokeNewTabOption, smokeShowcaseOption,
                         smokeTabsOption, smokeConsoleOption, smokePersistOption,
+                        smokeSafeBrowsingOption,
                         screenshotOption });
     parser.process(app);
 
@@ -245,6 +259,14 @@ int main(int argc, char *argv[])
     }
     if (parser.isSet(smokePersistOption)) {
         const int rc = nor->runSmokePersist(parser.value(smokePersistOption));
+        delete nor;
+        return rc;
+    }
+    if (parser.isSet(smokeSafeBrowsingOption)) {
+        const QStringList sbValues = parser.values(smokeSafeBrowsingOption);
+        const int rc = nor->runSmokeSafeBrowsing(
+            sbValues.value(0),
+            sbValues.value(1));
         delete nor;
         return rc;
     }

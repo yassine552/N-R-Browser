@@ -134,6 +134,11 @@ run_mode_extra "fingerprint-shield" "--ignore-certificate-errors --ignore-gpu-bl
     --smoke-fingerprint "http://127.0.0.1:$PORT"
 run_mode_extra "tls-reject-self-signed" "--disable-gpu" --smoke-tls-bad "https://127.0.0.1:$((PORT + 1))/hello"
 run_mode_extra "https-real-internet" "--disable-gpu" --smoke-https "https://example.com"
+# Safe Browsing v1.3: the whole enforcement matrix (blocked.example.org
+# is a reserved test host; the smoke run never contacts any real site).
+run_mode_extra "safe-browsing" "--disable-gpu" \
+    --smoke-safebrowsing "http://127.0.0.1:$PORT" \
+    --smoke-safebrowsing "$BUILD_DIR"
 
 # Top Sites need a PRISTINE history for the new-user phase: run against a
 # dedicated scratch home (wiped each run) instead of the shared test-data.

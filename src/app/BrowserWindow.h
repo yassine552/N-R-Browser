@@ -22,6 +22,7 @@ class QSpacerItem;
 class SelectionTranslationPopup;
 class TabWidget;
 class TranslationBar;
+class UpdateDialog;
 class WebPage;
 class WebView;
 class QWidget;
@@ -127,6 +128,7 @@ private:
     void showDownloadsDialog();
     void showClearDataDialog();
     void showAboutDialog();
+    void showUpdateDialog();
     void showShortcutsDialog();
     void openUrlInCurrentTab(const QUrl &url);
     QWebEngineProfile *profileForWindow() const;
@@ -172,10 +174,12 @@ private:
     QToolButton *m_translateButton = nullptr;
     QMenu *m_translateMenu = nullptr;
 
-    // Full-page translation bar (below the bookmarks row, above the page)
-    // and the selection-translation popup.
+    // Full-page translation bar (below the bookmarks row, above the page),
+    // the selection-translation popup and the update dialog (both lazily
+    // created, window-owned).
     TranslationBar *m_translationBar = nullptr;
     SelectionTranslationPopup *m_selectionPopup = nullptr;
+    UpdateDialog *m_updateDialog = nullptr;
     QPointer<WebPage> m_translatorPage; // page whose translator drives the bar
 
     // There is deliberately NO QStatusBar: it permanently stole ~26px of
@@ -218,6 +222,7 @@ private:
     QAction *m_translatePage = nullptr;
     QAction *m_translateSelection = nullptr;
     QAction *m_shortcuts = nullptr;
+    QAction *m_checkUpdates = nullptr;
 
     QMenu *m_menuSectionFile = nullptr;
     QMenu *m_menuSectionView = nullptr;

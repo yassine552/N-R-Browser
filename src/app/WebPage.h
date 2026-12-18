@@ -15,6 +15,7 @@ class BrowserWindow;
 class FingerprintShield;
 class HistoryStore;
 class PageTranslator;
+namespace SafeBrowsing { class SafeBrowsingEngine; }
 
 // QWebEnginePage subclass owning all page-level policy:
 //  - TLS certificate error handling (never silently accepted)
@@ -71,6 +72,9 @@ protected:
     // Intercepts nor://newtab/action/... command URLs raised by the
     // new-tab page (pin/unpin/remove/edit/open) and blocks the navigation
     // itself: the action is executed natively and the page is reloaded.
+    // Also the Safe Browsing gate: main-frame navigations to a blocked
+    // website category are refused and replaced by the internal
+    // nor://blocked page (see handleBlockedPageAction for its buttons).
     bool acceptNavigationRequest(const QUrl &url, NavigationType type,
                                  bool isMainFrame) override;
     // Makes the page's JavaScript console OBSERVABLE: errors and warnings
@@ -94,9 +98,13 @@ private slots:
 private:
     AdBlockClient *adBlockClient() const;
     FingerprintShield *fingerprintShield() const;
+    SafeBrowsing::SafeBrowsingEngine *safeBrowsingEngine() const;
     // Executes one new-tab command URL; returns true when the page should
     // be reloaded afterwards (state changed).
     bool handleNewTabAction(const QUrl &commandUrl);
+    // Executes one blocked-page command URL (nor://blocked/action/back or
+    // .../home). Returns true when the action changed the page state.
+    void handleBlockedPageAction(const QUrl &commandUrl);
     // New Tab customization commands (background selection/import, glass
     // preferences, reset). Allowed in private windows: preferences are not
     // browsing data.
