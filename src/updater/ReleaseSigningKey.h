@@ -20,5 +20,5 @@ namespace ReleaseSigningKey
 {
 // 32 raw bytes as 64 lowercase hex characters.
 inline constexpr char kEd25519PublicKeyHex[] =
-    "76d493afb0404da3c0b692378ba33f52270d815b2230fc88156ec00db4f67141";
+    "01e0b6451ab1753160aafc06da16d106cb5a1f6aaa76867aa593bd8819dfee7c";
 }
