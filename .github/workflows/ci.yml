@@ -108,7 +108,13 @@ jobs:
             aqtinstall==3.3.0 ninja==1.13.2 cmake==4.5.1
           cmake --version
           ninja --version
-          pip3 show aqtinstall | grep -m1 '^Version:'
+          # NOTE: never pipe a pip3 producer into an early-exiting
+          # consumer (grep -m1, grep -q, head) under `set -o pipefail`:
+          # the consumer closes the pipe right after its match while
+          # `pip3 show` is still writing, pip dies with BrokenPipeError
+          # (exit code 120) and pipefail fails the whole step. A plain
+          # grep (no -m) reads to EOF instead and cannot break the pipe.
+          pip3 show aqtinstall | grep '^Version:'
 
       - name: Install the pinned Rust toolchain (1.99.1)
         shell: bash
