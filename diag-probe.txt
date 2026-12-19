@@ -1,0 +1,8 @@
+Diagnostic probe: non-workflow file write test on the ci/ branch.
+
+Purpose: verify that the GitHub App can commit non-workflow files
+(contents API) while .github/workflows/** writes are refused with
+"Resource not accessible by integration" (missing Workflows
+permission on the App installation).
+
+This file is scratch; safe to delete together with the ci/ branch.
