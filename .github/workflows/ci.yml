@@ -211,8 +211,14 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
+          # qtwebchannel + qtpositioning are REQUIRED by QtWebEngineCore's
+          # CMake config — the SAME module set the windows job installs
+          # below: aqt does not resolve inter-module dependencies the way
+          # the online installer does, so without them find_package(Qt6
+          # WebEngineWidgets) fails with "Qt6WebChannel could not be
+          # found" (run 50470687380, job 155730843644).
           aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 \
-            -m qtwebengine qtshadertools -O /opt/Qt
+            -m qtwebengine qtwebchannel qtpositioning qtshadertools -O /opt/Qt
 
       - name: Configure (CMake, Rust ad-block engine)
         shell: bash
