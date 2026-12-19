@@ -287,12 +287,20 @@ jobs:
         run: |
           set -euxo pipefail
           chmod +x dist/NOR-Browser-${NOR_VERSION}-x86_64.AppImage
-          python3 tests/scripts/testserver.py 8001 &
+          # NOTE: testserver.py listens on BOTH <port> (HTTP) and <port>+1
+          # (TLS), and the DEB lifecycle step's server (started with
+          # `testserver.py 8000 &`, still running inside this container)
+          # already owns 8000 AND 8001 — so this step MUST use a port pair
+          # the first server does not own (8002/8003). Using 8001 here
+          # crashed the second server with "Address already in use" and
+          # the smoke then hit the first server's TLS listener (run
+          # 50471157267, job 155732853329: 2/5 checks failed).
+          python3 tests/scripts/testserver.py 8002 &
           sleep 2
           xvfb-run -a --server-args="-screen 0 1366x768x24" \
             env QTWEBENGINE_DISABLE_SANDBOX=1 \
             dist/NOR-Browser-${NOR_VERSION}-x86_64.AppImage \
-            --appimage-extract-and-run --smoke http://127.0.0.1:8001 \
+            --appimage-extract-and-run --smoke http://127.0.0.1:8002 \
             --screenshot /tmp/appimage-smoke.png
           echo "AppImage run = PASS"
 
