@@ -1,0 +1,122 @@
+# Diagnostic workflow: reproduces ONLY the first steps of the CI linux
+# job (ubuntu:22.04 container, apt toolchain + pinned pip tooling) with
+# verbose, retried commands that surface the real error lines as
+# ::error:: annotations — visible on the public job page, because the
+# raw job logs themselves require admin rights to view.
+#
+# Context: CI run 50392714936 (2026-12-18 21:32Z) and the re-run on the
+# same commit (run 50413801416, 2026-12-18 23:53Z) BOTH failed in the
+# "Install toolchain and runtime dependencies" step in <45 s with exit
+# code 120 — a code no command in that script is documented to return.
+# This diagnostic narrows down WHICH command fails and WHY, in public.
+name: Linux toolchain diagnostic
+
+on:
+  push:
+    branches: ['ci/**']
+
+permissions:
+  contents: read
+
+env:
+  DEBIAN_FRONTEND: noninteractive
+
+jobs:
+  diag:
+    name: Diagnose the failing toolchain step
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:22.04
+      options: --security-opt seccomp=unconfined
+    steps:
+      - name: Diag -1 - environment probe (sources, proxies, DNS)
+        shell: bash
+        run: |
+          set -uxo pipefail
+          echo "::notice::env-proxy=[${http_proxy:-none}|${https_proxy:-none}|${no_proxy:-none}]"
+          # What apt mirrors is this container pointed at?
+          grep -rhv '^#' /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | grep -v '^$' | head -8 > /tmp/srcs || true
+          while IFS= read -r l; do echo "::notice::apt-source: $l"; done < /tmp/srcs
+          # Can the container resolve + reach the Ubuntu archive at all?
+          # (python3 is in the ubuntu:22.04 base image; curl is NOT — it is
+          # exactly what the failing step installs.)
+          getent hosts archive.ubuntu.com > /tmp/dns.txt 2>&1 || echo "DNS-FAIL" >> /tmp/dns.txt
+          while IFS= read -r l; do echo "::notice::dns: $l"; done < /tmp/dns.txt
+          python3 -c "import urllib.request; r=urllib.request.urlopen('http://archive.ubuntu.com/ubuntu/', timeout=15); print('HTTP', r.status)" > /tmp/http.txt 2>&1 || echo "HTTP-FAIL" >> /tmp/http.txt
+          while IFS= read -r l; do echo "::notice::archive-reach: $l"; done < /tmp/http.txt
+
+      - name: Diag 0 - apt-get update (verbose, retried)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          tries=3
+          n=1
+          until apt-get update 2>&1 | tee /tmp/apt-update.log; do
+            if [ "$n" -ge "$tries" ]; then
+              grep -E '^(E:|W:|Err:)' /tmp/apt-update.log | head -12 > /tmp/errs || true
+              while IFS= read -r l; do echo "::error::apt-get update: $l"; done < /tmp/errs
+              tail -6 /tmp/apt-update.log | while IFS= read -r l; do echo "::error::apt-update tail: $l"; done
+              exit 100
+            fi
+            echo "apt-get update attempt $n failed; retrying in $((n*10)) s"
+            sleep $((n*10)); n=$((n+1))
+          done
+          echo '::notice::apt-get update OK'
+
+      - name: Diag 1 - apt-get install (verbose, retried)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          tries=3
+          n=1
+          until apt-get install -y --no-install-recommends \
+            build-essential curl git ca-certificates \
+            python3 python3-pip file binutils \
+            libssl-dev xvfb xauth \
+            libgl1 libegl1 libopengl0 libglx0 libglvnd0 \
+            libgl-dev libopengl-dev \
+            libfontconfig1 libfreetype6 libglib2.0-0 \
+            libx11-6 libx11-xcb1 libxcb1 libxcb-cursor0 libxcb-glx0 \
+            libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render0 libxcb-render-util0 libxcb-shape0 \
+            libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1 \
+            libxkbcommon0 libxkbcommon-x11-0 libxext6 libxfixes3 \
+            libxi6 libxtst6 libxcomposite1 libxdamage1 libxrandr2 \
+            libgbm1 libdrm2 libnss3 libnspr4 libasound2 libdbus-1-3 \
+            libcups2 2>&1 | tee /tmp/apt-install.log; do
+            if [ "$n" -ge "$tries" ]; then
+              grep -E '^(E:|W:|Err:)' /tmp/apt-install.log | head -12 > /tmp/errs || true
+              while IFS= read -r l; do echo "::error::apt-get install: $l"; done < /tmp/errs
+              tail -6 /tmp/apt-install.log | while IFS= read -r l; do echo "::error::apt-install tail: $l"; done
+              exit 100
+            fi
+            echo "apt-get install attempt $n failed; retrying in $((n*10)) s"
+            sleep $((n*10)); n=$((n+1))
+          done
+          echo '::notice::apt-get install OK'
+
+      - name: Diag 2 - pip3 install pinned tooling (retried)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          tries=3
+          n=1
+          until pip3 install --no-cache-dir \
+            aqtinstall==3.3.0 ninja==1.13.2 cmake==4.5.1 2>&1 | tee /tmp/pip-install.log; do
+            if [ "$n" -ge "$tries" ]; then
+              tail -15 /tmp/pip-install.log | while IFS= read -r l; do echo "::error::pip3: $l"; done
+              exit 1
+            fi
+            echo "pip3 install attempt $n failed; retrying in $((n*10)) s"
+            sleep $((n*10)); n=$((n+1))
+          done
+          echo '::notice::pip3 install OK'
+
+      - name: Diag 3 - assert the pinned versions
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cmake --version
+          ninja --version
+          pip3 show aqtinstall | grep -m1 '^Version:'
+          echo '::notice::ALL TOOLCHAIN STEPS PASSED — the container apt+pip path is healthy'
