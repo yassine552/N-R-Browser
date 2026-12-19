@@ -137,10 +137,14 @@ $mustHave = @(
 foreach ($f in $mustHave) {
     Check (Test-Path (Join-Path $InstallDir $f)) "installed file present: $f"
 }
-foreach ($pat in @('libcrypto*-x64.dll', 'libssl*-x64.dll')) {
-    $hit = Get-ChildItem $InstallDir -Filter $pat -File
-    Check ($hit.Count -gt 0) ("OpenSSL runtime installed app-locally: $pat ($($hit.Name -join ','))")
-}
+# OpenSSL runtime: exactly the DLL the executable imports must be
+# app-local (libcrypto-4-x64.dll — the updater's Ed25519 verification).
+# libssl is deliberately NOT required: nothing in the package imports it
+# (Qt's TLS openssl backend resolves OpenSSL dynamically at runtime and
+# the default Windows TLS backend is Schannel) — the recursive PE audit
+# in the pipeline proves the import closure of everything shipped.
+$hit = Get-ChildItem $InstallDir -Filter 'libcrypto*-x64.dll' -File
+Check ($hit.Count -gt 0) ("OpenSSL runtime installed app-locally (the exe's Ed25519 import): $($hit.Name -join ',')" )
 Check (Test-Path (Join-Path $InstallDir 'translations\qtwebengine_locales')) 'WebEngine locale packs installed'
 Check (Test-Path (Join-Path $InstallDir 'unins000.exe')) 'uninstaller (unins000.exe) installed'
 Check (-not (Test-Path (Join-Path $InstallDir 'vc_redist.x64.exe'))) 'vc_redist.x64.exe NOT dropped into the program folder (staged only as {tmp} prerequisite)'
