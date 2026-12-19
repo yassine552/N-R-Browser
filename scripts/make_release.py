@@ -153,6 +153,7 @@ def main() -> None:
             "nor-browser/packaging/windows/finalize_deploy.ps1",
             "nor-browser/packaging/windows/test_installer_lifecycle.ps1",
             "nor-browser/docs/WINDOWS_INSTALLER_AUDIT.md",
+            "nor-browser/docs/INSTALLER_TEST_REPORT.md",
             "nor-browser/src/updater/SemVer.h",
             "nor-browser/src/updater/SemVer.cpp",
             "nor-browser/src/updater/Ed25519Verifier.h",
