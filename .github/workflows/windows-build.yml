@@ -1,16 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The NØR Browser authors
 #
-# NØR Browser v1.3.0 — dedicated Windows build workflow (branch
-# update/nor-browser-v1.3.0). Companion spec: docs/WINDOWS_BUILD.md §CI.
+# NØR Browser v1.3.0 — dedicated Windows build workflow (runs on
+# main and on update/nor-browser-v1.3.0). Companion spec:
+# docs/WINDOWS_BUILD.md §CI.
 #
 #   windows-rust    : the SHIPPED configuration — Rust ad-block engine
 #                     (toolchain 1.99.1 pinned by
 #                     adblock-sys/rust-toolchain.toml) → ZIP +
-#                     Inno Setup installer + SHA-256 manifest.
+#                     Inno Setup installer + SHA-256 manifest + the
+#                     recursive PE dependency audit + the installer
+#                     lifecycle acceptance test (install → launch →
+#                     uninstall, user data preserved).
 #   windows-builtin  : the fallback configuration — built-in C++ engine,
 #                     NO Rust toolchain installed → -builtin ZIP +
-#                     SHA-256 manifest.
+#                     SHA-256 manifest (same PE audit).
 #
 # Both jobs: MSVC 2022 x64 (never MinGW) + Ninja + Qt 6.8.3
 # win64_msvc2022_64 (WebEngine) + full CTest (no skipped tests, no
@@ -32,7 +36,10 @@ name: Windows Build
 
 on:
   push:
-    branches: [update/nor-browser-v1.3.0]
+    # main (post-merge CI for the shipped tree) + the v1.3.0 integration
+    # branch. Both jobs (Rust + BuiltIn) therefore keep running for
+    # every pushed commit on main.
+    branches: [update/nor-browser-v1.3.0, main]
   workflow_dispatch:
 
 permissions:
@@ -74,6 +81,8 @@ jobs:
             'packaging/windows/nor-browser.rc.in',
             'packaging/windows/nor-browser.ico',
             'packaging/windows/nor-browser.iss',
+            'packaging/windows/audit_pe_deps.ps1',
+            'packaging/windows/test_installer_lifecycle.ps1',
             'resources/resources.qrc',
             'tests/scripts/testserver.py',
             'tests/fixtures/filterlists/easylist.txt',
@@ -567,6 +576,17 @@ jobs:
             Write-Host ('{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring($root.Length + 1))
           }
 
+      - name: Audit PE dependencies recursively (dumpbin import tables)
+        run: |
+          # Recursive import-table audit of the COMPLETE deployed tree —
+          # every .exe/.dll parsed with dumpbin /dependents, every import
+          # resolved app-locally / from System32 / as an API set; explicit
+          # guards for the bundled OpenSSL runtime and vc_redist.x64.exe.
+          # Full rationale: docs/WINDOWS_INSTALLER_AUDIT.md.
+          pwsh -NoProfile -ExecutionPolicy Bypass -File packaging\windows\audit_pe_deps.ps1 `
+              -DeployDir "$((Resolve-Path build\deploy).Path)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Build the Inno Setup installer
         run: |
           # nor-browser.iss bundles the complete build\deploy tree; the
@@ -587,6 +607,25 @@ jobs:
             Write-Error "installer is empty: $installer"; exit 1
           }
           Write-Host "installer: $((Get-Item $installer).Length) bytes"
+
+      - name: Installer lifecycle test (install → launch → uninstall)
+        run: |
+          # REAL acceptance test of the produced installer on this
+          # runner: silent install (with the desktop-icon task) →
+          # installed-file / registry / shortcut verification → launch
+          # the INSTALLED browser (--version + a navigation smoke against
+          # the local test server) → silent uninstall → verify removal
+          # AND that the seeded user-data marker survived it. The
+          # runner's preinstalled MSVC runtime exercises the .iss
+          # prerequisite detection path (bundled vc_redist skipped —
+          # asserted via the setup log).
+          pwsh -NoProfile -ExecutionPolicy Bypass -File packaging\windows\test_installer_lifecycle.ps1 `
+              -InstallerPath "dist\NOR-Browser-Setup-$($env:NOR_VERSION)-x64.exe" `
+              -Version "$env:NOR_VERSION" `
+              -TestServerScript "tests\scripts\testserver.py" `
+              -TestServerPort 8477 `
+              -LogDir "$((New-Item -ItemType Directory -Force build\lifecycle).Path)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build the ZIP distribution
         run: |
@@ -640,6 +679,7 @@ jobs:
             inno.log
             build/diag/
             build/smoke/
+            build/lifecycle/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -661,6 +701,8 @@ jobs:
             'packaging/windows/nor-browser.rc.in',
             'packaging/windows/nor-browser.ico',
             'packaging/windows/nor-browser.iss',
+            'packaging/windows/audit_pe_deps.ps1',
+            'packaging/windows/test_installer_lifecycle.ps1',
             'resources/resources.qrc',
             'tests/scripts/testserver.py',
             'tests/fixtures/filterlists/easylist.txt',
@@ -1094,6 +1136,14 @@ jobs:
           Get-ChildItem $root -Recurse -File | ForEach-Object {
             Write-Host ('{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring($root.Length + 1))
           }
+
+      - name: Audit PE dependencies recursively (dumpbin import tables)
+        run: |
+          # Same recursive import-table audit as the windows-rust job —
+          # the fallback configuration must be equally self-contained.
+          pwsh -NoProfile -ExecutionPolicy Bypass -File packaging\windows\audit_pe_deps.ps1 `
+              -DeployDir "$((Resolve-Path build\deploy).Path)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build the ZIP distribution (-builtin)
         run: |
