@@ -1,16 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The NØR Browser authors
 #
-# NØR Browser v1.3.0 — dedicated Windows build workflow (branch
-# update/nor-browser-v1.3.0). Companion spec: docs/WINDOWS_BUILD.md §CI.
+# NØR Browser v1.3.0 — dedicated Windows build workflow (runs on
+# main and on update/nor-browser-v1.3.0). Companion spec:
+# docs/WINDOWS_BUILD.md §CI.
 #
 #   windows-rust    : the SHIPPED configuration — Rust ad-block engine
 #                     (toolchain 1.99.1 pinned by
 #                     adblock-sys/rust-toolchain.toml) → ZIP +
-#                     Inno Setup installer + SHA-256 manifest.
+#                     Inno Setup installer + SHA-256 manifest + the
+#                     recursive PE dependency audit + the installer
+#                     lifecycle acceptance test (install → launch →
+#                     uninstall, user data preserved).
 #   windows-builtin  : the fallback configuration — built-in C++ engine,
 #                     NO Rust toolchain installed → -builtin ZIP +
-#                     SHA-256 manifest.
+#                     SHA-256 manifest (same PE audit).
 #
 # Both jobs: MSVC 2022 x64 (never MinGW) + Ninja + Qt 6.8.3
 # win64_msvc2022_64 (WebEngine) + full CTest (no skipped tests, no
@@ -32,7 +36,10 @@ name: Windows Build
 
 on:
   push:
-    branches: [update/nor-browser-v1.3.0]
+    # main (post-merge CI for the shipped tree) + the v1.3.0 integration
+    # branch. Both jobs (Rust + BuiltIn) therefore keep running for
+    # every pushed commit on main.
+    branches: [update/nor-browser-v1.3.0, main]
   workflow_dispatch:
 
 permissions:
@@ -74,6 +81,9 @@ jobs:
             'packaging/windows/nor-browser.rc.in',
             'packaging/windows/nor-browser.ico',
             'packaging/windows/nor-browser.iss',
+            'packaging/windows/audit_pe_deps.ps1',
+            'packaging/windows/test_installer_lifecycle.ps1',
+            'packaging/windows/finalize_deploy.ps1',
             'resources/resources.qrc',
             'tests/scripts/testserver.py',
             'tests/fixtures/filterlists/easylist.txt',
@@ -494,28 +504,21 @@ jobs:
           Copy-Item "$tx\qtbase_ar.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           Copy-Item "$tx\qtbase_fr.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           # OpenSSL runtime DLLs: the updater's Ed25519 verification.
-          # The DLL names carry the OpenSSL major version (libcrypto-
-          # 4-x64.dll / libssl-4-x64.dll for the pinned 4.1.1 package);
-          # resolved by pattern from the detected root so packaging
-          # never depends on the exact suffix.
-          $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto-*-x64.dll' |
-                        Select-Object -First 1
-          if (-not $cryptoDll) {
-            $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto*.dll' |
-                          Select-Object -First 1
-          }
-          $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl-*-x64.dll' |
-                     Select-Object -First 1
-          if (-not $sslDll) {
-            $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl*.dll' |
-                       Select-Object -First 1
-          }
-          if (-not $cryptoDll -or -not $sslDll) {
-            Write-Error "OpenSSL runtime DLLs not found in $($env:OPENSSL_ROOT)\bin"; exit 1
-          }
-          Write-Host "OpenSSL runtime: $($cryptoDll.Name), $($sslDll.Name)"
-          Copy-Item $cryptoDll.FullName, $sslDll.FullName build\deploy\
-          Get-ChildItem build\deploy | Select-Object Name
+          # FINAL import-table-driven resolution (packaging/windows/
+          # finalize_deploy.ps1): nor-browser.exe links the 4-series
+          # runtime (libcrypto-4-x64.dll) while Qt's TLS openssl
+          # backend plugin imports the 3-series pair — every
+          # libcrypto/libssl DLL any shipped binary imports is copied
+          # EXACTLY. The old "first pattern match" copy grabbed
+          # libcrypto-3-x64.dll and missed the exe's 4-series import
+          # (the literal "libcrypto-4-x64.dll missing" error on
+          # end-user machines; CI runners masked it via PATH). The
+          # script also prunes plugins with unsatisfiable vendor
+          # imports (NMEA position, Mimer/PostgreSQL SQL drivers).
+          pwsh -NoProfile -ExecutionPolicy Bypass -File packaging\windows\finalize_deploy.ps1 `
+              -DeployDir "$((Resolve-Path build\deploy).Path)" `
+              -OpensslRoot "$env:OPENSSL_ROOT"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify the deployed package (runtime files, WebEngine, version)
         run: |
@@ -541,18 +544,15 @@ jobs:
           # top-level locales\ directory.
           $pak = Get-ChildItem 'build\deploy\translations\qtwebengine_locales' -Recurse -Filter '*.pak' -ErrorAction SilentlyContinue
           if (-not $pak) { Write-Error 'deploy missing WebEngine locale packs (translations\qtwebengine_locales\*.pak)'; exit 1 }
-          # OpenSSL runtime: resolved by the same patterns as the deploy
-          # step (the exact DLL suffix follows the OpenSSL major version).
-          if (-not (Get-ChildItem 'build\deploy' -Filter 'libcrypto*-x64.dll' -ErrorAction SilentlyContinue)) {
-            Write-Error 'deploy missing the OpenSSL libcrypto runtime DLL'; exit 1
-          }
-          if (-not (Get-ChildItem 'build\deploy' -Filter 'libssl*-x64.dll' -ErrorAction SilentlyContinue)) {
-            Write-Error 'deploy missing the OpenSSL libssl runtime DLL'; exit 1
-          }
-          Get-ChildItem 'build\deploy' -Filter 'libcrypto*.dll' -ErrorAction SilentlyContinue |
-            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
-          Get-ChildItem 'build\deploy' -Filter 'libssl*.dll' -ErrorAction SilentlyContinue |
-            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
+          # OpenSSL runtime: exactly the DLL the executable imports
+          # (libcrypto-4-x64.dll) is deployed app-locally; libssl is NOT
+          # required — nothing in the package imports it (the default
+          # Windows TLS backend is Schannel and Qt's openssl backend
+          # resolves OpenSSL dynamically at runtime). The full import
+          # closure is asserted by the recursive PE audit step.
+          $hit = Get-ChildItem 'build\deploy' -Filter 'libcrypto*-x64.dll' -ErrorAction SilentlyContinue
+          if (-not $hit) { Write-Error 'deploy missing the OpenSSL libcrypto runtime DLL (the exe Ed25519 import)'; exit 1 }
+          $hit | ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
           # The generated version resource must carry the release
           # version (packaging/windows/nor-browser.rc.in <- CMake
           # project version 1.3.0).
@@ -566,6 +566,17 @@ jobs:
           Get-ChildItem $root -Recurse -File | ForEach-Object {
             Write-Host ('{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring($root.Length + 1))
           }
+
+      - name: Audit PE dependencies recursively (dumpbin import tables)
+        run: |
+          # Recursive import-table audit of the COMPLETE deployed tree —
+          # every .exe/.dll parsed with dumpbin /dependents, every import
+          # resolved app-locally / from System32 / as an API set; explicit
+          # guards for the bundled OpenSSL runtime and vc_redist.x64.exe.
+          # Full rationale: docs/WINDOWS_INSTALLER_AUDIT.md.
+          pwsh -NoProfile -ExecutionPolicy Bypass -File packaging\windows\audit_pe_deps.ps1 `
+              -DeployDir "$((Resolve-Path build\deploy).Path)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build the Inno Setup installer
         run: |
@@ -587,6 +598,25 @@ jobs:
             Write-Error "installer is empty: $installer"; exit 1
           }
           Write-Host "installer: $((Get-Item $installer).Length) bytes"
+
+      - name: Installer lifecycle test (install → launch → uninstall)
+        run: |
+          # REAL acceptance test of the produced installer on this
+          # runner: silent install (with the desktop-icon task) →
+          # installed-file / registry / shortcut verification → launch
+          # the INSTALLED browser (--version + a navigation smoke against
+          # the local test server) → silent uninstall → verify removal
+          # AND that the seeded user-data marker survived it. The
+          # runner's preinstalled MSVC runtime exercises the .iss
+          # prerequisite detection path (bundled vc_redist skipped —
+          # asserted via the setup log).
+          pwsh -NoProfile -ExecutionPolicy Bypass -File packaging\windows\test_installer_lifecycle.ps1 `
+              -InstallerPath "dist\NOR-Browser-Setup-$($env:NOR_VERSION)-x64.exe" `
+              -Version "$env:NOR_VERSION" `
+              -TestServerScript "tests\scripts\testserver.py" `
+              -TestServerPort 8477 `
+              -LogDir "build\lifecycle"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build the ZIP distribution
         run: |
@@ -640,6 +670,7 @@ jobs:
             inno.log
             build/diag/
             build/smoke/
+            build/lifecycle/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -661,6 +692,9 @@ jobs:
             'packaging/windows/nor-browser.rc.in',
             'packaging/windows/nor-browser.ico',
             'packaging/windows/nor-browser.iss',
+            'packaging/windows/audit_pe_deps.ps1',
+            'packaging/windows/test_installer_lifecycle.ps1',
+            'packaging/windows/finalize_deploy.ps1',
             'resources/resources.qrc',
             'tests/scripts/testserver.py',
             'tests/fixtures/filterlists/easylist.txt',
@@ -1029,27 +1063,14 @@ jobs:
           Copy-Item "$tx\qtbase_ar.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           Copy-Item "$tx\qtbase_fr.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           # OpenSSL runtime DLLs: the updater's Ed25519 verification.
-          # Resolved by pattern from the detected root (the DLL suffix
-          # follows the OpenSSL major version) — same as the windows-rust
-          # job's deploy step.
-          $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto-*-x64.dll' |
-                        Select-Object -First 1
-          if (-not $cryptoDll) {
-            $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto*.dll' |
-                          Select-Object -First 1
-          }
-          $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl-*-x64.dll' |
-                     Select-Object -First 1
-          if (-not $sslDll) {
-            $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl*.dll' |
-                       Select-Object -First 1
-          }
-          if (-not $cryptoDll -or -not $sslDll) {
-            Write-Error "OpenSSL runtime DLLs not found in $($env:OPENSSL_ROOT)\bin"; exit 1
-          }
-          Write-Host "OpenSSL runtime: $($cryptoDll.Name), $($sslDll.Name)"
-          Copy-Item $cryptoDll.FullName, $sslDll.FullName build\deploy\
-          Get-ChildItem build\deploy | Select-Object Name
+          # Same FINAL import-table-driven resolution as the windows-rust
+          # job (packaging/windows/finalize_deploy.ps1 — every
+          # libcrypto/libssl DLL any shipped binary imports is copied
+          # exactly; plugins with unsatisfiable vendor imports pruned).
+          pwsh -NoProfile -ExecutionPolicy Bypass -File packaging\windows\finalize_deploy.ps1 `
+              -DeployDir "$((Resolve-Path build\deploy).Path)" `
+              -OpensslRoot "$env:OPENSSL_ROOT"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify the deployed package (runtime files, WebEngine, version)
         run: |
@@ -1072,18 +1093,15 @@ jobs:
           # top-level locales\ directory.
           $pak = Get-ChildItem 'build\deploy\translations\qtwebengine_locales' -Recurse -Filter '*.pak' -ErrorAction SilentlyContinue
           if (-not $pak) { Write-Error 'deploy missing WebEngine locale packs (translations\qtwebengine_locales\*.pak)'; exit 1 }
-          # OpenSSL runtime: resolved by the same patterns as the deploy
-          # step (the exact DLL suffix follows the OpenSSL major version).
-          if (-not (Get-ChildItem 'build\deploy' -Filter 'libcrypto*-x64.dll' -ErrorAction SilentlyContinue)) {
-            Write-Error 'deploy missing the OpenSSL libcrypto runtime DLL'; exit 1
-          }
-          if (-not (Get-ChildItem 'build\deploy' -Filter 'libssl*-x64.dll' -ErrorAction SilentlyContinue)) {
-            Write-Error 'deploy missing the OpenSSL libssl runtime DLL'; exit 1
-          }
-          Get-ChildItem 'build\deploy' -Filter 'libcrypto*.dll' -ErrorAction SilentlyContinue |
-            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
-          Get-ChildItem 'build\deploy' -Filter 'libssl*.dll' -ErrorAction SilentlyContinue |
-            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
+          # OpenSSL runtime: exactly the DLL the executable imports
+          # (libcrypto-4-x64.dll) is deployed app-locally; libssl is NOT
+          # required — nothing in the package imports it (the default
+          # Windows TLS backend is Schannel and Qt's openssl backend
+          # resolves OpenSSL dynamically at runtime). The full import
+          # closure is asserted by the recursive PE audit step.
+          $hit = Get-ChildItem 'build\deploy' -Filter 'libcrypto*-x64.dll' -ErrorAction SilentlyContinue
+          if (-not $hit) { Write-Error 'deploy missing the OpenSSL libcrypto runtime DLL (the exe Ed25519 import)'; exit 1 }
+          $hit | ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
           $pv = (Get-Item build\deploy\nor-browser.exe).VersionInfo.ProductVersion
           if ($pv -ne $env:NOR_VERSION) {
             Write-Error "ProductVersion is '$pv', expected '$($env:NOR_VERSION)'"; exit 1
@@ -1094,6 +1112,14 @@ jobs:
           Get-ChildItem $root -Recurse -File | ForEach-Object {
             Write-Host ('{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring($root.Length + 1))
           }
+
+      - name: Audit PE dependencies recursively (dumpbin import tables)
+        run: |
+          # Same recursive import-table audit as the windows-rust job —
+          # the fallback configuration must be equally self-contained.
+          pwsh -NoProfile -ExecutionPolicy Bypass -File packaging\windows\audit_pe_deps.ps1 `
+              -DeployDir "$((Resolve-Path build\deploy).Path)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build the ZIP distribution (-builtin)
         run: |

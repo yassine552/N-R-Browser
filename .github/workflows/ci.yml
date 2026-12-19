@@ -108,7 +108,13 @@ jobs:
             aqtinstall==3.3.0 ninja==1.13.2 cmake==4.5.1
           cmake --version
           ninja --version
-          pip3 show aqtinstall | grep -m1 '^Version:'
+          # NOTE: never pipe a pip3 producer into an early-exiting
+          # consumer (grep -m1, grep -q, head) under `set -o pipefail`:
+          # the consumer closes the pipe right after its match while
+          # `pip3 show` is still writing, pip dies with BrokenPipeError
+          # (exit code 120) and pipefail fails the whole step. A plain
+          # grep (no -m) reads to EOF instead and cannot break the pipe.
+          pip3 show aqtinstall | grep '^Version:'
 
       - name: Install the pinned Rust toolchain (1.99.1)
         shell: bash
@@ -205,8 +211,14 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
+          # qtwebchannel + qtpositioning are REQUIRED by QtWebEngineCore's
+          # CMake config — the SAME module set the windows job installs
+          # below: aqt does not resolve inter-module dependencies the way
+          # the online installer does, so without them find_package(Qt6
+          # WebEngineWidgets) fails with "Qt6WebChannel could not be
+          # found" (run 50470687380, job 155730843644).
           aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 \
-            -m qtwebengine qtshadertools -O /opt/Qt
+            -m qtwebengine qtwebchannel qtpositioning qtshadertools -O /opt/Qt
 
       - name: Configure (CMake, Rust ad-block engine)
         shell: bash
@@ -275,12 +287,20 @@ jobs:
         run: |
           set -euxo pipefail
           chmod +x dist/NOR-Browser-${NOR_VERSION}-x86_64.AppImage
-          python3 tests/scripts/testserver.py 8001 &
+          # NOTE: testserver.py listens on BOTH <port> (HTTP) and <port>+1
+          # (TLS), and the DEB lifecycle step's server (started with
+          # `testserver.py 8000 &`, still running inside this container)
+          # already owns 8000 AND 8001 — so this step MUST use a port pair
+          # the first server does not own (8002/8003). Using 8001 here
+          # crashed the second server with "Address already in use" and
+          # the smoke then hit the first server's TLS listener (run
+          # 50471157267, job 155732853329: 2/5 checks failed).
+          python3 tests/scripts/testserver.py 8002 &
           sleep 2
           xvfb-run -a --server-args="-screen 0 1366x768x24" \
             env QTWEBENGINE_DISABLE_SANDBOX=1 \
             dist/NOR-Browser-${NOR_VERSION}-x86_64.AppImage \
-            --appimage-extract-and-run --smoke http://127.0.0.1:8001 \
+            --appimage-extract-and-run --smoke http://127.0.0.1:8002 \
             --screenshot /tmp/appimage-smoke.png
           echo "AppImage run = PASS"
 
@@ -325,6 +345,9 @@ jobs:
             'packaging/windows/nor-browser.rc.in',
             'packaging/windows/nor-browser.ico',
             'packaging/windows/nor-browser.iss',
+            'packaging/windows/audit_pe_deps.ps1',
+            'packaging/windows/test_installer_lifecycle.ps1',
+            'packaging/windows/finalize_deploy.ps1',
             'resources/resources.qrc',
             'translations/nor-browser_en.ts',
             'translations/nor-browser_ar.ts',
@@ -479,34 +502,45 @@ jobs:
           Copy-Item "$tx\qtbase_ar.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           Copy-Item "$tx\qtbase_fr.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           # OpenSSL runtime DLLs: the updater's Ed25519 verification.
-          # Resolved by pattern from the detected root (the DLL suffix
-          # follows the OpenSSL major version) — the same approach the
-          # dedicated windows-build.yml uses. The root is detected again
-          # here because PowerShell variables do not cross step boundaries.
+          # FINAL import-table-driven resolution (packaging/windows/
+          # finalize_deploy.ps1): the exe links the 4-series runtime
+          # (libcrypto-4-x64.dll) while Qt's TLS openssl backend plugin
+          # imports the 3-series pair — every libcrypto/libssl DLL any
+          # shipped binary imports is copied EXACTLY (the old
+          # "first pattern match" copy grabbed libcrypto-3-x64.dll and
+          # missed the exe's 4-series import: the literal
+          # "libcrypto-4-x64.dll missing" error on end-user machines;
+          # CI runners masked it because the choco OpenSSL bin dir is
+          # on the runner PATH). The same script prunes the plugins
+          # whose vendor imports can never be satisfied (NMEA position
+          # backend, Mimer/PostgreSQL SQL drivers). The root is
+          # detected again here because PowerShell variables do not
+          # cross step boundaries.
           $opensslRoot = @('C:\Program Files\OpenSSL-Win64', 'C:\Program Files\OpenSSL') |
                           Where-Object { Test-Path (Join-Path $_ 'include\openssl\ssl.h') } |
                           Select-Object -First 1
           if (-not $opensslRoot) {
             Write-Error 'OpenSSL dev files not found in any candidate root'; exit 1
           }
-          $cryptoDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libcrypto-*-x64.dll' |
-                        Select-Object -First 1
-          if (-not $cryptoDll) {
-            $cryptoDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libcrypto*.dll' |
-                          Select-Object -First 1
-          }
-          $sslDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libssl-*-x64.dll' |
-                     Select-Object -First 1
-          if (-not $sslDll) {
-            $sslDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libssl*.dll' |
-                       Select-Object -First 1
-          }
-          if (-not $cryptoDll -or -not $sslDll) {
-            Write-Error "OpenSSL runtime DLLs not found in $opensslRoot\bin"; exit 1
-          }
-          Write-Host "OpenSSL runtime: $($cryptoDll.Name), $($sslDll.Name)"
-          Copy-Item $cryptoDll.FullName, $sslDll.FullName build\deploy\
-          Get-ChildItem build\deploy | Select-Object Name
+          pwsh -NoProfile -ExecutionPolicy Bypass -File packaging\windows\finalize_deploy.ps1 `
+              -DeployDir "$((Resolve-Path build\deploy).Path)" `
+              -OpensslRoot "$opensslRoot"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Audit PE dependencies recursively (dumpbin import tables)
+        shell: pwsh
+        run: |
+          # Recursive import-table audit of the COMPLETE deployed tree —
+          # the exact set the installer bundles: every .exe/.dll is
+          # parsed with dumpbin /dependents and each imported DLL must
+          # resolve app-locally, from System32, or be an API set. The
+          # historically-observed errors get explicit guards: the
+          # OpenSSL runtime must be app-local and vc_redist.x64.exe (the
+          # prerequisite source nor-browser.iss executes when the
+          # machine lacks the MSVC runtime) must be present.
+          pwsh -NoProfile -ExecutionPolicy Bypass -File packaging\windows\audit_pe_deps.ps1 `
+              -DeployDir "$((Resolve-Path build\deploy).Path)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build the Inno Setup installer
         shell: pwsh
@@ -518,6 +552,29 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Move-Item "packaging\windows\output\NOR-Browser-Setup-$($env:NOR_VERSION)-x64.exe" `
                     "dist\" -Force
+
+      - name: Installer lifecycle test (install → launch → uninstall)
+        shell: pwsh
+        run: |
+          # REAL acceptance test of the produced installer on this
+          # runner: silent install (with the optional desktop-icon task)
+          # → installed-file / registry / shortcut verification →
+          # launch the INSTALLED browser (--version + a navigation
+          # smoke against the local test server) → silent uninstall →
+          # verify removal AND that the seeded user-data marker under
+          # %LOCALAPPDATA%\NOR\nor-browser survived it.
+          # The runner's preinstalled MSVC runtime exercises the .iss
+          # prerequisite DETECTION path (the bundled vc_redist.x64.exe
+          # is skipped — asserted via the setup log); the redist-install
+          # path's exit-code/reboot handling lives in nor-browser.iss
+          # PrepareToInstall (docs/WINDOWS_INSTALLER_AUDIT.md).
+          pwsh -NoProfile -ExecutionPolicy Bypass -File packaging\windows\test_installer_lifecycle.ps1 `
+              -InstallerPath "dist\NOR-Browser-Setup-$($env:NOR_VERSION)-x64.exe" `
+              -Version "$env:NOR_VERSION" `
+              -TestServerScript "tests\scripts\testserver.py" `
+              -TestServerPort 8477 `
+              -LogDir "build\lifecycle"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload artifacts (installer)
         if: success()
@@ -537,6 +594,7 @@ jobs:
             build.log
             ctest.log
             inno.log
+            build/lifecycle/
           if-no-files-found: ignore
           retention-days: 14
 
