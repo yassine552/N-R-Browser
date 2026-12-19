@@ -618,7 +618,7 @@ jobs:
               -Version "$env:NOR_VERSION" `
               -TestServerScript "tests\scripts\testserver.py" `
               -TestServerPort 8477 `
-              -LogDir "$((New-Item -ItemType Directory -Force build\lifecycle).Path)"
+              -LogDir "build\lifecycle"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build the ZIP distribution

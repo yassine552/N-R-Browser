@@ -68,6 +68,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ([string]::IsNullOrWhiteSpace($LogDir)) { $LogDir = 'build\lifecycle' }
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 $LogDir = (Resolve-Path $LogDir).Path
 $appId       = '{99B37793-7691-4B28-BA1D-D187AF1403DA}'
