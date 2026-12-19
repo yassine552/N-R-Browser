@@ -32,6 +32,7 @@ ProfileManager::ProfileManager(AppConfig &config, AdBlockClient &adBlock,
                                DownloadManager &downloads, HistoryStore *history,
                                SearchEngines *search, TopSitesStore *topSites,
                                FaviconStore *favicons, BackgroundStore *backgrounds,
+                               SafeBrowsing::SafeBrowsingEngine *safeBrowsing,
                                QObject *parent)
     : QObject(parent)
     , m_config(config)
@@ -42,6 +43,7 @@ ProfileManager::ProfileManager(AppConfig &config, AdBlockClient &adBlock,
     , m_topSites(topSites)
     , m_favicons(favicons)
     , m_backgrounds(backgrounds)
+    , m_safeBrowsing(safeBrowsing)
 {
     m_blockThirdPartyCookies = m_config.blockThirdPartyCookies();
 }
@@ -115,7 +117,8 @@ QWebEngineProfile *ProfileManager::createProfile(bool offRecord)
 void ProfileManager::installHooks(QWebEngineProfile *profile)
 {
     // Children of the profile: destroyed together with it, never after.
-    auto *interceptor = new RequestInterceptor(m_config, m_adBlock, profile);
+    auto *interceptor = new RequestInterceptor(m_config, m_adBlock, m_safeBrowsing,
+                                               profile);
     profile->setUrlRequestInterceptor(interceptor);
 
     // The private (off-the-record) profile gets a read-only new tab: Top

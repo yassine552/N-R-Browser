@@ -40,11 +40,33 @@ endfunction()
 
 # ---- module-scoped unit tests -------------------------------------------
 nor_unit_test(tst_adblock      nor-adblock)                       # engine + client
+# CPU-08 acceptance gate (PERFORMANCE_AUDIT.md §2, deferred sub-items):
+# decide() hammered from worker threads while the "GUI" thread churns
+# allowlist publications, engine reloads and enable toggles — the exact
+# cross-thread publication contract any policy/mutex snapshot refactor
+# changes. Passes on the current design; refactors must keep it green.
+nor_unit_test(tst_concurrency  nor-adblock)                       # cross-thread decide() stress
 nor_unit_test(tst_stores       nor-data nor-privacy)              # stores + interceptor policy
 nor_unit_test(tst_topsites     nor-data)                          # frecency ranking
 nor_unit_test(tst_language     nor-core)                          # language switching
 nor_unit_test(tst_filterlists  nor-adblock)                       # list manager
+# NAV-01: the starter-list regression test verifies blocking against
+# :/filters/starter-blocklist.txt. The seed/resource qrc objects live in
+# a STATIC library archive the linker strips when unreferenced, so the
+# test target compiles the SAME qrc itself (single registration, same
+# resource paths) — the pattern used for tst_safebrowsing below.
+target_sources(tst_filterlists PRIVATE ${NOR_SRC_ROOT}/../resources/resources.qrc)
+nor_unit_test(tst_safebrowsing nor-safebrowsing)                  # domain index, matcher, engine, DB lifecycle
+# The seed-list resources live in a STATIC library archive; the linker
+# drops unreferenced qrc object files, so the test target compiles the
+# SAME qrc itself (single registration, same :/filters/... paths).
+target_sources(tst_safebrowsing PRIVATE ${NOR_SRC_ROOT}/safebrowsing/safebrowsing.qrc)
+# Safe Browsing drives the local test server (downloads, seed import,
+# index rebuilds on the worker thread, corrupt-list rollback).
+set_tests_properties(tst_safebrowsing PROPERTIES TIMEOUT 300
+  ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTWEBENGINE_DISABLE_SANDBOX=1;NOR_BUILD_DIR=${CMAKE_BINARY_DIR};XDG_DATA_HOME=${CMAKE_BINARY_DIR}/test-data-sb/data;XDG_CACHE_HOME=${CMAKE_BINARY_DIR}/test-data-sb/cache;XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-data-sb/config")
 nor_unit_test(tst_fingerprint  nor-privacy)                       # shield script policy
+nor_unit_test(tst_updater      nor-updater)                       # update system: SemVer, signatures, GitHub feed parsing, offline end-to-end flows
 nor_unit_test(tst_chromiumflags nor-core)                         # early flag merging
 nor_unit_test(tst_settings     nor-core nor-privacy)               # AppConfig + interceptor
 nor_unit_test(tst_autocomplete nor-ui)                            # suggestion ranker
@@ -55,8 +77,13 @@ endif()
 # ---- cross-module integration tests --------------------------------------
 # Translation: TranslationService (network client, mocked) plus the pure
 # URL policy of PageTranslator (its page interactions need a live
-# WebEngine page — covered by the E2E smoke suite instead).
-nor_unit_test(tst_translation  nor-core nor-engine)
+# WebEngine page — covered by the E2E smoke suite instead). nor-ui is
+# linked for the SelectionTranslationPopup lifetime regression
+# (P0_FIX_REPORT.md §7.5 finding) and the SettingsDialog lifetime
+# regression (this phase's callback sweep; the dialog is constructed
+# with the minimal UiContext service bundle); nor-adblock provides the
+# AdBlockClient member of that bundle.
+nor_unit_test(tst_translation  nor-core nor-engine nor-ui nor-adblock)
 set_tests_properties(tst_translation PROPERTIES TIMEOUT 120
   ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTWEBENGINE_DISABLE_SANDBOX=1;XDG_DATA_HOME=${CMAKE_BINARY_DIR}/test-data-tr/data;XDG_CACHE_HOME=${CMAKE_BINARY_DIR}/test-data-tr/cache;XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-data-tr/config")
 

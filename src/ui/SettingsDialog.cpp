@@ -13,15 +13,23 @@
 #include <core/LanguageManager.h>
 #include <core/SearchEngines.h>
 #include <core/TranslationService.h>
+#include <safebrowsing/DomainCategoryMatcher.h>
+#include <safebrowsing/DomainListManager.h>
+#include <safebrowsing/SafeBrowsingEngine.h>
 
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QFileDialog>
+#include <QFile>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -103,6 +111,54 @@ SettingsDialog::SettingsDialog(const UiContext &services, QWidget *parent)
     m_loading = false;
     retranslateUi();
     updateRestartNotice();
+    // Live Safe Browsing feedback while the dialog is open: list counts
+    // and the last-update stamp arrive with the manager's updateFinished,
+    // blocked-site counters with the engine's blockedCountChanged.
+    if (m_services.safeBrowsingLists) {
+        connect(m_services.safeBrowsingLists, &SafeBrowsing::DomainListManager::updateFinished,
+                this, [this](int changed, int failed) {
+                    refreshSafeBrowsingInfo();
+                    if (m_sbUpdateNowButton)
+                        m_sbUpdateNowButton->setEnabled(true);
+                    if (failed > 0 && !m_services.safeBrowsingLists->warnings().isEmpty()) {
+                        QMessageBox::warning(
+                            this, tr("Safe Browsing"),
+                            tr("Some category lists could not be updated. "
+                               "The previous lists stay in use."));
+                    }
+                });
+    }
+    if (m_services.safeBrowsing) {
+        connect(m_services.safeBrowsing, &SafeBrowsing::SafeBrowsingEngine::blockedCountChanged,
+                this, [this](int) { refreshSafeBrowsingInfo(); });
+    }
+    // NAV-01: when the active engine cannot ingest remote filter lists
+    // (the BuiltIn linear-scan engine), "Update now" and list-URL edits
+    // deliberately download nothing — the notice says so instead of
+    // silently implying EasyList is active. Same pattern as the Safe
+    // Browsing update feedback above; shown once per dialog session
+    // because the gate condition cannot change while the dialog is open.
+    if (m_services.filterLists && m_services.adBlock) {
+        connect(m_services.filterLists, &FilterListManager::updateFinished,
+                this, [this](int changed, int failed) {
+                    if (m_services.adBlock->engineCacheSupported())
+                        return;
+                    if (changed != 0 || failed != 0)
+                        return;
+                    if (m_services.filterLists->warnings().isEmpty())
+                        return;
+                    if (m_remoteListsNoticeShown)
+                        return;
+                    m_remoteListsNoticeShown = true;
+                    QMessageBox::warning(
+                        this, tr("Filter lists"),
+                        tr("Remote filter lists are inactive: this build uses "
+                           "the built-in ad-block engine, which supports only "
+                           "the embedded starter list and local custom lists. "
+                           "Build with the Rust ad-block engine to use "
+                           "EasyList and EasyPrivacy downloads."));
+                });
+    }
 }
 
 void SettingsDialog::buildUi()
@@ -908,6 +964,127 @@ QWidget *SettingsDialog::buildPagePrivacy()
         m_searchEntries.append(entry);
     }
 
+    // ---- Safe Browsing (website-category blocking) ---------------------------
+    auto *sbGroup = addGroup(pageLayout, QString());
+    auto *sbLayout = static_cast<QVBoxLayout *>(sbGroup->layout());
+    m_sbGroup = sbGroup;
+    m_sbEnabledCheck = new QCheckBox();
+    connect(m_sbEnabledCheck, &QCheckBox::toggled, this, &SettingsDialog::toggleSafeBrowsing);
+    addOptionRow(sbLayout, m_sbEnabledCheck,
+                 QStringLiteral("safe browsing categories adult gambling betting block websites parental"),
+                 QString());
+    m_sbAdultCheck = new QCheckBox();
+    connect(m_sbAdultCheck, &QCheckBox::toggled, this, &SettingsDialog::toggleSbAdult);
+    addOptionRow(sbLayout, m_sbAdultCheck,
+                 QStringLiteral("adult content porn explicit sites categories"), QString());
+    m_sbGamblingCheck = new QCheckBox();
+    connect(m_sbGamblingCheck, &QCheckBox::toggled, this, &SettingsDialog::toggleSbGambling);
+    addOptionRow(sbLayout, m_sbGamblingCheck,
+                 QStringLiteral("gambling casino poker betting categories"), QString());
+    m_sbSportsBettingCheck = new QCheckBox();
+    connect(m_sbSportsBettingCheck, &QCheckBox::toggled, this,
+            &SettingsDialog::toggleSbSportsBetting);
+    addOptionRow(sbLayout, m_sbSportsBettingCheck,
+                 QStringLiteral("sports betting bookmaker odds wager categories"), QString());
+
+    m_sbAutoUpdateCheck = new QCheckBox();
+    connect(m_sbAutoUpdateCheck, &QCheckBox::toggled, this, &SettingsDialog::toggleSbAutoUpdate);
+    addOptionRow(sbLayout, m_sbAutoUpdateCheck,
+                 QStringLiteral("safe browsing lists update automatically download categories"),
+                 QString());
+    m_sbUpdateNowButton = new QPushButton();
+    connect(m_sbUpdateNowButton, &QPushButton::clicked, this, &SettingsDialog::sbUpdateNow);
+    m_sbStatusLabel = new QLabel();
+    m_sbStatusLabel->setObjectName(QStringLiteral("settingsDescription"));
+    m_sbStatusLabel->setWordWrap(true);
+    auto *sbUpdateRow = new QWidget();
+    auto *sbUpdateLayout = new QHBoxLayout(sbUpdateRow);
+    sbUpdateLayout->setContentsMargins(0, 0, 0, 0);
+    sbUpdateLayout->setSpacing(8);
+    sbUpdateLayout->addWidget(m_sbUpdateNowButton);
+    sbUpdateLayout->addWidget(m_sbStatusLabel, 1);
+    sbLayout->addWidget(sbUpdateRow);
+
+    m_sbCustomWidget = new QListWidget();
+    m_sbCustomWidget->setMaximumHeight(76);
+    m_sbCustomEdit = new QLineEdit();
+    m_sbCustomAddButton = new QPushButton();
+    m_sbCustomRemoveButton = new QPushButton();
+    connect(m_sbCustomAddButton, &QPushButton::clicked, this, &SettingsDialog::addSbCustomHost);
+    connect(m_sbCustomRemoveButton, &QPushButton::clicked, this,
+            &SettingsDialog::removeSbCustomHost);
+    auto *sbCustomRow = wrapEditRow(m_sbCustomEdit, m_sbCustomAddButton);
+    auto *sbCustomBlock = new QWidget();
+    auto *sbCustomLayout = new QVBoxLayout(sbCustomBlock);
+    sbCustomLayout->setContentsMargins(0, 0, 0, 0);
+    sbCustomLayout->setSpacing(4);
+    m_sbCustomLabel = new QLabel(sbCustomBlock);
+    m_sbCustomLabel->setObjectName(QStringLiteral("settingsDescription"));
+    sbCustomLayout->addWidget(m_sbCustomLabel);
+    sbCustomLayout->addWidget(m_sbCustomWidget);
+    sbCustomLayout->addWidget(sbCustomRow);
+    sbCustomLayout->addWidget(m_sbCustomRemoveButton);
+    sbLayout->addWidget(sbCustomBlock);
+    {
+        SearchEntry entry;
+        entry.page = m_currentSection;
+        entry.row = sbCustomBlock;
+        entry.keywords = QStringLiteral("custom blocked domains own rules safe browsing blacklist");
+        m_searchEntries.append(entry);
+    }
+
+    m_sbWhitelistWidget = new QListWidget();
+    m_sbWhitelistWidget->setMaximumHeight(76);
+    m_sbWhitelistEdit = new QLineEdit();
+    m_sbWhitelistAddButton = new QPushButton();
+    m_sbWhitelistRemoveButton = new QPushButton();
+    connect(m_sbWhitelistAddButton, &QPushButton::clicked, this,
+            &SettingsDialog::addSbWhitelistHost);
+    connect(m_sbWhitelistRemoveButton, &QPushButton::clicked, this,
+            &SettingsDialog::removeSbWhitelistHost);
+    auto *sbAllowRow = wrapEditRow(m_sbWhitelistEdit, m_sbWhitelistAddButton);
+    auto *sbWhitelistBlock = new QWidget();
+    auto *sbWhitelistLayout = new QVBoxLayout(sbWhitelistBlock);
+    sbWhitelistLayout->setContentsMargins(0, 0, 0, 0);
+    sbWhitelistLayout->setSpacing(4);
+    m_sbWhitelistLabel = new QLabel(sbWhitelistBlock);
+    m_sbWhitelistLabel->setObjectName(QStringLiteral("settingsDescription"));
+    sbWhitelistLayout->addWidget(m_sbWhitelistLabel);
+    sbWhitelistLayout->addWidget(m_sbWhitelistWidget);
+    sbWhitelistLayout->addWidget(sbAllowRow);
+    sbWhitelistLayout->addWidget(m_sbWhitelistRemoveButton);
+    sbLayout->addWidget(sbWhitelistBlock);
+    {
+        SearchEntry entry;
+        entry.page = m_currentSection;
+        entry.row = sbWhitelistBlock;
+        entry.keywords = QStringLiteral("safe browsing whitelist exempt allowed always trust");
+        m_searchEntries.append(entry);
+    }
+
+    // Import/export of the two user-managed host lists, and the aggregate
+    // blocked-site counters (counts only — nothing site-specific is ever
+    // stored or exported).
+    m_sbImportButton = new QPushButton();
+    m_sbExportButton = new QPushButton();
+    connect(m_sbImportButton, &QPushButton::clicked, this, &SettingsDialog::importSbLists);
+    connect(m_sbExportButton, &QPushButton::clicked, this, &SettingsDialog::exportSbLists);
+    m_sbStatsLabel = new QLabel();
+    m_sbStatsLabel->setObjectName(QStringLiteral("settingsDescription"));
+    m_sbStatsLabel->setWordWrap(true);
+    m_sbResetStatsButton = new QPushButton();
+    connect(m_sbResetStatsButton, &QPushButton::clicked, this, &SettingsDialog::resetSbStats);
+    auto *sbIoRow = new QWidget();
+    auto *sbIoLayout = new QHBoxLayout(sbIoRow);
+    sbIoLayout->setContentsMargins(0, 4, 0, 0);
+    sbIoLayout->setSpacing(8);
+    sbIoLayout->addWidget(m_sbImportButton);
+    sbIoLayout->addWidget(m_sbExportButton);
+    sbIoLayout->addStretch(1);
+    sbIoLayout->addWidget(m_sbResetStatsButton);
+    sbLayout->addWidget(sbIoRow);
+    sbLayout->addWidget(m_sbStatsLabel);
+
     // ---- cookies & site data ------------------------------------------------
     auto *cookieGroup = addGroup(pageLayout, QString());
     auto *cookieLayout = static_cast<QVBoxLayout *>(cookieGroup->layout());
@@ -1476,6 +1653,18 @@ void SettingsDialog::loadValues()
     m_allowlistWidget->clear();
     m_allowlistWidget->addItems(config->adBlockAllowlist());
 
+    // Privacy: Safe Browsing.
+    m_sbEnabledCheck->setChecked(config->safeBrowsingEnabled());
+    m_sbAdultCheck->setChecked(config->safeBrowsingBlockAdultContent());
+    m_sbGamblingCheck->setChecked(config->safeBrowsingBlockGambling());
+    m_sbSportsBettingCheck->setChecked(config->safeBrowsingBlockSportsBetting());
+    m_sbAutoUpdateCheck->setChecked(config->safeBrowsingAutoUpdate());
+    m_sbCustomWidget->clear();
+    m_sbCustomWidget->addItems(config->safeBrowsingCustomBlocked());
+    m_sbWhitelistWidget->clear();
+    m_sbWhitelistWidget->addItems(config->safeBrowsingWhitelist());
+    refreshSafeBrowsingInfo();
+
     // Privacy: cookies / signals.
     m_3pCookiesCheck->setChecked(config->blockThirdPartyCookies());
     m_sessionCookiesCheck->setChecked(config->sessionOnlyCookies());
@@ -1577,6 +1766,54 @@ void SettingsDialog::refreshPrivacyStats()
             .arg(m_services.languages->locale().toString(client->blockRuleCount()))
             .arg(m_services.languages->locale().toString(client->exceptionRuleCount()))
             .arg(m_services.languages->locale().toString(client->skippedRuleCount())));
+}
+
+void SettingsDialog::refreshSafeBrowsingInfo()
+{
+    if (!m_sbStatusLabel || !m_sbStatsLabel)
+        return;
+    // Honest counts: what the local database actually holds per category,
+    // and when it last changed. The embedded seed lists keep protection
+    // alive before the first network update — and the numbers shown here
+    // say so, they are never rounded up.
+    if (m_services.safeBrowsingLists) {
+        const QHash<QString, int> counts = m_services.safeBrowsingLists->categoryCounts();
+        const auto locale = m_services.languages ? m_services.languages->locale()
+                                                  : QLocale();
+        const qint64 lastUpdate = m_services.safeBrowsingLists->lastUpdateTime();
+        QString when;
+        if (lastUpdate <= 0)
+            when = tr("not yet updated");
+        else
+            when = locale.toString(QDateTime::fromSecsSinceEpoch(lastUpdate),
+                                   QLocale::ShortFormat);
+        m_sbStatusLabel->setText(
+            tr("Local database: %1 adult, %2 gambling, %3 sports betting — "
+               "last update: %4")
+                .arg(locale.toString(counts.value(QStringLiteral("adult_content"), 0)))
+                .arg(locale.toString(counts.value(QStringLiteral("gambling"), 0)))
+                .arg(locale.toString(counts.value(QStringLiteral("sports_betting"), 0)))
+                .arg(when));
+    } else {
+        m_sbStatusLabel->clear();
+    }
+    if (m_services.safeBrowsing) {
+        const auto locale = m_services.languages ? m_services.languages->locale()
+                                                  : QLocale();
+        m_sbStatsLabel->setText(
+            tr("Blocked so far: %1 (adult: %2, gambling: %3, sports betting: %4, custom: %5)")
+                .arg(locale.toString(m_services.safeBrowsing->blockedTotal()))
+                .arg(locale.toString(
+                    m_services.safeBrowsing->blockedForCategory(SafeBrowsing::AdultContent)))
+                .arg(locale.toString(
+                    m_services.safeBrowsing->blockedForCategory(SafeBrowsing::Gambling)))
+                .arg(locale.toString(
+                    m_services.safeBrowsing->blockedForCategory(SafeBrowsing::SportsBetting)))
+                .arg(locale.toString(
+                    m_services.safeBrowsing->blockedForCategory(SafeBrowsing::CustomBlocked))));
+    } else {
+        m_sbStatsLabel->clear();
+    }
 }
 
 void SettingsDialog::refreshPerformanceInfo()
@@ -1755,15 +1992,30 @@ void SettingsDialog::testTranslationService()
 {
     saveTranslationEndpoint();
     m_trStatus->setText(tr("Testing the service…"));
+    // Lifetime (same class as MEM-01 / the P0_FIX_REPORT §7.5 popup
+    // finding): the reply is delivered by the app-lifetime
+    // TranslationService, but this dialog is stack-allocated in
+    // BrowserWindow::showSettingsDialog() and dies the moment exec()
+    // returns — up to kRequestTimeout (30 s) after this click. A reply
+    // that lands after that would execute the callback on freed widgets
+    // (m_trStatus->setText), so capture a QPointer guard and resolve it
+    // first: a late reply becomes a harmless no-op.
+    QPointer<SettingsDialog> guard(this);
     m_services.translations->fetchLanguages(
-        [this](const QList<TranslationLanguage> &languages, const QString &error) {
+        [guard](const QList<TranslationLanguage> &languages, const QString &error) {
+            SettingsDialog *self = guard.data();
+            if (!self)
+                return;
             if (!error.isEmpty()) {
-                m_trStatus->setText(tr("Connection failed: %1").arg(error));
+                self->m_trStatus->setText(
+                    self->tr("Connection failed: %1").arg(error));
             } else if (languages.isEmpty()) {
-                m_trStatus->setText(tr("The service responded but reported no languages."));
+                self->m_trStatus->setText(
+                    self->tr("The service responded but reported no languages."));
             } else {
-                m_trStatus->setText(tr("Service reachable — %1 languages available.")
-                                        .arg(languages.size()));
+                self->m_trStatus->setText(
+                    self->tr("Service reachable — %1 languages available.")
+                        .arg(languages.size()));
             }
         });
 }
@@ -2124,6 +2376,210 @@ void SettingsDialog::removeAllowlistHost()
     m_services.config->setAdBlockAllowlist(hosts);
     m_allowlistWidget->clear();
     m_allowlistWidget->addItems(hosts);
+}
+
+// ===========================================================================
+// Privacy slots: Safe Browsing (website-category blocking)
+// ===========================================================================
+
+void SettingsDialog::toggleSafeBrowsing(bool on)
+{
+    if (!m_loading)
+        m_services.config->setSafeBrowsingEnabled(on);
+}
+
+void SettingsDialog::toggleSbAdult(bool on)
+{
+    if (!m_loading)
+        m_services.config->setSafeBrowsingBlockAdultContent(on);
+}
+
+void SettingsDialog::toggleSbGambling(bool on)
+{
+    if (!m_loading)
+        m_services.config->setSafeBrowsingBlockGambling(on);
+}
+
+void SettingsDialog::toggleSbSportsBetting(bool on)
+{
+    if (!m_loading)
+        m_services.config->setSafeBrowsingBlockSportsBetting(on);
+}
+
+void SettingsDialog::toggleSbAutoUpdate(bool on)
+{
+    if (!m_loading)
+        m_services.config->setSafeBrowsingAutoUpdate(on);
+}
+
+void SettingsDialog::sbUpdateNow()
+{
+    if (!m_services.safeBrowsingLists)
+        return;
+    m_services.safeBrowsingLists->updateNow();
+    // Re-enabled + status refreshed by the manager's updateFinished signal
+    // (connected in the constructor); the timeout is only a safety net for
+    // environments where the network stalls.
+    if (m_sbUpdateNowButton)
+        m_sbUpdateNowButton->setEnabled(false);
+    QTimer::singleShot(30'000, this, [this]() {
+        if (m_sbUpdateNowButton)
+            m_sbUpdateNowButton->setEnabled(true);
+    });
+}
+
+void SettingsDialog::addSbCustomHost()
+{
+    // Validation IS the matcher's own normalization: an entry that cannot
+    // be a DNS host (bad characters, IDN junk, missing dot, whole public
+    // suffix) is refused, so the list can never poison the engine.
+    const QString raw = m_sbCustomEdit->text().trimmed();
+    const QByteArray normalized =
+        SafeBrowsing::DomainCategoryMatcher::normalizeHost(raw, true /*list entry*/);
+    if (normalized.isEmpty())
+        return;
+    const QString host = QString::fromLatin1(normalized);
+    QStringList hosts = m_services.config->safeBrowsingCustomBlocked();
+    if (!hosts.contains(host)) {
+        hosts.append(host);
+        m_services.config->setSafeBrowsingCustomBlocked(hosts);
+        m_sbCustomWidget->clear();
+        m_sbCustomWidget->addItems(hosts);
+    }
+    m_sbCustomEdit->clear();
+}
+
+void SettingsDialog::removeSbCustomHost()
+{
+    QListWidgetItem *item = m_sbCustomWidget->currentItem();
+    if (!item)
+        return;
+    QStringList hosts = m_services.config->safeBrowsingCustomBlocked();
+    hosts.removeAll(item->text());
+    m_services.config->setSafeBrowsingCustomBlocked(hosts);
+    m_sbCustomWidget->clear();
+    m_sbCustomWidget->addItems(hosts);
+}
+
+void SettingsDialog::addSbWhitelistHost()
+{
+    const QString raw = m_sbWhitelistEdit->text().trimmed();
+    const QByteArray normalized =
+        SafeBrowsing::DomainCategoryMatcher::normalizeHost(raw);
+    if (normalized.isEmpty())
+        return;
+    const QString host = QString::fromLatin1(normalized);
+    QStringList hosts = m_services.config->safeBrowsingWhitelist();
+    if (!hosts.contains(host)) {
+        hosts.append(host);
+        m_services.config->setSafeBrowsingWhitelist(hosts);
+        m_sbWhitelistWidget->clear();
+        m_sbWhitelistWidget->addItems(hosts);
+    }
+    m_sbWhitelistEdit->clear();
+}
+
+void SettingsDialog::removeSbWhitelistHost()
+{
+    QListWidgetItem *item = m_sbWhitelistWidget->currentItem();
+    if (!item)
+        return;
+    QStringList hosts = m_services.config->safeBrowsingWhitelist();
+    hosts.removeAll(item->text());
+    m_services.config->setSafeBrowsingWhitelist(hosts);
+    m_sbWhitelistWidget->clear();
+    m_sbWhitelistWidget->addItems(hosts);
+}
+
+void SettingsDialog::exportSbLists()
+{
+    const QString path = QFileDialog::getSaveFileName(
+        this, tr("Export Safe Browsing lists"), QString(),
+        tr("JSON (*.json);;All files (*)"));
+    if (path.isEmpty())
+        return;
+    QJsonObject object;
+    object.insert(QStringLiteral("blocked"),
+                 QJsonArray::fromStringList(m_services.config->safeBrowsingCustomBlocked()));
+    object.insert(QStringLiteral("whitelist"),
+                 QJsonArray::fromStringList(m_services.config->safeBrowsingWhitelist()));
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)
+        || file.write(QJsonDocument(object).toJson()) == -1) {
+        QMessageBox::warning(this, tr("Safe Browsing"),
+                             tr("The lists could not be exported."));
+    }
+}
+
+void SettingsDialog::importSbLists()
+{
+    const QString path = QFileDialog::getOpenFileName(
+        this, tr("Import Safe Browsing lists"), QString(),
+        tr("JSON (*.json);;All files (*)"));
+    if (path.isEmpty())
+        return;
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QMessageBox::warning(this, tr("Safe Browsing"),
+                             tr("The file could not be opened."));
+        return;
+    }
+    const QJsonObject object = QJsonDocument::fromJson(file.readAll()).object();
+    if (object.isEmpty()) {
+        QMessageBox::warning(this, tr("Safe Browsing"),
+                             tr("The file contains no valid lists."));
+        return;
+    }
+    auto mergeList = [](const QJsonArray &array, bool listEntry, int *rejectedOut) {
+        QStringList out;
+        int rejected = 0;
+        for (const QJsonValue &value : array) {
+            const QByteArray normalized = SafeBrowsing::DomainCategoryMatcher::normalizeHost(
+                value.toString().trimmed(), listEntry);
+            if (normalized.isEmpty())
+                ++rejected;
+            else
+                out.append(QString::fromLatin1(normalized));
+        }
+        if (rejectedOut)
+            *rejectedOut = rejected;
+        return out;
+    };
+    int rejectedBlocked = 0;
+    int rejectedWhitelist = 0;
+    const QStringList blocked = mergeList(object.value(QStringLiteral("blocked")).toArray(),
+                                          true, &rejectedBlocked);
+    const QStringList whitelist = mergeList(object.value(QStringLiteral("whitelist")).toArray(),
+                                             false, &rejectedWhitelist);
+    const int rejected = rejectedBlocked + rejectedWhitelist;
+    // Merge (never replace): imported rules ADD to what the user already
+    // curated, both lists keep working, duplicates collapse silently.
+    QStringList allBlocked = m_services.config->safeBrowsingCustomBlocked();
+    for (const QString &host : blocked)
+        if (!allBlocked.contains(host))
+            allBlocked.append(host);
+    QStringList allWhitelist = m_services.config->safeBrowsingWhitelist();
+    for (const QString &host : whitelist)
+        if (!allWhitelist.contains(host))
+            allWhitelist.append(host);
+    m_services.config->setSafeBrowsingCustomBlocked(allBlocked);
+    m_services.config->setSafeBrowsingWhitelist(allWhitelist);
+    m_sbCustomWidget->clear();
+    m_sbCustomWidget->addItems(allBlocked);
+    m_sbWhitelistWidget->clear();
+    m_sbWhitelistWidget->addItems(allWhitelist);
+    if (rejected > 0) {
+        QMessageBox::information(
+            this, tr("Safe Browsing"),
+            tr("%n invalid entries were skipped during import.", "", rejected));
+    }
+}
+
+void SettingsDialog::resetSbStats()
+{
+    if (m_services.safeBrowsing)
+        m_services.safeBrowsing->resetStats();
+    refreshSafeBrowsingInfo();
 }
 
 // ===========================================================================
@@ -2730,6 +3186,28 @@ void SettingsDialog::retranslateUi()
     m_allowlistEdit->setPlaceholderText(tr("example.com"));
     m_allowAddButton->setText(tr("Add"));
     m_allowRemoveButton->setText(tr("Remove"));
+
+    m_sbGroup->setTitle(tr("Safe Browsing (website categories)"));
+    m_sbEnabledCheck->setText(
+        tr("Block websites by category (local matching, nothing is sent anywhere)"));
+    m_sbAdultCheck->setText(tr("Block adult content websites"));
+    m_sbGamblingCheck->setText(tr("Block gambling websites"));
+    m_sbSportsBettingCheck->setText(tr("Block sports betting websites"));
+    m_sbAutoUpdateCheck->setText(
+        tr("Update category lists automatically (HTTPS downloads, cached offline)"));
+    m_sbUpdateNowButton->setText(tr("Update lists now"));
+    m_sbCustomLabel->setText(tr("Always blocked (your own rules, subdomains included):"));
+    m_sbCustomEdit->setPlaceholderText(tr("example.com"));
+    m_sbCustomAddButton->setText(tr("Add"));
+    m_sbCustomRemoveButton->setText(tr("Remove"));
+    m_sbWhitelistLabel->setText(
+        tr("Never blocked (wins over every category and custom rule):"));
+    m_sbWhitelistEdit->setPlaceholderText(tr("example.com"));
+    m_sbWhitelistAddButton->setText(tr("Add"));
+    m_sbWhitelistRemoveButton->setText(tr("Remove"));
+    m_sbImportButton->setText(tr("Import lists\u2026"));
+    m_sbExportButton->setText(tr("Export lists\u2026"));
+    m_sbResetStatsButton->setText(tr("Reset statistics"));
 
     m_cookieGroup->setTitle(tr("Cookies and site data"));
     m_3pCookiesCheck->setText(tr("Block third-party cookies"));

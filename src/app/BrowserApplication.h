@@ -23,6 +23,10 @@ class ProfileManager;
 class SearchEngines;
 class TopSitesStore;
 class TranslationService;
+namespace SafeBrowsing {
+class DomainListManager;
+class SafeBrowsingEngine;
+}
 
 // Application orchestrator: owns every service and every window.
 //
@@ -104,6 +108,13 @@ public:
     // "verify") against the same profile home — a pinned shortcut and a
     // background applied through the real page must survive the restart.
     int runSmokePersist(const QString &phase);
+    // Safe Browsing end-to-end: direct navigation, link click, redirect,
+    // popup/new tab, iframe hard-block, whitelist, disabled passthrough,
+    // private window, blocked-page buttons (Back/Home) and statistics —
+    // against a deterministic custom rule for the IANA-reserved test
+    // host "blocked.example.org". Saves a blocked-page screenshot into
+    // <screenshotDir> when non-empty.
+    int runSmokeSafeBrowsing(const QString &baseUrl, const QString &screenshotDir);
 
     // ---- window management -------------------------------------------------
     BrowserWindow *createWindow(bool privateMode = false, const QUrl &startUrl = QUrl());
@@ -125,6 +136,14 @@ public:
     FilterListManager *filterLists() const { return m_filterLists; }
     ProfileManager *profiles() const { return m_profiles; }
     TranslationService *translations() const { return m_translations; }
+    // Safe Browsing (website-category blocking): the matcher facade both
+    // the request interceptor and the page navigation gate consult, and
+    // the SQLite-backed list manager behind it.
+    SafeBrowsing::SafeBrowsingEngine *safeBrowsing() const { return m_safeBrowsing; }
+    SafeBrowsing::DomainListManager *safeBrowsingLists() const
+    {
+        return m_safeBrowsingLists;
+    }
 
     // Service bundle handed to UI components (constructor injection —
     // see docs/ARCHITECTURE.md §3). Filled once in createServices(); the
@@ -158,6 +177,8 @@ private:
     FingerprintShield *m_fingerprintShield = nullptr;
     FilterListManager *m_filterLists = nullptr;
     TranslationService *m_translations = nullptr;
+    SafeBrowsing::DomainListManager *m_safeBrowsingLists = nullptr;
+    SafeBrowsing::SafeBrowsingEngine *m_safeBrowsing = nullptr;
     ProfileManager *m_profiles = nullptr; // manually deleted in ~dtor
 
     QList<QPointer<BrowserWindow>> m_windows;

@@ -1,0 +1,1149 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 The NØR Browser authors
+#
+# NØR Browser v1.3.0 — dedicated Windows build workflow (branch
+# update/nor-browser-v1.3.0). Companion spec: docs/WINDOWS_BUILD.md §CI.
+#
+#   windows-rust    : the SHIPPED configuration — Rust ad-block engine
+#                     (toolchain 1.99.1 pinned by
+#                     adblock-sys/rust-toolchain.toml) → ZIP +
+#                     Inno Setup installer + SHA-256 manifest.
+#   windows-builtin  : the fallback configuration — built-in C++ engine,
+#                     NO Rust toolchain installed → -builtin ZIP +
+#                     SHA-256 manifest.
+#
+# Both jobs: MSVC 2022 x64 (never MinGW) + Ninja + Qt 6.8.3
+# win64_msvc2022_64 (WebEngine) + full CTest (no skipped tests, no
+# retries, no continue-on-error) + windeployqt deployment + package
+# validation before upload + real runtime smoke tests against
+# tests/scripts/testserver.py.
+#
+# PINNING & LEAST PRIVILEGE (same policy as ci.yml): every external
+# input is pinned — actions by full commit SHA (the exact release tags
+# are named in each comment), pip tools (cmake, ninja) by exact version,
+# choco packages by exact version (openssl 4.1.1, innosetup 6.7.1), Qt
+# by version+arch, the Rust toolchain by rust-toolchain.toml. The
+# workflow runs read-only (contents: read) and never signs anything.
+#
+# ZIP artifact naming follows the unified release naming:
+# nor-browser-<version>-windows-x64[-builtin].zip (docs/WINDOWS_BUILD.md).
+
+name: Windows Build
+
+on:
+  push:
+    branches: [update/nor-browser-v1.3.0]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  QT_VERSION: '6.8.3'
+  NOR_VERSION: '1.3.0'
+  QT_ARCH: win64_msvc2022_64
+  # OPENSSL_ROOT is detected at run time by the OpenSSL install step
+  # (the Shining Light installer's default directory varies: observed
+  # live on 2026 runners the choco 4.1.1 package deploys to
+  # C:\Program Files\OpenSSL, not C:\Program Files\OpenSSL-Win64)
+  # and exported through GITHUB_ENV for all later steps.
+
+jobs:
+  windows-rust:
+    name: windows-rust (Rust 1.99.1 engine — ZIP + installer + manifest)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout (pinned)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned)
+
+      - name: Preflight (files this pipeline depends on)
+        run: |
+          $files = @(
+            'CMakeLists.txt', 'tests/CMakeLists.txt',
+            'adblock-sys/Cargo.toml', 'adblock-sys/Cargo.lock',
+            'adblock-sys/rust-toolchain.toml', 'adblock-sys/src/lib.rs',
+            'adblock-sys/include/nor_adblock.h',
+            'packaging/windows/nor-browser.rc.in',
+            'packaging/windows/nor-browser.ico',
+            'packaging/windows/nor-browser.iss',
+            'resources/resources.qrc',
+            'tests/scripts/testserver.py',
+            'tests/fixtures/filterlists/easylist.txt',
+            'tests/fixtures/filterlists/easyprivacy.txt',
+            'translations/nor-browser_en.ts',
+            'translations/nor-browser_ar.ts',
+            'translations/nor-browser_fr.ts'
+          )
+          foreach ($f in $files) {
+            if (-not (Test-Path $f)) { Write-Error "workflow-required file missing: $f"; exit 1 }
+          }
+          Write-Host "Preflight OK: $($files.Count) files present"
+
+      - name: Set up MSVC 2022 (x64) environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0 (pinned)
+        with:
+          arch: x64
+
+      - name: Verify the MSVC environment (cl.exe on PATH)
+        run: |
+          # Proof that the msvc-dev-cmd step above exported the VS 2022
+          # x64 dev environment (Ninja then drives cl.exe — never MinGW;
+          # asserted again on the CMakeCache after Configure below).
+          $cl = (Get-Command cl.exe -ErrorAction SilentlyContinue).Path
+          if (-not $cl) {
+            Write-Error 'cl.exe NOT on PATH: the MSVC 2022 environment failed to initialize'; exit 1
+          }
+          Write-Host "cl.exe: $cl"
+
+      - name: Install the pinned Rust toolchain (1.99.1, MSVC host)
+        run: |
+          # rustup ships on windows-latest; install the exact toolchain
+          # pinned by adblock-sys/rust-toolchain.toml. The rustup proxy
+          # resolves that file automatically for every cargo run inside
+          # adblock-sys (that is the toolchain CMake's cargo build uses),
+          # which the assert below proves.
+          rustup toolchain install 1.99.1 --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo --version
+          Push-Location adblock-sys
+          try   { $active = (& rustc --version) 2>&1 }
+          finally { Pop-Location }
+          Write-Host "active toolchain inside adblock-sys: $active"
+          if ("$active" -notmatch '1\.99\.1') {
+            Write-Error "adblock-sys/rust-toolchain.toml did not resolve to 1.99.1: $active"; exit 1
+          }
+
+      - name: Install Qt ${{ env.QT_VERSION }} (Windows, MSVC 2022 x64, WebEngine)
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0 (pinned)
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          target: desktop
+          arch: ${{ env.QT_ARCH }}
+          # Complete aqt module set for find_package(Qt6 ... WebEngineWidgets
+          # WebEngineCore ...), taken from the actual 6.8.3 win64_msvc2022_64
+          # qtwebengine module archive (lib/cmake/Qt6WebEngineCore/
+          # Qt6WebEngineCoreDependencies.cmake):
+          #   WebEngineCore deps:    Core, Gui, Network, Quick, WebChannel,
+          #                          Positioning
+          #   WebEngineWidgets deps: Core, Gui, Widgets, WebEngineCore,
+          #                          QuickWidgets, Quick, PrintSupport
+          # Core/Gui/Network/Widgets/PrintSupport = qtbase; Quick/QuickWidgets
+          # = qtdeclarative — both in the base archive set. aqt does not
+          # resolve inter-module dependencies the way the online installer
+          # does, so WebChannel and Positioning must be listed explicitly
+          # (run-2/-3 evidence: "Qt6WebChannel could not be found", then
+          # "dependency Qt6Positioning could not be found").
+          modules: 'qtwebengine qtwebchannel qtpositioning qtshadertools'
+
+      - name: Install OpenSSL and Inno Setup (both pinned)
+        run: |
+          # Both choco packages are PINNED (same pins as ci.yml):
+          #   openssl 4.1.1 — the full Shining Light "Win64 OpenSSL
+          #     v4.1.1" build (developer .lib files under lib\VC,
+          #     runtime DLLs under bin; SHA-512-checked by the package).
+          #   innosetup 6.7.1 — Inno Setup 6.7.1 (the runner image ships
+          #     exactly this version; the pinned install is then a no-op
+          #     that keeps the pin honest if the image changes).
+          choco install --no-progress openssl --version=4.1.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          choco install --no-progress innosetup --version=6.7.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The Shining Light installer keeps its own default directory
+          # and it has changed across releases (verified live on the
+          # 2026 runner image: the 4.1.1 package deploys to
+          # C:\Program Files\OpenSSL). Detect the actual root by the
+          # presence of the dev headers and export it to later steps.
+          $candidates = @('C:\Program Files\OpenSSL-Win64', 'C:\Program Files\OpenSSL')
+          $opensslRoot = $candidates | Where-Object {
+            Test-Path (Join-Path $_ 'include\openssl\ssl.h')
+          } | Select-Object -First 1
+          if (-not $opensslRoot) {
+            Write-Error 'OpenSSL dev files (include\openssl\ssl.h) not found in any candidate root'
+            exit 1
+          }
+          Write-Host "OpenSSL root: $opensslRoot"
+          "OPENSSL_ROOT=$opensslRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue).Path
+          if (-not $iscc) { Write-Error 'iscc.exe (Inno Setup 6) not on PATH'; exit 1 }
+          Write-Host "iscc: $iscc"
+
+      - name: Configure (CMake, Rust ad-block backend)
+        run: |
+          # cmake AND Ninja pinned to the versions the tree was validated
+          # with — the same pins ci.yml uses. The asserts fail the step
+          # loudly if a runner-image tool shadows the pip installs.
+          pip install cmake==4.5.1 ninja==1.13.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $cmakeVer = cmake --version | Select-Object -First 1
+          if ($cmakeVer -notmatch '4\.5\.1') {
+            Write-Error "cmake on PATH is not the pinned 4.5.1: $cmakeVer"; exit 1
+          }
+          if ((ninja --version) -notmatch '1\.13\.2') {
+            Write-Error 'ninja on PATH is not the pinned 1.13.2'; exit 1
+          }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          # OpenSSL >= 3 is a hard dependency (Ed25519Verifier uses the
+          # EVP API; find_package(OpenSSL 3.0 REQUIRED) in
+          # src/updater/CMakeLists.txt). The pinned choco openssl 4.1.1
+          # package installs to C:\Program Files\OpenSSL-Win64, which
+          # FindOpenSSL resolves via OPENSSL_ROOT_DIR.
+          cmake -S . -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release `
+                -DNOR_ADBLOCK_BACKEND=Rust `
+                -DOPENSSL_ROOT_DIR="$env:OPENSSL_ROOT" 2>&1 |
+            Tee-Object -FilePath configure.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The backend actually configured must be the Rust engine.
+          $backend = (Select-String -Path configure.log -Pattern 'Ad-block backend:').Line
+          if ($backend -notmatch 'adblock-rust') {
+            Write-Error "CMake did not select the Rust backend: $backend"; exit 1
+          }
+          Write-Host $backend
+          # Ninja must drive MSVC, not MinGW: the compiler CMake recorded
+          # has to be cl.exe from the msvc-dev-cmd environment.
+          $cxx = (Select-String -Path build\CMakeCache.txt `
+                   -Pattern '^CMAKE_CXX_COMPILER:FILEPATH=(.+)$')[0].Matches.Groups[1].Value
+          if ($cxx -notmatch 'cl\.exe$') {
+            Write-Error "CMake selected a non-MSVC compiler: $cxx (expected cl.exe)"; exit 1
+          }
+          Write-Host "CMAKE_CXX_COMPILER = $cxx (MSVC cl.exe — not MinGW)"
+          # OpenSSL (REQUIRED) resolution for the record:
+          Select-String -Path build\CMakeCache.txt -Pattern 'OPENSSL' |
+            Select-Object -First 6 | ForEach-Object { Write-Host $_.Line }
+
+      - name: Build (full tree, app + all test targets)
+        run: |
+          cmake --build build -j 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # src/app/CMakeLists.txt keeps the executable at the build root.
+          if (-not (Test-Path build\nor-browser.exe)) {
+            Write-Error 'build\nor-browser.exe was not produced'; exit 1
+          }
+          Get-Item build\nor-browser.exe | Select-Object Name, Length
+
+      - name: Unit tests (CTest, full suite, no exclusions)
+        run: |
+          # The suite is run exactly as CTest defines it: nothing is
+          # skipped, no retries, no continue-on-error. Test properties
+          # already set QT_QPA_PLATFORM=offscreen and
+          # QTWEBENGINE_DISABLE_SANDBOX=1 per test (tests/CMakeLists.txt).
+          $env:QTWEBENGINE_DISABLE_SANDBOX = "1"
+          ctest --test-dir build --output-on-failure 2>&1 |
+            Tee-Object -FilePath ctest.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test-failure diagnostics (crash-surviving per-test result files)
+        if: failure()
+        run: |
+          # The MSVC CRT fully buffers a piped test binary's stdout; when
+          # a test process crashes, that buffered output (the QTest banner
+          # and every assertion so far) is lost, so ctest reports the failure
+          # with no test output at all. QTest's -o option writes the same
+          # results to a FILE as the test runs, which survives the crash
+          # and pins the exact test function and assertion that died.
+          # This step re-runs ONLY the tests ctest reported as failed or
+          # timed out and prints their exit codes and partial results —
+          # purely additive evidence collection, nothing is skipped or
+          # retried for the pipeline result itself.
+          if (-not (Test-Path ctest.log)) { Write-Host 'no ctest.log'; exit 0 }
+          $failed = Select-String -Path ctest.log -Pattern '^\s*(\d+) - (tst_\w+) \((Failed|Timeout)\)' |
+            ForEach-Object { $_.Matches[0].Groups[2].Value } | Sort-Object -Unique
+          if (-not $failed) { Write-Host 'no failed tests recorded in ctest.log'; exit 0 }
+          Write-Host "diagnostics for: $($failed -join ', ')"
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $env:QTWEBENGINE_DISABLE_SANDBOX = '1'
+          $env:NOR_BUILD_DIR = (Resolve-Path build).Path
+          New-Item -ItemType Directory -Force build\diag | Out-Null
+          function Dump-Stacks([int]$ProcId) {
+            # Native stacks for the hung test process: the Windows SDK
+            # debugger prints every thread's stack (module + offset), the
+            # single piece of evidence a thread table cannot give.
+            $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+            if (Test-Path $cdb) {
+              Write-Host "--- cdb stack dump (all threads) ---"
+              & $cdb -p $ProcId -c '~*k 40; qd' 2>&1 |
+                Select-Object -First 400 | ForEach-Object { Write-Host "  $_" }
+            } else {
+              Write-Host 'cdb not available; loaded modules of the hung process:'
+              tasklist /m /fi "PID eq $ProcId" 2>&1 | ForEach-Object { Write-Host "  $_" }
+            }
+          }
+          foreach ($t in $failed) {
+            if (-not (Test-Path "build\$t.exe")) { continue }
+            try {
+              $res = "build\diag\$t.txt"
+              $out = "build\diag\$t.out"
+              $err = "build\diag\$t.err"
+              Write-Host "===== $t : re-run with -o (results file survives a crash) ====="
+              $p = Start-Process -FilePath (Resolve-Path "build\$t.exe").Path `
+                    -ArgumentList @('-o', $res) `
+                    -RedirectStandardOutput $out -RedirectStandardError $err `
+                    -PassThru -NoNewWindow
+              if (-not $p.WaitForExit(330000)) {
+                # Dump the thread table BEFORE the kill: on a hang this is
+                # the only way to see which thread is blocked and where.
+                $tp = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+                if ($tp) {
+                  Write-Host "$t : hung; thread states at kill time:"
+                  $tp.Threads | ForEach-Object {
+                    Write-Host ("  tid={0} state={1} wait={2}" -f $_.Id, $_.ThreadState, $_.WaitReason)
+                  }
+                  Dump-Stacks $p.Id
+                }
+                $p.Kill($true)
+                Write-Host "$t : still hanging after 330s (killed for diagnostics)"
+              } else {
+                Write-Host ("$t exit code: 0x{0:X8}" -f ($p.ExitCode -band 0xFFFFFFFF))
+              }
+              # Kill test-spawned leftovers (python test server, WebEngine
+              # helpers): they can keep handles on the result files open.
+              Stop-Process -Name python,QtWebEngineProcess -Force -ErrorAction SilentlyContinue
+              Start-Sleep -Seconds 2
+              foreach ($f in $res, $out, $err) {
+                if (-not (Test-Path $f)) { continue }
+                try {
+                  Write-Host "--- $f (tail) ---"
+                  Get-Content $f -Tail 120 | ForEach-Object { Write-Host "  $_" }
+                } catch {
+                  Write-Host "  (first read of $f failed: $($_.Exception.Message))"
+                  try {
+                    Start-Sleep -Seconds 3
+                    Get-Content $f -Tail 120 | ForEach-Object { Write-Host "  $_" }
+                  } catch {
+                    Write-Host "  (still locked: $($_.Exception.Message))"
+                  }
+                }
+              }
+              # --- function-level isolation: re-run ONLY the functions the
+              # results file marks as failed, each in a fresh process, so
+              # sequence pollution (shared settings/registry state inside
+              # one process) is separated from genuine single-function
+              # failures.
+              $failing = @()
+              if (Test-Path $res) {
+                $failing = Select-String -Path $res -Pattern '^FAIL!\s+: \w+::(\w+)\(\)' |
+                  ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique
+              }
+              foreach ($fn in $failing) {
+                if ($fn -eq 'initTestCase' -or $fn -eq 'cleanupTestCase') { continue }
+                Write-Host "===== $t :: $fn : isolated re-run (fresh process) ====="
+                $ires = "build\diag\$t-$fn.txt"
+                $fp = Start-Process -FilePath (Resolve-Path "build\$t.exe").Path `
+                      -ArgumentList @($fn, '-o', $ires) `
+                      -RedirectStandardOutput "build\diag\$t-$fn.out" `
+                      -RedirectStandardError "build\diag\$t-$fn.err" `
+                      -PassThru -NoNewWindow
+                if (-not $fp.WaitForExit(90000)) {
+                  $tp2 = Get-Process -Id $fp.Id -ErrorAction SilentlyContinue
+                  if ($tp2) {
+                    Write-Host "$t::$fn : hung; thread states at kill time:"
+                    $tp2.Threads | ForEach-Object {
+                      Write-Host ("  tid={0} state={1} wait={2}" -f $_.Id, $_.ThreadState, $_.WaitReason)
+                    }
+                    Dump-Stacks $fp.Id
+                  }
+                  $fp.Kill($true)
+                  Write-Host "$t::$fn : hung 90s in isolation (killed)"
+                } else {
+                  Write-Host ("$t::$fn isolated exit code: 0x{0:X8}" -f ($fp.ExitCode -band 0xFFFFFFFF))
+                }
+                Stop-Process -Name python,QtWebEngineProcess -Force -ErrorAction SilentlyContinue
+                if (Test-Path $ires) {
+                  Write-Host "--- $t::$fn isolated results ---"
+                  Get-Content $ires -Tail 60 | ForEach-Object { Write-Host "  $_" }
+                }
+              }
+              if ($t -eq 'tst_stores') {
+                # Where did the pending-wipe flag actually land? The
+                # Windows native QSettings format is the registry.
+                Write-Host '--- registry probe: clearStorageOnNextStart ---'
+                reg query 'HKCU\Software' /s /f clearStorageOnNextStart 2>&1 |
+                  ForEach-Object { Write-Host "  $_" }
+              }
+            } catch {
+              Write-Host "diagnostics for $t hit an error: $($_.Exception.Message)"
+            }
+          }
+          # Diagnostics are evidence collection only: they must never mask
+          # or change the real ctest outcome (the job is already failed).
+          exit 0
+
+      - name: Runtime smoke tests (built browser against the local test server)
+        run: |
+          # Same E2E harness tests/scripts/run_smoke_tests.sh drives on
+          # Linux, natively on Windows: start testserver.py on 127.0.0.1
+          # and launch the real nor-browser.exe with its --smoke* modes.
+          # A mode FAILS if the process exits non-zero OR produces no
+          # "SMOKE RESULT" line (crash detection identical to Linux CI).
+          New-Item -ItemType Directory -Force build\smoke | Out-Null
+          $srv = Start-Process -FilePath python `
+            -ArgumentList 'tests\scripts\testserver.py','8377' `
+            -RedirectStandardOutput build\smoke\testserver.log `
+            -RedirectStandardError build\smoke\testserver.err `
+            -PassThru -NoNewWindow
+          $fails = 0
+          try {
+            $up = $false
+            foreach ($i in 1..30) {
+              if ($srv.HasExited) { break }
+              curl.exe -s -o NUL http://127.0.0.1:8377/hello
+              if ($LASTEXITCODE -eq 0) { $up = $true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $up) {
+              Write-Error 'test server failed to start (build\smoke\testserver.err uploaded on failure)'
+              exit 1
+            }
+            # TEST-ENVIRONMENT-ONLY Chromium flag (same one the Linux
+            # runner sets): treat the loopback origin as a secure context
+            # so only NØR's own cookie filter decides cross-site cookie
+            # tests. The shipped browser never sets this.
+            $env:QTWEBENGINE_CHROMIUM_FLAGS = '--unsafely-treat-insecure-origin-as-secure=http://127.0.0.1:8377'
+            $exe = (Resolve-Path build\nor-browser.exe).Path
+            $modes = @(
+              @{ name = 'navigation';         args = @('--smoke','http://127.0.0.1:8377','--screenshot','build\smoke\navigation.png') },
+              @{ name = 'private-browsing';   args = @('--smoke-private','http://127.0.0.1:8377') },
+              @{ name = 'downloads';          args = @('--smoke-download','http://127.0.0.1:8377') },
+              @{ name = 'cosmetic-filtering'; args = @('--smoke-cosmetic','http://127.0.0.1:8377') },
+              @{ name = 'network-blocking';   args = @('--smoke-blocking','http://127.0.0.1:8377','--smoke-easylist','tests\fixtures\filterlists\easylist.txt','--smoke-easyprivacy','tests\fixtures\filterlists\easyprivacy.txt') },
+              @{ name = 'tab-management';     args = @('--smoke-tabs','http://127.0.0.1:8377') },
+              @{ name = 'console-legacy-js';  args = @('--smoke-console','http://127.0.0.1:8377') }
+            )
+            foreach ($m in $modes) {
+              Write-Host "===== smoke: $($m.name) ====="
+              $out = "build\smoke\$($m.name).log"
+              $err = "build\smoke\$($m.name).err"
+              $p = Start-Process -FilePath $exe -ArgumentList $m.args `
+                    -RedirectStandardOutput $out -RedirectStandardError $err `
+                    -PassThru -NoNewWindow
+              if (-not $p.WaitForExit(240000)) {
+                $p.Kill($true)
+                Write-Error "smoke $($m.name): TIMEOUT (killed after 240s)"
+                $fails++
+                continue
+              }
+              $rc = $p.ExitCode
+              $smokeLine = $null
+              foreach ($f in $out, $err) {
+                if (Test-Path $f) {
+                  $hit = Select-String -Path $f -Pattern 'SMOKE RESULT' -SimpleMatch |
+                    Select-Object -First 1
+                  if ($hit) { $smokeLine = $hit.Line; break }
+                }
+              }
+              if ($rc -ne 0) {
+                # Write-Host, not Write-Error: the runner's pwsh runs with
+                # $ErrorActionPreference = 'stop', and a per-mode Write-Error
+                # would terminate the step before the remaining modes run;
+                # the suite verdict is reported at the end.
+                Write-Host "!! smoke $($m.name): FAILED (exit $rc)"
+                $fails++
+              } elseif (-not $smokeLine) {
+                Write-Host "!! smoke $($m.name): FAILED (no SMOKE RESULT output; browser crashed?)"
+                $fails++
+              } else {
+                Write-Host "OK: $smokeLine"
+              }
+              if ($rc -ne 0 -or -not $smokeLine) {
+                Write-Host "--- tail of logs for $($m.name) ---"
+                foreach ($f in $out, $err) {
+                  if (Test-Path $f) {
+                    Get-Content $f -Tail 15 | ForEach-Object { Write-Host "  $_" }
+                  }
+                }
+              }
+            }
+          } finally {
+            if ($srv -and -not $srv.HasExited) { $srv.Kill($true) }
+            Stop-Process -Name QtWebEngineProcess -Force -ErrorAction SilentlyContinue
+          }
+          if ($fails -gt 0) { Write-Error "smoke suite: $fails mode(s) failed"; exit 1 }
+          Write-Host 'smoke suite: all modes passed'
+
+      - name: Deploy the Qt runtime (windeployqt into build\deploy)
+        run: |
+          # Locate windeployqt: on PATH after install-qt-action, else in
+          # the action's Qt install root.
+          $wdq = (Get-Command windeployqt.exe -ErrorAction SilentlyContinue).Path
+          if (-not $wdq) {
+            $qt = "$env:QT_ROOT_DIR\bin"
+            if (-not (Test-Path "$qt\windeployqt.exe")) { $qt = "$env:QTDIR\bin" }
+            $wdq = "$qt\windeployqt.exe"
+          }
+          if (-not (Test-Path $wdq)) {
+            Write-Error "windeployqt.exe not found (PATH / QT_ROOT_DIR / QTDIR)"; exit 1
+          }
+          Write-Host "windeployqt: $wdq"
+          New-Item -ItemType Directory -Force build\deploy | Out-Null
+          Copy-Item build\nor-browser.exe build\deploy\
+          & $wdq --release --compiler-runtime build\deploy\nor-browser.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Qt Linguist runtime translations for the bundled Qt dialogs
+          # (the app's own .qm files are embedded in the executable).
+          $qtRoot = Split-Path (Split-Path $wdq)
+          $tx = Join-Path $qtRoot translations
+          New-Item -ItemType Directory -Force build\deploy\translations | Out-Null
+          Copy-Item "$tx\qtbase_ar.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
+          Copy-Item "$tx\qtbase_fr.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
+          # OpenSSL runtime DLLs: the updater's Ed25519 verification.
+          # The DLL names carry the OpenSSL major version (libcrypto-
+          # 4-x64.dll / libssl-4-x64.dll for the pinned 4.1.1 package);
+          # resolved by pattern from the detected root so packaging
+          # never depends on the exact suffix.
+          $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto-*-x64.dll' |
+                        Select-Object -First 1
+          if (-not $cryptoDll) {
+            $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto*.dll' |
+                          Select-Object -First 1
+          }
+          $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl-*-x64.dll' |
+                     Select-Object -First 1
+          if (-not $sslDll) {
+            $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl*.dll' |
+                       Select-Object -First 1
+          }
+          if (-not $cryptoDll -or -not $sslDll) {
+            Write-Error "OpenSSL runtime DLLs not found in $($env:OPENSSL_ROOT)\bin"; exit 1
+          }
+          Write-Host "OpenSSL runtime: $($cryptoDll.Name), $($sslDll.Name)"
+          Copy-Item $cryptoDll.FullName, $sslDll.FullName build\deploy\
+          Get-ChildItem build\deploy | Select-Object Name
+
+      - name: Verify the deployed package (runtime files, WebEngine, version)
+        run: |
+          # The package must be complete BEFORE it is zipped or installed:
+          # executable, Qt DLLs, the WebEngine process + resources +
+          # locales, the platform plugin and the OpenSSL runtime.
+          $must = @(
+            'nor-browser.exe',
+            'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll',
+            'Qt6Network.dll', 'Qt6Sql.dll', 'Qt6Svg.dll',
+            'Qt6WebEngineCore.dll', 'Qt6WebEngineWidgets.dll',
+            'QtWebEngineProcess.exe',
+            'resources\icudtl.dat',
+            'platforms\qwindows.dll'
+          )
+          foreach ($f in $must) {
+            if (-not (Test-Path (Join-Path 'build\deploy' $f))) {
+              Write-Error "deploy missing required file: $f"; exit 1
+            }
+          }
+          # Qt 6.8's windeployqt puts the WebEngine locale packs in
+          # translations\qtwebengine_locales (run-12 evidence), not a
+          # top-level locales\ directory.
+          $pak = Get-ChildItem 'build\deploy\translations\qtwebengine_locales' -Recurse -Filter '*.pak' -ErrorAction SilentlyContinue
+          if (-not $pak) { Write-Error 'deploy missing WebEngine locale packs (translations\qtwebengine_locales\*.pak)'; exit 1 }
+          # OpenSSL runtime: resolved by the same patterns as the deploy
+          # step (the exact DLL suffix follows the OpenSSL major version).
+          if (-not (Get-ChildItem 'build\deploy' -Filter 'libcrypto*-x64.dll' -ErrorAction SilentlyContinue)) {
+            Write-Error 'deploy missing the OpenSSL libcrypto runtime DLL'; exit 1
+          }
+          if (-not (Get-ChildItem 'build\deploy' -Filter 'libssl*-x64.dll' -ErrorAction SilentlyContinue)) {
+            Write-Error 'deploy missing the OpenSSL libssl runtime DLL'; exit 1
+          }
+          Get-ChildItem 'build\deploy' -Filter 'libcrypto*.dll' -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
+          Get-ChildItem 'build\deploy' -Filter 'libssl*.dll' -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
+          # The generated version resource must carry the release
+          # version (packaging/windows/nor-browser.rc.in <- CMake
+          # project version 1.3.0).
+          $pv = (Get-Item build\deploy\nor-browser.exe).VersionInfo.ProductVersion
+          if ($pv -ne $env:NOR_VERSION) {
+            Write-Error "ProductVersion is '$pv', expected '$($env:NOR_VERSION)'"; exit 1
+          }
+          Write-Host "ProductVersion: $pv (matches NOR_VERSION=$env:NOR_VERSION)"
+          Write-Host '--- deploy inventory ---'
+          $root = (Resolve-Path 'build\deploy').Path
+          Get-ChildItem $root -Recurse -File | ForEach-Object {
+            Write-Host ('{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring($root.Length + 1))
+          }
+
+      - name: Build the Inno Setup installer
+        run: |
+          # nor-browser.iss bundles the complete build\deploy tree; the
+          # fixed AppId makes an install over an existing one an in-place
+          # upgrade (user data lives outside {app} and is never touched).
+          iscc /DNOR_VERSION="$env:NOR_VERSION" `
+               /DDeployDir="$((Resolve-Path build\deploy).Path)" `
+               packaging\windows\nor-browser.iss 2>&1 |
+            Tee-Object -FilePath inno.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Move-Item "packaging\windows\output\NOR-Browser-Setup-$($env:NOR_VERSION)-x64.exe" `
+                    "dist\" -Force
+          $installer = "dist\NOR-Browser-Setup-$($env:NOR_VERSION)-x64.exe"
+          if (-not (Test-Path $installer)) {
+            Write-Error "installer not produced: $installer"; exit 1
+          }
+          if ((Get-Item $installer).Length -le 0) {
+            Write-Error "installer is empty: $installer"; exit 1
+          }
+          Write-Host "installer: $((Get-Item $installer).Length) bytes"
+
+      - name: Build the ZIP distribution
+        run: |
+          # Portable ZIP of the exact same tree the installer packages
+          # (unified release naming per docs/WINDOWS_BUILD.md §CI).
+          Compress-Archive -Path build\deploy\* `
+            -DestinationPath "dist\nor-browser-$($env:NOR_VERSION)-windows-x64.zip" `
+            -CompressionLevel Optimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "dist\nor-browser-$($env:NOR_VERSION)-windows-x64.zip")) {
+            Write-Error 'ZIP was not produced'; exit 1
+          }
+
+      - name: Generate the SHA-256 package manifest
+        run: |
+          # Per-file SHA-256 manifest of the produced artifacts, in
+          # sha256sum-compatible "<hash>  <filename>" form.
+          $manifest = "dist\nor-browser-$($env:NOR_VERSION)-windows-x64-manifest.txt"
+          $lines = foreach ($f in Get-ChildItem dist -File |
+                     Where-Object { $_.Name -ne (Split-Path $manifest -Leaf) }) {
+            '{0}  {1}' -f (Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLower(), $f.Name
+          }
+          $lines | Set-Content $manifest -Encoding ascii
+          Get-Content $manifest | ForEach-Object { Write-Host $_ }
+
+      - name: Upload artifacts (ZIP + installer + SHA-256 manifest)
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2 (pinned)
+        with:
+          name: windows-rust-dist
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Upload smoke-test evidence (logs + screenshots)
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2 (pinned)
+        with:
+          name: windows-rust-smoke
+          path: build/smoke/
+          if-no-files-found: ignore
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2 (pinned)
+        with:
+          name: windows-rust-failure-logs
+          path: |
+            configure.log
+            build.log
+            ctest.log
+            inno.log
+            build/diag/
+            build/smoke/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  windows-builtin:
+    name: windows-builtin (BuiltIn engine, no Rust — -builtin ZIP + manifest)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout (pinned)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned)
+
+      - name: Preflight (files this pipeline depends on)
+        run: |
+          $files = @(
+            'CMakeLists.txt', 'tests/CMakeLists.txt',
+            'packaging/windows/nor-browser.rc.in',
+            'packaging/windows/nor-browser.ico',
+            'packaging/windows/nor-browser.iss',
+            'resources/resources.qrc',
+            'tests/scripts/testserver.py',
+            'tests/fixtures/filterlists/easylist.txt',
+            'tests/fixtures/filterlists/easyprivacy.txt',
+            'translations/nor-browser_en.ts',
+            'translations/nor-browser_ar.ts',
+            'translations/nor-browser_fr.ts'
+          )
+          foreach ($f in $files) {
+            if (-not (Test-Path $f)) { Write-Error "workflow-required file missing: $f"; exit 1 }
+          }
+          Write-Host "Preflight OK: $($files.Count) files present"
+
+      - name: Set up MSVC 2022 (x64) environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0 (pinned)
+        with:
+          arch: x64
+
+      - name: Verify the MSVC environment (cl.exe on PATH)
+        run: |
+          $cl = (Get-Command cl.exe -ErrorAction SilentlyContinue).Path
+          if (-not $cl) {
+            Write-Error 'cl.exe NOT on PATH: the MSVC 2022 environment failed to initialize'; exit 1
+          }
+          Write-Host "cl.exe: $cl"
+
+      - name: Install Qt ${{ env.QT_VERSION }} (Windows, MSVC 2022 x64, WebEngine)
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0 (pinned)
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          target: desktop
+          arch: ${{ env.QT_ARCH }}
+          # Complete aqt module set for find_package(Qt6 ... WebEngineWidgets
+          # WebEngineCore ...), taken from the actual 6.8.3 win64_msvc2022_64
+          # qtwebengine module archive (lib/cmake/Qt6WebEngineCore/
+          # Qt6WebEngineCoreDependencies.cmake):
+          #   WebEngineCore deps:    Core, Gui, Network, Quick, WebChannel,
+          #                          Positioning
+          #   WebEngineWidgets deps: Core, Gui, Widgets, WebEngineCore,
+          #                          QuickWidgets, Quick, PrintSupport
+          # Core/Gui/Network/Widgets/PrintSupport = qtbase; Quick/QuickWidgets
+          # = qtdeclarative — both in the base archive set. aqt does not
+          # resolve inter-module dependencies the way the online installer
+          # does, so WebChannel and Positioning must be listed explicitly
+          # (run-2/-3 evidence: "Qt6WebChannel could not be found", then
+          # "dependency Qt6Positioning could not be found").
+          modules: 'qtwebengine qtwebchannel qtpositioning qtshadertools'
+
+      - name: Install OpenSSL (pinned)
+        run: |
+          # Same pinned package as the windows-rust job; the updater's
+          # Ed25519 verification needs OpenSSL in BOTH configurations.
+          choco install --no-progress openssl --version=4.1.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Detect the actual install root (observed live on the 2026
+          # runner image: C:\Program Files\OpenSSL) and export it to
+          # the later steps through GITHUB_ENV.
+          $candidates = @('C:\Program Files\OpenSSL-Win64', 'C:\Program Files\OpenSSL')
+          $opensslRoot = $candidates | Where-Object {
+            Test-Path (Join-Path $_ 'include\openssl\ssl.h')
+          } | Select-Object -First 1
+          if (-not $opensslRoot) {
+            Write-Error 'OpenSSL dev files (include\openssl\ssl.h) not found in any candidate root'
+            exit 1
+          }
+          Write-Host "OpenSSL root: $opensslRoot"
+          "OPENSSL_ROOT=$opensslRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Configure (CMake, BuiltIn ad-block backend, no Rust)
+        run: |
+          pip install cmake==4.5.1 ninja==1.13.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $cmakeVer = cmake --version | Select-Object -First 1
+          if ($cmakeVer -notmatch '4\.5\.1') {
+            Write-Error "cmake on PATH is not the pinned 4.5.1: $cmakeVer"; exit 1
+          }
+          if ((ninja --version) -notmatch '1\.13\.2') {
+            Write-Error 'ninja on PATH is not the pinned 1.13.2'; exit 1
+          }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          # No Rust toolchain is installed in this job: the backend is
+          # selected purely by the CMake cache variable.
+          cmake -S . -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release `
+                -DNOR_ADBLOCK_BACKEND=BuiltIn `
+                -DOPENSSL_ROOT_DIR="$env:OPENSSL_ROOT" 2>&1 |
+            Tee-Object -FilePath configure.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $backend = (Select-String -Path configure.log -Pattern 'Ad-block backend:').Line
+          if ($backend -notmatch 'built-in C\+\+ engine') {
+            Write-Error "CMake did not select the BuiltIn backend: $backend"; exit 1
+          }
+          Write-Host $backend
+          $cxx = (Select-String -Path build\CMakeCache.txt `
+                   -Pattern '^CMAKE_CXX_COMPILER:FILEPATH=(.+)$')[0].Matches.Groups[1].Value
+          if ($cxx -notmatch 'cl\.exe$') {
+            Write-Error "CMake selected a non-MSVC compiler: $cxx (expected cl.exe)"; exit 1
+          }
+          Write-Host "CMAKE_CXX_COMPILER = $cxx (MSVC cl.exe — not MinGW)"
+          Select-String -Path build\CMakeCache.txt -Pattern 'OPENSSL' |
+            Select-Object -First 6 | ForEach-Object { Write-Host $_.Line }
+
+      - name: Build (full tree, app + all test targets)
+        run: |
+          cmake --build build -j 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path build\nor-browser.exe)) {
+            Write-Error 'build\nor-browser.exe was not produced'; exit 1
+          }
+          Get-Item build\nor-browser.exe | Select-Object Name, Length
+
+      - name: Unit tests (CTest, full suite, no exclusions)
+        run: |
+          $env:QTWEBENGINE_DISABLE_SANDBOX = "1"
+          ctest --test-dir build --output-on-failure 2>&1 |
+            Tee-Object -FilePath ctest.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test-failure diagnostics (crash-surviving per-test result files)
+        if: failure()
+        run: |
+          # The MSVC CRT fully buffers a piped test binary's stdout; when
+          # a test process crashes, that buffered output (the QTest banner
+          # and every assertion so far) is lost, so ctest reports the failure
+          # with no test output at all. QTest's -o option writes the same
+          # results to a FILE as the test runs, which survives the crash
+          # and pins the exact test function and assertion that died.
+          # This step re-runs ONLY the tests ctest reported as failed or
+          # timed out and prints their exit codes and partial results —
+          # purely additive evidence collection, nothing is skipped or
+          # retried for the pipeline result itself.
+          if (-not (Test-Path ctest.log)) { Write-Host 'no ctest.log'; exit 0 }
+          $failed = Select-String -Path ctest.log -Pattern '^\s*(\d+) - (tst_\w+) \((Failed|Timeout)\)' |
+            ForEach-Object { $_.Matches[0].Groups[2].Value } | Sort-Object -Unique
+          if (-not $failed) { Write-Host 'no failed tests recorded in ctest.log'; exit 0 }
+          Write-Host "diagnostics for: $($failed -join ', ')"
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $env:QTWEBENGINE_DISABLE_SANDBOX = '1'
+          $env:NOR_BUILD_DIR = (Resolve-Path build).Path
+          New-Item -ItemType Directory -Force build\diag | Out-Null
+          function Dump-Stacks([int]$ProcId) {
+            # Native stacks for the hung test process: the Windows SDK
+            # debugger prints every thread's stack (module + offset), the
+            # single piece of evidence a thread table cannot give.
+            $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+            if (Test-Path $cdb) {
+              Write-Host "--- cdb stack dump (all threads) ---"
+              & $cdb -p $ProcId -c '~*k 40; qd' 2>&1 |
+                Select-Object -First 400 | ForEach-Object { Write-Host "  $_" }
+            } else {
+              Write-Host 'cdb not available; loaded modules of the hung process:'
+              tasklist /m /fi "PID eq $ProcId" 2>&1 | ForEach-Object { Write-Host "  $_" }
+            }
+          }
+          foreach ($t in $failed) {
+            if (-not (Test-Path "build\$t.exe")) { continue }
+            try {
+              $res = "build\diag\$t.txt"
+              $out = "build\diag\$t.out"
+              $err = "build\diag\$t.err"
+              Write-Host "===== $t : re-run with -o (results file survives a crash) ====="
+              $p = Start-Process -FilePath (Resolve-Path "build\$t.exe").Path `
+                    -ArgumentList @('-o', $res) `
+                    -RedirectStandardOutput $out -RedirectStandardError $err `
+                    -PassThru -NoNewWindow
+              if (-not $p.WaitForExit(330000)) {
+                # Dump the thread table BEFORE the kill: on a hang this is
+                # the only way to see which thread is blocked and where.
+                $tp = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+                if ($tp) {
+                  Write-Host "$t : hung; thread states at kill time:"
+                  $tp.Threads | ForEach-Object {
+                    Write-Host ("  tid={0} state={1} wait={2}" -f $_.Id, $_.ThreadState, $_.WaitReason)
+                  }
+                  Dump-Stacks $p.Id
+                }
+                $p.Kill($true)
+                Write-Host "$t : still hanging after 330s (killed for diagnostics)"
+              } else {
+                Write-Host ("$t exit code: 0x{0:X8}" -f ($p.ExitCode -band 0xFFFFFFFF))
+              }
+              # Kill test-spawned leftovers (python test server, WebEngine
+              # helpers): they can keep handles on the result files open.
+              Stop-Process -Name python,QtWebEngineProcess -Force -ErrorAction SilentlyContinue
+              Start-Sleep -Seconds 2
+              foreach ($f in $res, $out, $err) {
+                if (-not (Test-Path $f)) { continue }
+                try {
+                  Write-Host "--- $f (tail) ---"
+                  Get-Content $f -Tail 120 | ForEach-Object { Write-Host "  $_" }
+                } catch {
+                  Write-Host "  (first read of $f failed: $($_.Exception.Message))"
+                  try {
+                    Start-Sleep -Seconds 3
+                    Get-Content $f -Tail 120 | ForEach-Object { Write-Host "  $_" }
+                  } catch {
+                    Write-Host "  (still locked: $($_.Exception.Message))"
+                  }
+                }
+              }
+              # --- function-level isolation: re-run ONLY the functions the
+              # results file marks as failed, each in a fresh process, so
+              # sequence pollution (shared settings/registry state inside
+              # one process) is separated from genuine single-function
+              # failures.
+              $failing = @()
+              if (Test-Path $res) {
+                $failing = Select-String -Path $res -Pattern '^FAIL!\s+: \w+::(\w+)\(\)' |
+                  ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique
+              }
+              foreach ($fn in $failing) {
+                if ($fn -eq 'initTestCase' -or $fn -eq 'cleanupTestCase') { continue }
+                Write-Host "===== $t :: $fn : isolated re-run (fresh process) ====="
+                $ires = "build\diag\$t-$fn.txt"
+                $fp = Start-Process -FilePath (Resolve-Path "build\$t.exe").Path `
+                      -ArgumentList @($fn, '-o', $ires) `
+                      -RedirectStandardOutput "build\diag\$t-$fn.out" `
+                      -RedirectStandardError "build\diag\$t-$fn.err" `
+                      -PassThru -NoNewWindow
+                if (-not $fp.WaitForExit(90000)) {
+                  $tp2 = Get-Process -Id $fp.Id -ErrorAction SilentlyContinue
+                  if ($tp2) {
+                    Write-Host "$t::$fn : hung; thread states at kill time:"
+                    $tp2.Threads | ForEach-Object {
+                      Write-Host ("  tid={0} state={1} wait={2}" -f $_.Id, $_.ThreadState, $_.WaitReason)
+                    }
+                    Dump-Stacks $fp.Id
+                  }
+                  $fp.Kill($true)
+                  Write-Host "$t::$fn : hung 90s in isolation (killed)"
+                } else {
+                  Write-Host ("$t::$fn isolated exit code: 0x{0:X8}" -f ($fp.ExitCode -band 0xFFFFFFFF))
+                }
+                Stop-Process -Name python,QtWebEngineProcess -Force -ErrorAction SilentlyContinue
+                if (Test-Path $ires) {
+                  Write-Host "--- $t::$fn isolated results ---"
+                  Get-Content $ires -Tail 60 | ForEach-Object { Write-Host "  $_" }
+                }
+              }
+              if ($t -eq 'tst_stores') {
+                # Where did the pending-wipe flag actually land? The
+                # Windows native QSettings format is the registry.
+                Write-Host '--- registry probe: clearStorageOnNextStart ---'
+                reg query 'HKCU\Software' /s /f clearStorageOnNextStart 2>&1 |
+                  ForEach-Object { Write-Host "  $_" }
+              }
+            } catch {
+              Write-Host "diagnostics for $t hit an error: $($_.Exception.Message)"
+            }
+          }
+          # Diagnostics are evidence collection only: they must never mask
+          # or change the real ctest outcome (the job is already failed).
+          exit 0
+
+      - name: Runtime smoke tests (built browser against the local test server)
+        run: |
+          # Identical harness to the windows-rust job: this is the proof
+          # that the BuiltIn backend configuration also initializes and
+          # runs on Windows without any Rust toolchain present.
+          New-Item -ItemType Directory -Force build\smoke | Out-Null
+          $srv = Start-Process -FilePath python `
+            -ArgumentList 'tests\scripts\testserver.py','8377' `
+            -RedirectStandardOutput build\smoke\testserver.log `
+            -RedirectStandardError build\smoke\testserver.err `
+            -PassThru -NoNewWindow
+          $fails = 0
+          try {
+            $up = $false
+            foreach ($i in 1..30) {
+              if ($srv.HasExited) { break }
+              curl.exe -s -o NUL http://127.0.0.1:8377/hello
+              if ($LASTEXITCODE -eq 0) { $up = $true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $up) {
+              Write-Error 'test server failed to start (build\smoke\testserver.err uploaded on failure)'
+              exit 1
+            }
+            $env:QTWEBENGINE_CHROMIUM_FLAGS = '--unsafely-treat-insecure-origin-as-secure=http://127.0.0.1:8377'
+            $exe = (Resolve-Path build\nor-browser.exe).Path
+            $modes = @(
+              @{ name = 'navigation';         args = @('--smoke','http://127.0.0.1:8377','--screenshot','build\smoke\navigation.png') },
+              @{ name = 'private-browsing';   args = @('--smoke-private','http://127.0.0.1:8377') },
+              @{ name = 'downloads';          args = @('--smoke-download','http://127.0.0.1:8377') },
+            # Cosmetic filtering is a Rust-backend capability
+            # (BuiltInAdblockBackend::supportsCosmeticFiltering() is false
+            # by design and runSmokeCosmetic exits 1 for such backends
+            # with the message "backend 'builtin' has no cosmetic
+            # support"); the cosmetic smoke mode therefore runs in the
+            # windows-rust job only. Every other mode exercises exactly
+            # the BuiltIn engine's real capabilities.
+              @{ name = 'network-blocking';   args = @('--smoke-blocking','http://127.0.0.1:8377','--smoke-easylist','tests\fixtures\filterlists\easylist.txt','--smoke-easyprivacy','tests\fixtures\filterlists\easyprivacy.txt') },
+              @{ name = 'tab-management';     args = @('--smoke-tabs','http://127.0.0.1:8377') },
+              @{ name = 'console-legacy-js';  args = @('--smoke-console','http://127.0.0.1:8377') }
+            )
+            foreach ($m in $modes) {
+              Write-Host "===== smoke: $($m.name) ====="
+              $out = "build\smoke\$($m.name).log"
+              $err = "build\smoke\$($m.name).err"
+              $p = Start-Process -FilePath $exe -ArgumentList $m.args `
+                    -RedirectStandardOutput $out -RedirectStandardError $err `
+                    -PassThru -NoNewWindow
+              if (-not $p.WaitForExit(240000)) {
+                $p.Kill($true)
+                Write-Error "smoke $($m.name): TIMEOUT (killed after 240s)"
+                $fails++
+                continue
+              }
+              $rc = $p.ExitCode
+              $smokeLine = $null
+              foreach ($f in $out, $err) {
+                if (Test-Path $f) {
+                  $hit = Select-String -Path $f -Pattern 'SMOKE RESULT' -SimpleMatch |
+                    Select-Object -First 1
+                  if ($hit) { $smokeLine = $hit.Line; break }
+                }
+              }
+              if ($rc -ne 0) {
+                # Write-Host, not Write-Error: the runner's pwsh runs with
+                # $ErrorActionPreference = 'stop', and a per-mode Write-Error
+                # would terminate the step before the remaining modes run;
+                # the suite verdict is reported at the end.
+                Write-Host "!! smoke $($m.name): FAILED (exit $rc)"
+                $fails++
+              } elseif (-not $smokeLine) {
+                Write-Host "!! smoke $($m.name): FAILED (no SMOKE RESULT output; browser crashed?)"
+                $fails++
+              } else {
+                Write-Host "OK: $smokeLine"
+              }
+              if ($rc -ne 0 -or -not $smokeLine) {
+                Write-Host "--- tail of logs for $($m.name) ---"
+                foreach ($f in $out, $err) {
+                  if (Test-Path $f) {
+                    Get-Content $f -Tail 15 | ForEach-Object { Write-Host "  $_" }
+                  }
+                }
+              }
+            }
+          } finally {
+            if ($srv -and -not $srv.HasExited) { $srv.Kill($true) }
+            Stop-Process -Name QtWebEngineProcess -Force -ErrorAction SilentlyContinue
+          }
+          if ($fails -gt 0) { Write-Error "smoke suite: $fails mode(s) failed"; exit 1 }
+          Write-Host 'smoke suite: all modes passed'
+
+      - name: Deploy the Qt runtime (windeployqt into build\deploy)
+        run: |
+          $wdq = (Get-Command windeployqt.exe -ErrorAction SilentlyContinue).Path
+          if (-not $wdq) {
+            $qt = "$env:QT_ROOT_DIR\bin"
+            if (-not (Test-Path "$qt\windeployqt.exe")) { $qt = "$env:QTDIR\bin" }
+            $wdq = "$qt\windeployqt.exe"
+          }
+          if (-not (Test-Path $wdq)) {
+            Write-Error "windeployqt.exe not found (PATH / QT_ROOT_DIR / QTDIR)"; exit 1
+          }
+          Write-Host "windeployqt: $wdq"
+          New-Item -ItemType Directory -Force build\deploy | Out-Null
+          Copy-Item build\nor-browser.exe build\deploy\
+          & $wdq --release --compiler-runtime build\deploy\nor-browser.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $qtRoot = Split-Path (Split-Path $wdq)
+          $tx = Join-Path $qtRoot translations
+          New-Item -ItemType Directory -Force build\deploy\translations | Out-Null
+          Copy-Item "$tx\qtbase_ar.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
+          Copy-Item "$tx\qtbase_fr.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
+          # OpenSSL runtime DLLs: the updater's Ed25519 verification.
+          # Resolved by pattern from the detected root (the DLL suffix
+          # follows the OpenSSL major version) — same as the windows-rust
+          # job's deploy step.
+          $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto-*-x64.dll' |
+                        Select-Object -First 1
+          if (-not $cryptoDll) {
+            $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto*.dll' |
+                          Select-Object -First 1
+          }
+          $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl-*-x64.dll' |
+                     Select-Object -First 1
+          if (-not $sslDll) {
+            $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl*.dll' |
+                       Select-Object -First 1
+          }
+          if (-not $cryptoDll -or -not $sslDll) {
+            Write-Error "OpenSSL runtime DLLs not found in $($env:OPENSSL_ROOT)\bin"; exit 1
+          }
+          Write-Host "OpenSSL runtime: $($cryptoDll.Name), $($sslDll.Name)"
+          Copy-Item $cryptoDll.FullName, $sslDll.FullName build\deploy\
+          Get-ChildItem build\deploy | Select-Object Name
+
+      - name: Verify the deployed package (runtime files, WebEngine, version)
+        run: |
+          $must = @(
+            'nor-browser.exe',
+            'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll',
+            'Qt6Network.dll', 'Qt6Sql.dll', 'Qt6Svg.dll',
+            'Qt6WebEngineCore.dll', 'Qt6WebEngineWidgets.dll',
+            'QtWebEngineProcess.exe',
+            'resources\icudtl.dat',
+            'platforms\qwindows.dll'
+          )
+          foreach ($f in $must) {
+            if (-not (Test-Path (Join-Path 'build\deploy' $f))) {
+              Write-Error "deploy missing required file: $f"; exit 1
+            }
+          }
+          # Qt 6.8's windeployqt puts the WebEngine locale packs in
+          # translations\qtwebengine_locales (run-12 evidence), not a
+          # top-level locales\ directory.
+          $pak = Get-ChildItem 'build\deploy\translations\qtwebengine_locales' -Recurse -Filter '*.pak' -ErrorAction SilentlyContinue
+          if (-not $pak) { Write-Error 'deploy missing WebEngine locale packs (translations\qtwebengine_locales\*.pak)'; exit 1 }
+          # OpenSSL runtime: resolved by the same patterns as the deploy
+          # step (the exact DLL suffix follows the OpenSSL major version).
+          if (-not (Get-ChildItem 'build\deploy' -Filter 'libcrypto*-x64.dll' -ErrorAction SilentlyContinue)) {
+            Write-Error 'deploy missing the OpenSSL libcrypto runtime DLL'; exit 1
+          }
+          if (-not (Get-ChildItem 'build\deploy' -Filter 'libssl*-x64.dll' -ErrorAction SilentlyContinue)) {
+            Write-Error 'deploy missing the OpenSSL libssl runtime DLL'; exit 1
+          }
+          Get-ChildItem 'build\deploy' -Filter 'libcrypto*.dll' -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
+          Get-ChildItem 'build\deploy' -Filter 'libssl*.dll' -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
+          $pv = (Get-Item build\deploy\nor-browser.exe).VersionInfo.ProductVersion
+          if ($pv -ne $env:NOR_VERSION) {
+            Write-Error "ProductVersion is '$pv', expected '$($env:NOR_VERSION)'"; exit 1
+          }
+          Write-Host "ProductVersion: $pv (matches NOR_VERSION=$env:NOR_VERSION)"
+          Write-Host '--- deploy inventory ---'
+          $root = (Resolve-Path 'build\deploy').Path
+          Get-ChildItem $root -Recurse -File | ForEach-Object {
+            Write-Host ('{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring($root.Length + 1))
+          }
+
+      - name: Build the ZIP distribution (-builtin)
+        run: |
+          # Per docs/WINDOWS_BUILD.md §CI the fallback configuration ships
+          # the -builtin ZIP only (the Inno Setup installer is produced
+          # by the windows-rust shipped configuration).
+          Compress-Archive -Path build\deploy\* `
+            -DestinationPath "dist\nor-browser-$($env:NOR_VERSION)-windows-x64-builtin.zip" `
+            -CompressionLevel Optimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "dist\nor-browser-$($env:NOR_VERSION)-windows-x64-builtin.zip")) {
+            Write-Error 'ZIP was not produced'; exit 1
+          }
+
+      - name: Generate the SHA-256 package manifest (-builtin)
+        run: |
+          $manifest = "dist\nor-browser-$($env:NOR_VERSION)-windows-x64-builtin-manifest.txt"
+          $lines = foreach ($f in Get-ChildItem dist -File |
+                     Where-Object { $_.Name -ne (Split-Path $manifest -Leaf) }) {
+            '{0}  {1}' -f (Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLower(), $f.Name
+          }
+          $lines | Set-Content $manifest -Encoding ascii
+          Get-Content $manifest | ForEach-Object { Write-Host $_ }
+
+      - name: Upload artifacts (-builtin ZIP + SHA-256 manifest)
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2 (pinned)
+        with:
+          name: windows-builtin-dist
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Upload smoke-test evidence (logs + screenshots)
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2 (pinned)
+        with:
+          name: windows-builtin-smoke
+          path: build/smoke/
+          if-no-files-found: ignore
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2 (pinned)
+        with:
+          name: windows-builtin-failure-logs
+          path: |
+            configure.log
+            build.log
+            ctest.log
+            build/diag/
+            build/smoke/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -2,14 +2,15 @@
 // SPDX-FileCopyrightText: 2026 The NØR Browser authors
 #include <engine/PageTranslator.h>
 
-#include <app/WebPage.h>
 #include <core/AppConfig.h>
+#include <QWebEnginePage>
 #include <QWebEngineProfile>
 #include <core/TranslationService.h>
 
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 #include <QUrl>
 #include <QWebEngineScript>
 
@@ -112,7 +113,7 @@ QString jsStringLiteral(const QString &text)
 }
 } // namespace
 
-PageTranslator::PageTranslator(WebPage *page, AppConfig *config,
+PageTranslator::PageTranslator(QWebEnginePage *page, AppConfig *config,
                                TranslationService *translations, QObject *parent)
     : QObject(parent)
     , m_page(page)
@@ -243,18 +244,29 @@ void PageTranslator::translateNextBatch()
     for (int i = range.first; i < range.second; ++i)
         batchTexts.append(m_texts.at(i));
 
+    // MEM-01 (audit §3): this callback can be delivered after the
+    // translator — and its WebPage — are destroyed (tab close, teardown):
+    // the reply's finished connection is owned by the app-lifetime
+    // TranslationService, not by this object. A QPointer guard turns every
+    // late delivery into a no-op instead of a use-after-free; the reply
+    // itself is owned and deleteLater()d by the service's network access
+    // manager either way, so nothing leaks and nothing dangles.
+    QPointer<PageTranslator> guard(this);
     service->translate(batchTexts, QStringLiteral("auto"), m_target,
-                       [this, range, service](const QStringList &translated,
+                       [guard, range](const QStringList &translated,
                                              const QString &detectedSource,
                                              const QString &errorMessage) {
-        if (m_state != State::Translating)
+        PageTranslator *self = guard.data();
+        if (!self)
+            return; // translator destroyed while the batch reply was in flight
+        if (self->m_state != State::Translating)
             return; // user restored / navigated mid-flight
         if (!errorMessage.isEmpty()) {
-            fail(errorMessage);
+            self->fail(errorMessage);
             return;
         }
         if (!detectedSource.isEmpty())
-            m_detected = detectedSource;
+            self->m_detected = detectedSource;
 
         if (translated.size() == range.second - range.first) {
             // Aligned response: apply node-by-node.
@@ -267,14 +279,17 @@ void PageTranslator::translateNextBatch()
             }
             const QString script = QString::fromLatin1(kApplyScript)
                                        .arg(QString::fromUtf8(QJsonDocument(map).toJson(QJsonDocument::Compact)))
-                                       .arg(TranslationService::isRightToLeftLanguage(m_target) ? QLatin1String("true")
+                                       .arg(TranslationService::isRightToLeftLanguage(self->m_target) ? QLatin1String("true")
                                                                                                 : QLatin1String("false"));
-            m_page->runJavaScript(script, QWebEngineScript::ApplicationWorld,
-                                  [this](const QVariant &) {
-                m_appliedNodes += 1;
-                emit progress(m_currentBatch + 1, m_batches.size());
-                m_currentBatch += 1;
-                translateNextBatch();
+            // Page-scoped callback: cancelled with the page, so the page's
+            // own teardown (the only way the translator dies in production)
+            // is safe by construction (verified in the audit, §3).
+            self->m_page->runJavaScript(script, QWebEngineScript::ApplicationWorld,
+                                  [self](const QVariant &) {
+                self->m_appliedNodes += 1;
+                emit self->progress(self->m_currentBatch + 1, self->m_batches.size());
+                self->m_currentBatch += 1;
+                self->translateNextBatch();
             });
         } else {
             // Size mismatch (service answered the queue with one blob):
@@ -284,23 +299,29 @@ void PageTranslator::translateNextBatch()
             // failure mid-way fails the run (later callbacks no-op).
             for (int i = range.first; i < range.second; ++i) {
                 const int nodeIndex = i;
-                service->translate({ m_texts.at(nodeIndex) }, QStringLiteral("auto"), m_target,
-                                   [this, nodeIndex](const QStringList &single,
+                self->m_translations->translate({ self->m_texts.at(nodeIndex) }, QStringLiteral("auto"), self->m_target,
+                                   [guard, nodeIndex](const QStringList &single,
                                                      const QString &,
                                                      const QString &singleError) {
-                    if (m_state != State::Translating)
+                    // MEM-01: same lifetime guard as the batch path — up to
+                    // kBatchItems of these can be in flight at once, each
+                    // delivered after the translator may be gone.
+                    PageTranslator *segSelf = guard.data();
+                    if (!segSelf)
+                        return;
+                    if (segSelf->m_state != State::Translating)
                         return;
                     if (!singleError.isEmpty()) {
-                        fail(singleError);
+                        segSelf->fail(singleError);
                         return;
                     }
                     if (!single.isEmpty())
-                        applySegment(nodeIndex, single.first());
+                        segSelf->applySegment(nodeIndex, single.first());
                 });
             }
-            emit progress(m_currentBatch + 1, m_batches.size());
-            m_currentBatch += 1;
-            translateNextBatch();
+            emit self->progress(self->m_currentBatch + 1, self->m_batches.size());
+            self->m_currentBatch += 1;
+            self->translateNextBatch();
         }
     });
 }
@@ -329,18 +350,24 @@ void PageTranslator::translateTitle()
         finishRun();
         return;
     }
+    // MEM-01: same lifetime guard as the batch path — the title reply can
+    // arrive after the tab (and this translator) is already gone.
+    QPointer<PageTranslator> guard(this);
     service->translate({ title }, QStringLiteral("auto"), m_target,
-                       [this](const QStringList &translated, const QString &,
+                       [guard](const QStringList &translated, const QString &,
                               const QString &) {
-        if (m_state != State::Translating)
+        PageTranslator *self = guard.data();
+        if (!self)
+            return;
+        if (self->m_state != State::Translating)
             return;
         if (!translated.isEmpty() && !translated.first().isEmpty()) {
             const QString script = QString::fromLatin1(kTitleScript)
                                        .arg(jsStringLiteral(translated.first()));
-            m_page->runJavaScript(script, QWebEngineScript::ApplicationWorld,
+            self->m_page->runJavaScript(script, QWebEngineScript::ApplicationWorld,
                                   [](const QVariant &) {});
         }
-        finishRun();
+        self->finishRun();
     });
 }
 

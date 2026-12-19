@@ -37,6 +37,18 @@ QString Paths::filterListsDir()
     return dir;
 }
 
+QString Paths::safeBrowsingDir()
+{
+    const QString dir = appDataDir() + QStringLiteral("/safebrowsing");
+    ensureWritable(dir);
+    return dir;
+}
+
+QString Paths::safeBrowsingDbPath()
+{
+    return safeBrowsingDir() + QStringLiteral("/categories.db");
+}
+
 QString Paths::bookmarksDbPath()
 {
     return appDataDir() + QStringLiteral("/bookmarks.db");

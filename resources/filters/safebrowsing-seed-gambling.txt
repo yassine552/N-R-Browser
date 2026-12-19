@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 The NØR Browser authors
+#
+# NØR Safe Browsing - built-in seed list: gambling
+# ---------------------------------------------------------------
+# A SMALL seed so the category is not empty before the first remote
+# list update completes. This file is NOT comprehensive protection by
+# itself - the real lists come from the configured HTTPS sources
+# (Settings > Privacy & Security > Safe Browsing shows the live counts).
+# Syntax: one domain per line; entries match the domain and all its
+# subdomains. Lines starting with '#' are comments.
+# ---------------------------------------------------------------
+pokerstars.com
+partypoker.com
+888casino.com
+888poker.com
+888.com
+casino.com
+slotslv.com
+slotocash.com
+bodog.com
+bovada.com
+ignitioncasino.com
+betonline.ag
+mybookie.ag
+intertops.eu
+americascardroom.eu
+blackchippoker.eu
+pinnacle.com
+betvictor.com
+unibet.com
+betfair.com
+bet-at-home.com
+williamhill.com
+ladbrokes.com
+betfred.com
+paddypower.com
+skybet.com
+betsson.com
+nordicbet.com
+betsafe.com
+leovegas.com
+casumo.com
+jackpotcity.com
+spinpalace.com
+rubyfortune.com
+32red.com
+meccabingo.com
+galabingo.com
+foxybingo.com
+sunbingo.co.uk
+bingo.com
+goldenpalace.com
+europacasino.com
+casinoroom.com
+slotsmillion.com
+videoslots.com
+casinoeuro.com
+mrgreen.com
+bwin.com
+tipico.de
+betway.de
+sportingbet.com
+novibet.com
+parimatch.com
+melbet.com
+1xbet.com
+1xstavka.ru
+casinoclub.com
+interwetten.com
+royalvegascasino.com
+777.com
+casinomeister.com
+askgamblers.com
+casinobonus.org
+slotstemple.com
+vegasworld.com
+ceasarscasino.com
+casinobristol.com
+onlineslots.com
+slotomania.com
+houseoffun.com
+bigfishgames.com
+vegasslotsonline.com
+freeslots.com
+slotsup.com
+casinotoplists.com
+pokerstars.net
+fulltiltpoker.com
+pokerroom.com
+carbonpoker.com
+tigerpoker.com
+betssoncasino.com
+casinobonusca.com

@@ -38,6 +38,11 @@ private slots:
     void privacySettingsApplyToProfile();
     // Fingerprint shield: real renderer, real script injection.
     void fingerprintShieldFarblesLivePage();
+    // MEM-03(a): cancel() through a REAL engine request (the QPointer'd
+    // handle under hygiene review) — end-to-end download cancel coverage
+    // the suite previously lacked (the smoke suite checks completion
+    // and unique names only).
+    void downloadCancelMidFlightIsSafe();
 
 private:
     QTemporaryDir m_dir;
@@ -398,6 +403,64 @@ void TestProfile::fingerprintShieldFarblesLivePage()
     pm->privateSessionEnded();
     delete pm;
     delete history;
+}
+
+void TestProfile::downloadCancelMidFlightIsSafe()
+{
+    // MEM-03(a) (audit §3): DownloadItem keeps the profile-owned
+    // QWebEngineDownloadRequest behind a QPointer now, and cancel()
+    // null-checks it. This drives the changed method through a REAL
+    // engine download: profile->download() -> downloadRequested ->
+    // DownloadManager::handleDownloadRequested -> DownloadItem, then
+    // cancels mid-flight. The audit verified no defect exists today on
+    // this path (the state gate keeps terminal-state stale handles
+    // unreachable), so this is new end-to-end coverage of the touched
+    // method — not a pre-fix-failing test, and it is reported as such.
+    AppConfig config(m_dir.filePath("dl-cancel.ini"));
+    config.setAskWhereToSaveDownloads(false);   // no modal dialog offscreen
+    const QString dlDir = m_dir.filePath("downloads");
+    config.setDownloadDirectory(dlDir);
+    QVERIFY(QDir().mkpath(dlDir));
+
+    // 64 MB payload: big enough that the engine-side copy is still
+    // in flight when the test observes the item (a small file races to
+    // Completed before the first poll), small enough to stay fast on
+    // a scratch dir.
+    const QString payloadPath = m_dir.filePath("payload.bin");
+    {
+        QFile payload(payloadPath);
+        QVERIFY(payload.open(QIODevice::WriteOnly));
+        const QByteArray block(1024 * 1024, 'x');
+        for (int i = 0; i < 64; ++i)
+            QVERIFY(payload.write(block) == block.size());
+    }
+
+    AdBlockClient client(config);
+    DownloadManager downloads(config);
+    HistoryStore *history = nullptr;
+    ProfileManager *pm = makeProfileManager(&config, &client, &downloads, &history);
+
+    QWebEnginePage page(pm->regularProfile());
+    page.download(QUrl::fromLocalFile(payloadPath));
+    QTRY_VERIFY_WITH_TIMEOUT(!downloads.items().isEmpty(), 15000);
+    DownloadItem *item = downloads.items().first();
+    QVERIFY(item->state() == DownloadState::Requested
+            || item->state() == DownloadState::InProgress);
+
+    item->cancel();   // the QPointer'd path under review
+    QTRY_COMPARE_WITH_TIMEOUT(item->state(), DownloadState::Cancelled, 15000);
+    QCOMPARE(downloads.activeCount(), 0);
+
+    delete pm;
+    delete history;
+
+    // Tear-down hygiene: the engine keeps the partial .crdownload file
+    // open until the profile is gone; remove the artifacts explicitly so
+    // the shared QTemporaryDir sweep at process exit does not strand
+    // 64+ MB in /tmp (observed as "Unable to remove ... read-only files").
+    QTest::qWait(100);
+    QDir(dlDir).removeRecursively();
+    QFile::remove(payloadPath);
 }
 
 QTEST_MAIN(TestProfile)

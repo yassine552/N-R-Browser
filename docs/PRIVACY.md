@@ -48,6 +48,31 @@ a **service you configure** (see `docs/TRANSLATION.md`):
   (`http://localhost:5000`) — every translated byte then stays on your
   machine.
 
+## Safe Browsing (website-category blocking)
+
+Safe Browsing (Settings → Privacy & Security → Safe Browsing) blocks
+websites in selected categories (adult content, gambling, sports
+betting) **entirely locally**. Its privacy contract mirrors the
+ad-block engine's — with one addition: the interstitial never sees the
+full URL:
+
+- **All matching runs on your machine.** Category lists are
+  downloaded (HTTPS) like filter lists, cached and then worked from
+  offline; the updater only ever downloads, it never uploads — no
+  browsing history, visited host, blocked URL or identifier is
+  transmitted anywhere.
+- **The blocked page carries only the host and the category.** The
+  original path, query string and referrer never reach it; a refused
+  navigation never enters the tab history or the history database,
+  in normal or private windows alike.
+- **Statistics are aggregate counts only** (per category, plus a
+  total) — never domains. Resettable, and exported nowhere.
+- **Custom rules and the whitelist stay on your machine** in the local
+  settings file; the import/export dialog touches a file you pick and
+  nothing else.
+
+The full design document is `docs/SAFE_BROWSING.md`.
+
 ## Privacy hardening (Settings → Privacy)
 
 All of the following are ON by default and individually switchable;

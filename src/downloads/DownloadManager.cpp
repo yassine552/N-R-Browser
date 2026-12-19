@@ -82,6 +82,11 @@ void DownloadItem::startWithDestination(const QString &directory, const QString 
 
 void DownloadItem::cancel()
 {
+    // MEM-03 hygiene: the profile owns the request object and may already
+    // have destroyed it (terminal state / teardown). The QPointer makes
+    // that window a no-op instead of a dangling dereference.
+    if (!m_request)
+        return;
     if (m_state == DownloadState::InProgress || m_state == DownloadState::Requested)
         m_request->cancel();
 }

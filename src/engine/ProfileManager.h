@@ -15,6 +15,7 @@ class RequestInterceptor;
 class NewTabSchemeHandler;
 class SearchEngines;
 class TopSitesStore;
+namespace SafeBrowsing { class SafeBrowsingEngine; }
 
 // SINGLE owner of every QWebEngineProfile in the application.
 //
@@ -40,7 +41,9 @@ public:
     ProfileManager(AppConfig &config, AdBlockClient &adBlock, DownloadManager &downloads,
                    HistoryStore *history, SearchEngines *search,
                    TopSitesStore *topSites = nullptr, FaviconStore *favicons = nullptr,
-                   BackgroundStore *backgrounds = nullptr, QObject *parent = nullptr);
+                   BackgroundStore *backgrounds = nullptr,
+                   SafeBrowsing::SafeBrowsingEngine *safeBrowsing = nullptr,
+                   QObject *parent = nullptr);
 
     QWebEngineProfile *regularProfile();
     // Returns the shared off-the-record profile, creating it on demand.
@@ -85,6 +88,7 @@ private:
     TopSitesStore *m_topSites = nullptr;
     FaviconStore *m_favicons = nullptr;
     BackgroundStore *m_backgrounds = nullptr;
+    SafeBrowsing::SafeBrowsingEngine *m_safeBrowsing = nullptr; // optional
 
     // Snapshot of the cookie-filter policy consulted on WebEngine's IO
     // thread (QSettings must not be read there); updated under a mutex

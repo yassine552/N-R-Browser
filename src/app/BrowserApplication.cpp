@@ -25,6 +25,8 @@
 #include <engine/PageTranslator.h>
 #include <core/Paths.h>
 #include <engine/ProfileManager.h>
+#include <safebrowsing/DomainListManager.h>
+#include <safebrowsing/SafeBrowsingEngine.h>
 #include <core/SearchEngines.h>
 #include <app/TabWidget.h>
 #include <data/TopSitesStore.h>
@@ -84,10 +86,34 @@ BrowserApplication::~BrowserApplication()
         }
     }
     m_windows.clear();
-    // 2) profiles next: interceptors and scheme handlers die with them.
+    // 2) Persist pending Safe Browsing statistics NOW, while every
+    //    service the write cascades through is still alive: the flush
+    //    goes through AppConfig::changed, which re-enters
+    //    onSettingsChanged() and the engine's own refreshPolicy() —
+    //    both must see a fully intact application. (With the counters
+    //    flushed here, the engine destructor's own flush below is a
+    //    guarded no-op and never writes settings mid-destruction.)
+    if (m_safeBrowsing)
+        m_safeBrowsing->flushStats();
+    // 3) profiles next: interceptors and scheme handlers die with them.
     delete m_profiles;
     m_profiles = nullptr;
-    // 3) remaining services are QObject children of this object and are
+    // 4) Safe Browsing services. Their deletion order is deterministic:
+    //    the engine first (its destructor no longer persists anything —
+    //    see step 2; the settings connection is severed as well so no
+    //    queued refresh can land on a half-destroyed object), then the
+    //    list manager (joins its worker thread).
+    if (m_safeBrowsing) {
+        if (m_config)
+            m_config->disconnect(m_safeBrowsing);
+        delete m_safeBrowsing;
+        m_safeBrowsing = nullptr;
+    }
+    if (m_safeBrowsingLists) {
+        delete m_safeBrowsingLists;
+        m_safeBrowsingLists = nullptr;
+    }
+    // 5) remaining services are QObject children of this object and are
     //    deleted automatically afterwards.
 }
 
@@ -128,8 +154,18 @@ void BrowserApplication::createServices()
     // Cached lists + serialized engine when inputs are unchanged;
     // otherwise parse from the list files (see FilterListManager).
     m_filterLists->initialize();
+    // Safe Browsing: SQLite-backed category lists + the thread-safe
+    // matcher facade. Created unconditionally and OFF the startup path:
+    // seeding/index building runs on the list manager's worker thread,
+    // so a slow disk can never stall the first window.
+    m_safeBrowsingLists = new SafeBrowsing::DomainListManager(*m_config, this);
+    m_safeBrowsing = new SafeBrowsing::SafeBrowsingEngine(*m_config,
+                                                          *m_safeBrowsingLists,
+                                                          this);
+    m_safeBrowsingLists->initialize();
     m_profiles = new ProfileManager(*m_config, *m_adBlock, *m_downloads, m_history, m_search,
                                     m_topSites, m_favicons, m_backgrounds,
+                                    m_safeBrowsing,
                                     nullptr /* deleted manually, see dtor */);
 
     // Publish the service bundle the UI layer receives (constructor
@@ -147,6 +183,8 @@ void BrowserApplication::createServices()
     m_uiContext.adBlock = m_adBlock;
     m_uiContext.filterLists = m_filterLists;
     m_uiContext.translations = m_translations;
+    m_uiContext.safeBrowsingLists = m_safeBrowsingLists;
+    m_uiContext.safeBrowsing = m_safeBrowsing;
 }
 
 void BrowserApplication::connectServices()
@@ -167,6 +205,11 @@ void BrowserApplication::connectServices()
         m_topSites->setIncludeHistory(m_config->newTabTopSitesFromHistory());
         m_topSites->setManualOrderEnabled(m_config->newTabTopSitesManualOrder());
     });
+    // Safe Browsing: the master/category toggles, custom rules and the
+    // whitelist are policy — the engine re-snapshots them (thread-safe for
+    // the IO thread) and re-publishes on every settings change.
+    connect(m_config, &AppConfig::changed,
+            m_safeBrowsing, &SafeBrowsing::SafeBrowsingEngine::refreshPolicy);
 }
 
 QStringList BrowserApplication::searchEngineUrlTemplates() const
@@ -205,8 +248,17 @@ bool BrowserApplication::initialize(const QUrl &startUrl, bool privateWindow)
         return false;
     // Kick off filter-list updates shortly after the first window is up:
     // downloads are asynchronous and never block startup; when they land
-    // the engine is rebuilt in the background.
-    QTimer::singleShot(1500, this, [this]() { m_filterLists->updateAll(); });
+    // the engine is rebuilt in the background. Safe Browsing list updates
+    // follow the same never-blocking model (updateAll() additionally
+    // respects the auto-update toggle and the minimum check interval) —
+    // deliberately STAGGERED so the two update storms never saturate the
+    // network/CPU of a 2-core machine at the same instant.
+    QTimer::singleShot(1500, this, [this]() {
+        m_filterLists->updateAll();
+    });
+    QTimer::singleShot(5000, this, [this]() {
+        m_safeBrowsingLists->updateAll();
+    });
     return true;
 }
 

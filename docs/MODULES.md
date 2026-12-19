@@ -15,10 +15,11 @@ The dependency graph and the rules it enforces are documented in
 | [core](#nor-core--srccore) | `nor-core` | static | — | Core, Gui, Network¹, Widgets¹ |
 | [data](#nor-data--srcdata) | `nor-data` | static | — | Core, Gui, Sql¹ |
 | [adblock](#nor-adblock--srcadblock) | `nor-adblock` | static | core | Core, Network¹, **Rust FFI¹** |
-| [privacy](#nor-privacy--srcprivacy) | `nor-privacy` | static | core, adblock | Core, WebEngineCore |
+| [safebrowsing](#nor-safebrowsing--srcsafebrowsing) | `nor-safebrowsing` | static | core | Core, Sql¹, Network¹ |
+| [privacy](#nor-privacy--srcprivacy) | `nor-privacy` | static | core, adblock, safebrowsing | Core, WebEngineCore |
 | [downloads](#nor-downloads--srcdownloads) | `nor-downloads` | static | core | Core, Gui, WebEngineCore¹, Widgets¹ |
-| [ui](#nor-ui--srcui) | `nor-ui` | static | core, data, adblock, downloads | Core, Gui, Widgets, Svg |
-| [engine](#nor-engine--srcengine) | `nor-engine` | static | core, data, adblock, downloads, ui | Core, WebEngineCore, Widgets¹ |
+| [ui](#nor-ui--srcui) | `nor-ui` | static | core, data, adblock, downloads, safebrowsing | Core, Gui, Widgets, Svg |
+| [engine](#nor-engine--srcengine) | `nor-engine` | static | core, data, adblock, downloads, ui, safebrowsing | Core, WebEngineCore, Widgets¹ |
 | [app](#nor-app--srcapp) | `nor-browser` | executable | all of the above | Widgets, WebEngineWidgets, Sql, Network, Svg, Test |
 
 ¹ *private dependency: used by .cpp files only; the public headers of the
@@ -71,13 +72,27 @@ sealed behind the module boundary.
 | `FilterListManager` | remote list downloads (EasyList/EasyPrivacy) with validation + atomic cache, If-None-Match/304, serialized engine startup cache (~50× faster startup) |
 | `PrivacyFilter` | standalone EasyList-subset engine (`namespace NorCore`). **Currently unreferenced by production code and tests** — retained from v1.2 as working, licensed code; removal is a maintainer decision, not a refactoring side effect. |
 
+## nor-safebrowsing — `src/safebrowsing`
+
+Website-category blocking (Safe Browsing, v1.3): local matching of
+hosts against per-category domain lists. No WebEngine dependency —
+like `nor-adblock` the domain is headlessly testable. Full design,
+guarantees and measured numbers in `docs/SAFE_BROWSING.md`.
+
+| Class | Responsibility |
+|---|---|
+| `DomainSet` | compact immutable domain→category index: byte arena + open-addressing FNV-1a table (load ≤ 50 %) + one category byte per slot, ~38 B/domain; built once, shared by every thread via one refcounted pointer |
+| `DomainCategoryMatcher` | pure host normalization (lowercase ACE via `QUrl::toAce` — IDN-safe; trailing/leading dots stripped; charset/label validation) and the bounded label walk (most specific first, max 8 hops; exact-match lookups only, no substring semantics anywhere) |
+| `DomainListManager` | SQLite category database (domain, category, source, updated_at), first-run seed import from the module's own qrc, validated async HTTPS list updates (If-None-Match/304, plausibility checks, per-source transactional commits, fail-safe rollback), worker-thread index builds published as one `QSharedPointer` |
+| `SafeBrowsingEngine` | thread-safe facade for the request interceptor and the navigation gate: atomic snapshot (index + merged custom rules + whitelist + toggles), `evaluate(url)` with whitelist-first priority and category granularity, aggregate-only statistics with periodic persistence |
+
 ## nor-privacy — `src/privacy`
 
 WebEngine-coupled privacy enforcement.
 
 | Class | Responsibility |
 |---|---|
-| `RequestInterceptor` | per-profile URL policy: DNT/GPC headers, Data-Saver image policy, engine consult (`AdBlockClient::decide`), UA client-hints consistency; IO-thread-safe via a GUI-thread policy snapshot |
+| `RequestInterceptor` | per-profile URL policy: DNT/GPC headers, Data-Saver image policy, Safe Browsing category gate (`SafeBrowsingEngine::evaluate` — hard-blocks subframes/subresources and redirects stray main-frame navigations to the branded page), engine consult (`AdBlockClient::decide`), UA client-hints consistency; IO-thread-safe via GUI-thread policy snapshots |
 | `FingerprintShield` | canvas/WebGL/WebAudio/navigator/font shielding scripts, per-site and per-session keys, per-site exceptions |
 
 ## nor-downloads — `src/downloads`

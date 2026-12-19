@@ -11,6 +11,7 @@
 #include <privacy/FingerprintShield.h>
 #include <data/HistoryStore.h>
 #include <engine/PageTranslator.h>
+#include <safebrowsing/SafeBrowsingEngine.h>
 #include <data/TopSitesStore.h>
 
 #include <QAuthenticator>
@@ -33,6 +34,7 @@
 #include <QUrlQuery>
 #include <QWebEngineCertificateError>
 #include <QWebEngineFullScreenRequest>
+#include <QWebEngineHistory>
 #include <QWebEnginePermission>
 #include <QWebEngineProfile>
 #include <QWebEngineScript>
@@ -439,6 +441,36 @@ bool WebPage::acceptNavigationRequest(const QUrl &url, NavigationType type, bool
         }
         return false;
     }
+    // Command URLs raised by the Safe Browsing blocked page's buttons
+    // ("Back" / "Go to homepage"): executed natively, the navigation to
+    // the command URL itself is refused. Only the blocked page may issue
+    // them — a website cannot hijack a tab just by linking to one.
+    if (isMainFrame
+        && url.scheme() == QLatin1String("nor")
+        && url.host() == QLatin1String("blocked")
+        && url.path().startsWith(QLatin1String("/action/"))) {
+        if (SafeBrowsing::SafeBrowsingEngine::isBlockedPageUrl(this->url()))
+            handleBlockedPageAction(url);
+        return false;
+    }
+    // --- Safe Browsing navigation gate ------------------------------------
+    // Covers typed URLs, link clicks, form submits, HTTP/meta/JS
+    // redirects and new tabs/popups (their pages route through this same
+    // gate). Subframes are handled at the request level instead
+    // (RequestInterceptor: the frame simply stays empty); hard-blocking a
+    // main frame HERE would render a blank engine error page, so the
+    // refusal is paired with a load of the branded nor://blocked page.
+    if (isMainFrame) {
+        if (SafeBrowsing::SafeBrowsingEngine *engine = safeBrowsingEngine()) {
+            const SafeBrowsing::Decision decision = engine->evaluate(url);
+            if (decision.blocked) {
+                engine->noteBlocked(decision.category);
+                setUrl(SafeBrowsing::SafeBrowsingEngine::blockedPageUrl(
+                    url.host().toLower(), decision.category));
+                return false;
+            }
+        }
+    }
     // Keep the shield script registered (cheap no-op when current; the
     // per-site key is derived inside the script at runtime). The target
     // URL drives the per-site exception decision BEFORE the document is
@@ -446,6 +478,31 @@ bool WebPage::acceptNavigationRequest(const QUrl &url, NavigationType type, bool
     if (isMainFrame)
         applyFingerprintShield(url);
     return QWebEnginePage::acceptNavigationRequest(url, type, isMainFrame);
+}
+
+void WebPage::handleBlockedPageAction(const QUrl &commandUrl)
+{
+    const QString action = commandUrl.path().mid(QLatin1String("/action/").size());
+    // Queued: we are inside the navigation callback; triggering a load or
+    // a history move from within it is not allowed.
+    QTimer::singleShot(0, this, [this, action]() {
+        if (action == QLatin1String("back")) {
+            if (history()->canGoBack())
+                history()->back();
+            else
+                setUrl(QUrl(QStringLiteral("nor://newtab/")));
+        } else if (action == QLatin1String("home")) {
+            BrowserApplication *app = m_window ? m_window->app() : nullptr;
+            const QString home = app ? app->config()->homePage() : QString();
+            const QUrl homeUrl = QUrl::fromUserInput(home);
+            if (homeUrl.isValid() && (homeUrl.scheme() == QLatin1String("http")
+                                      || homeUrl.scheme() == QLatin1String("https"))) {
+                setUrl(homeUrl);
+            } else {
+                setUrl(QUrl(QStringLiteral("nor://newtab/")));
+            }
+        }
+    });
 }
 
 bool WebPage::handleNewTabAction(const QUrl &commandUrl)
@@ -701,6 +758,11 @@ AdBlockClient *WebPage::adBlockClient() const
 FingerprintShield *WebPage::fingerprintShield() const
 {
     return m_window ? m_window->app()->fingerprintShield() : nullptr;
+}
+
+SafeBrowsing::SafeBrowsingEngine *WebPage::safeBrowsingEngine() const
+{
+    return m_window ? m_window->app()->safeBrowsing() : nullptr;
 }
 
 void WebPage::applyFingerprintShield(const QUrl &url)

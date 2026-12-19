@@ -50,7 +50,7 @@ RestartApplications=no
 PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=output
-OutputBaseName=NOR-Browser-Setup-{#NOR_VERSION}-x64
+OutputBaseFilename=NOR-Browser-Setup-{#NOR_VERSION}-x64
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -64,7 +64,7 @@ CreateDesktopIcon=Create a &desktop shortcut
 LaunchAfterInstall=&Launch NØR Browser after the installation
 
 [Tasks]
-Name: desktopicon; Description: {cm:CreateDesktopIcon}; GroupDescription: {cm:AdditionalIcons}; Flags: uncheckedonce
+Name: desktopicon; Description: {cm:CreateDesktopIcon}; GroupDescription: {cm:AdditionalIcons}; Flags: unchecked
 
 [Files]
 ; The complete windeployqt output: Qt DLLs, WebEngine resources,

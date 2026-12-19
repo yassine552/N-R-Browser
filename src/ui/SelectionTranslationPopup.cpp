@@ -13,6 +13,7 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QPointer>
 #include <QPushButton>
 #include <QScreen>
 #include <QTimer>
@@ -136,36 +137,44 @@ void SelectionTranslationPopup::runTranslation(const QString &targetCode)
     if (!m_service || m_text.isEmpty())
         return;
     setBusy(true);
+    // The reply is delivered by the app-lifetime TranslationService, so
+    // the callback can outlive this popup (its parent window is
+    // WA_DeleteOnClose — same lifetime class as the audited MEM-01
+    // PageTranslator defect, P0_FIX_REPORT.md §7.5). A QPointer guard
+    // turns a late delivery into a no-op.
+    QPointer<SelectionTranslationPopup> guard(this);
     m_service->translate({ m_text }, QStringLiteral("auto"), targetCode,
-                         [this, targetCode](const QStringList &translated,
+                         [guard, targetCode](const QStringList &translated,
                                             const QString &detected,
                                             const QString &errorMessage) {
-        // A newer request may have been started meanwhile.
-        if (!isVisible())
+        SelectionTranslationPopup *self = guard.data();
+        // A newer request may have been started meanwhile — or the
+        // popup may already be gone.
+        if (!self || !self->isVisible())
             return;
-        setBusy(false);
+        self->setBusy(false);
         if (!errorMessage.isEmpty()) {
-            m_result->clear();
-            m_copy->setEnabled(false);
-            m_status->setText(errorMessage);
-            m_status->show();
+            self->m_result->clear();
+            self->m_copy->setEnabled(false);
+            self->m_status->setText(errorMessage);
+            self->m_status->show();
             return;
         }
-        m_status->hide();
+        self->m_status->hide();
         const QString output = translated.isEmpty() ? QString() : translated.first();
-        m_lastTranslation = output;
-        m_result->setText(output);
-        m_copy->setEnabled(!output.isEmpty());
+        self->m_lastTranslation = output;
+        self->m_result->setText(output);
+        self->m_copy->setEnabled(!output.isEmpty());
         // Render RTL targets right-to-left.
         if (TranslationService::isRightToLeftLanguage(targetCode)) {
-            m_result->setLayoutDirection(Qt::RightToLeft);
-            m_result->setAlignment(Qt::AlignRight);
+            self->m_result->setLayoutDirection(Qt::RightToLeft);
+            self->m_result->setAlignment(Qt::AlignRight);
         } else {
-            m_result->setLayoutDirection(Qt::LeftToRight);
-            m_result->setAlignment(Qt::AlignLeft);
+            self->m_result->setLayoutDirection(Qt::LeftToRight);
+            self->m_result->setAlignment(Qt::AlignLeft);
         }
         Q_UNUSED(detected);
-        adjustSize();
+        self->adjustSize();
     });
 }
 

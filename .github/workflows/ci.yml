@@ -1,0 +1,605 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 The NØR Browser authors
+#
+# NØR Browser CI/CD (INSTALLER_UPDATE_REPORT.md §6).
+#
+#   linux job    : build + unit tests (Rust ad-block engine) + DEB +
+#                 AppImage inside an ubuntu:22.04 container (the oldest
+#                 glibc supported by the official Qt 6.8 binaries), then
+#                 a REAL package lifecycle test: dpkg -i → launch smoke
+#                 → dpkg -r (user data must survive), plus an
+#                 --appimage-extract-and-run smoke.
+#   windows job  : native windows-latest + MSVC 2022 + Ninja: build +
+#                 unit tests + windeployqt + Inno Setup EXE.
+#   release job  : only for vX.Y.Z tags. Verifies tag == CMake version,
+#                 normalizes the unified asset names, writes SHA256SUMS
+#                 and creates a DRAFT GitHub release.
+#
+# RUST DEPENDENCIES: adblock-sys/Cargo.lock is committed and passed to
+# cargo via --locked. The vendor/ tree (37MB of crates) is deliberately
+# NOT committed; on GitHub runners the crates resolve from crates.io.
+# If a future commit adds adblock-sys/vendor/ + adblock-sys/.cargo/
+# (git add -f; see .gitignore), the same build goes fully offline with
+# no change to this workflow — cargo auto-detects the vendored source.
+#
+# SIGNING (security contract): this workflow never signs anything. The
+# private Ed25519 key must NOT live in GitHub (not even as a secret).
+# The maintainer downloads SHA256SUMS from the draft release, runs
+# scripts/sign_release.sh locally, uploads SHA256SUMS.sig and publishes.
+# Until that is done, every shipped browser refuses the release
+# (fail-closed updater).
+#
+# PINNING & LEAST PRIVILEGE: every external input is pinned: actions by
+# full commit SHA (the exact release tags are named in each comment);
+# pip tools (cmake, ninja, aqtinstall) by exact version — the versions
+# the tree was locally validated with; rustup-init by version + SHA256
+# (no moving https://sh.rustup.rs script) while the Rust TOOLCHAIN stays
+# pinned at 1.99.1 by adblock-sys/rust-toolchain.toml; appimagetool is
+# downloaded from the TAGGED upstream release 1.9.1 and SHA256-pinned by
+# the Linux preflight BEFORE any use — a frozen release asset instead of
+# the moving "continuous" build (whose assets are overwritten on every
+# upstream master build) and instead of a binary committed to this repo;
+# choco packages by exact version (openssl 4.1.1, innosetup 6.7.1).
+# Permissions: read-only by default; only the release job — tag PUSHES
+# only, never
+# workflow_dispatch or pull_request — overrides with contents: write.
+
+name: CI
+
+on:
+  push:
+    branches: [main, 'ci/**']
+    tags: ['v*.*.*']
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: build/test jobs are read-only; only the release
+# job below overrides with contents: write (tag pushes only —
+# workflow_dispatch and pull_request can never start that job).
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  QT_VERSION: '6.8.3'
+  NOR_VERSION: '1.3.0'
+
+jobs:
+  linux:
+    name: Linux (build, test, DEB, AppImage)
+    runs-on: ubuntu-latest
+    container:
+      # glibc 2.35 baseline (the Qt 6.8 reference platform): packages
+      # built here run on Debian 12/13, Ubuntu 22.04/24.04 and PikaOS.
+      image: ubuntu:22.04
+      options: --security-opt seccomp=unconfined
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install toolchain and runtime dependencies
+        shell: bash
+        run: |
+          set -euxo pipefail
+          apt-get update -qq
+          apt-get install -y --no-install-recommends \
+            build-essential curl git ca-certificates \
+            python3 python3-pip file binutils \
+            libssl-dev xvfb xauth \
+            libgl1 libegl1 libopengl0 libglx0 libglvnd0 \
+            libgl-dev libopengl-dev \
+            libfontconfig1 libfreetype6 libglib2.0-0 \
+            libx11-6 libx11-xcb1 libxcb1 libxcb-cursor0 libxcb-glx0 \
+            libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render0 libxcb-render-util0 libxcb-shape0 \
+            libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1 \
+            libxkbcommon0 libxkbcommon-x11-0 libxext6 libxfixes3 \
+            libxi6 libxtst6 libxcomposite1 libxdamage1 libxrandr2 \
+            libgbm1 libdrm2 libnss3 libnspr4 libasound2 libdbus-1-3 \
+            libcups2
+          # Build tooling, PINNED. The ubuntu:22.04 container ships no
+          # cmake and nothing above installs one — so cmake comes from
+          # pip, at the exact version (4.5.1) this tree was locally
+          # validated with; it satisfies cmake_minimum_required(3.21),
+          # which the preflight step asserts BEFORE Configure.
+          pip3 install --quiet --no-cache-dir \
+            aqtinstall==3.3.0 ninja==1.13.2 cmake==4.5.1
+          cmake --version
+          ninja --version
+          pip3 show aqtinstall | grep -m1 '^Version:'
+
+      - name: Install the pinned Rust toolchain (1.99.1)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          # rustup itself is PINNED — the rustup-init binary from the
+          # static rust-lang.org archive, version + SHA256 — instead of
+          # piping the moving https://sh.rustup.rs script into a shell.
+          # The toolchain stays pinned at 1.99.1 both here and in
+          # adblock-sys/rust-toolchain.toml (asserted by the preflight).
+          RUSTUP_VERSION=1.29.3
+          RUSTUP_SHA256=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+          curl -sSfL -o rustup-init \
+            "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu/rustup-init"
+          echo "${RUSTUP_SHA256}  rustup-init" | sha256sum -c -
+          chmod +x rustup-init
+          ./rustup-init -y --profile minimal \
+            --default-toolchain 1.99.1 --no-modify-path
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/cargo" --version
+          "$HOME/.cargo/bin/rustc" --version
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned)
+
+      - name: Preflight (toolchain gates + files this workflow depends on)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          # Gate 1 — CMake: installed version must satisfy the project's
+          # cmake_minimum_required, checked BEFORE Configure.
+          required="$(sed -n 's/^cmake_minimum_required(VERSION \([0-9][0-9.]*\)).*/\1/p' CMakeLists.txt | head -n1)"
+          installed="$(cmake --version | sed -n '1s/^cmake version //p')"
+          echo "cmake: required=${required} installed=${installed}"
+          test -n "${required:-}" || { echo 'FATAL: cannot read cmake_minimum_required from CMakeLists.txt'; exit 1; }
+          test "$(printf '%s\n%s\n' "$required" "$installed" | sort -V | head -n1)" = "$required" \
+            || { echo "FATAL: cmake ${installed} is older than the required ${required}"; exit 1; }
+          # Gate 2 — Rust: the toolchain actually used must be the pinned
+          # 1.99.1 (adblock-sys/rust-toolchain.toml).
+          grep -q 'channel = "1.99.1"' adblock-sys/rust-toolchain.toml
+          rustc --version | grep -q 'rustc 1.99.1'
+          cargo --version | grep -q 'cargo 1.99.1'
+          # Gate 3 — appimagetool: downloaded from the TAGGED upstream
+          # release 1.9.1 (the latest non-"continuous" release) and
+          # SHA256-verified BEFORE any use. A tagged release asset is a
+          # frozen target; the "continuous" asset is overwritten by every
+          # upstream master build, which would silently invalidate a pin
+          # (the reason the old design committed the binary in-repo).
+          APPIMAGETOOL_URL='https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage'
+          APPIMAGETOOL_SHA256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+          curl -sSfL -o "$RUNNER_TEMP/appimagetool.AppImage" "$APPIMAGETOOL_URL"
+          printf '%s  %s\n' "$APPIMAGETOOL_SHA256" "$RUNNER_TEMP/appimagetool.AppImage" \
+            | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/appimagetool.AppImage"
+          # Extract into $RUNNER_TEMP (no FUSE needed): make_appimage.sh
+          # consumes the extracted binary + its bundled mksquashfs /
+          # desktop-file-validate siblings. Extraction also proves the
+          # AppImage runtime works inside this container BEFORE the build.
+          ( cd "$RUNNER_TEMP" && ./appimagetool.AppImage --appimage-extract >/dev/null )
+          "$RUNNER_TEMP/squashfs-root/usr/bin/appimagetool" --version
+          echo "APPIMAGETOOL_EXTRACTED=$RUNNER_TEMP/squashfs-root/usr/bin/appimagetool" >> "$GITHUB_ENV"
+          # Gate 4 — every repo file this workflow consumes must exist
+          # (a complete v1.3.0 checkout).
+          missing=0
+          for f in CMakeLists.txt \
+                   tests/CMakeLists.txt \
+                   tests/scripts/testserver.py \
+                   scripts/make_deb.sh \
+                   scripts/make_appimage.sh \
+                   scripts/stage_linux_runtime.sh \
+                   adblock-sys/Cargo.toml \
+                   adblock-sys/Cargo.lock \
+                   adblock-sys/rust-toolchain.toml \
+                   adblock-sys/src/lib.rs \
+                   adblock-sys/include/nor_adblock.h \
+                   packaging/linux/nor-browser.desktop \
+                   packaging/linux/nor-browser.appdata.xml \
+                   resources/resources.qrc \
+                   translations/nor-browser_en.ts \
+                   translations/nor-browser_ar.ts \
+                   translations/nor-browser_fr.ts \
+                   LICENSE \
+                   THIRD_PARTY_NOTICES.md \
+                   resources/fonts/OFL.txt; do
+            test -f "$f" || { echo "FATAL: workflow-required file missing: $f"; missing=1; }
+          done
+          for size in 16 22 24 32 48 64 128 256; do
+            i="packaging/linux/icons/hicolor/${size}x${size}/apps/nor-browser.png"
+            test -f "$i" || { echo "FATAL: missing icon: $i"; missing=1; }
+          done
+          test "$missing" -eq 0
+          echo 'Preflight OK: cmake gate, Rust 1.99.1, appimagetool 1.9.1 downloaded + SHA256-verified, all files present'
+
+      - name: Install Qt ${{ env.QT_VERSION }} (Linux)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 \
+            -m qtwebengine qtshadertools -O /opt/Qt
+
+      - name: Configure (CMake, Rust ad-block engine)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DNOR_ADBLOCK_BACKEND=Rust \
+                -DCMAKE_PREFIX_PATH=/opt/Qt/$QT_VERSION/gcc_64 2>&1 | tee configure.log
+
+      - name: Build (full tree, app + all test targets)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cmake --build build -j"$(nproc)" 2>&1 | tee build.log
+
+      - name: Unit tests (CTest, all 15 suites)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          ctest --test-dir build --output-on-failure 2>&1 | tee ctest.log
+
+      - name: Build the DEB package
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p dist
+          # NOTE: invoked via `bash` because files pushed through the GitHub
+          # contents API are stored without the executable bit (100644).
+          bash scripts/make_deb.sh build /opt/Qt/$QT_VERSION/gcc_64 \
+            "$NOR_VERSION" dist/nor-browser_${NOR_VERSION}_amd64.deb 2>&1 | tee deb.log
+
+      - name: Build the AppImage
+        shell: bash
+        run: |
+          set -euxo pipefail
+          # appimagetool was downloaded from the pinned upstream release
+          # and extracted by the preflight (Gate 3) into $RUNNER_TEMP —
+          # $APPIMAGETOOL_EXTRACTED carries the extracted binary path
+          # (make_appimage.sh finds its bundled mksquashfs via PATH).
+          bash scripts/make_appimage.sh build /opt/Qt/$QT_VERSION/gcc_64 \
+            "$NOR_VERSION" dist/NOR-Browser-${NOR_VERSION}-x86_64.AppImage \
+            "$APPIMAGETOOL_EXTRACTED" 2>&1 | tee appimage.log
+
+      # ---- REAL package lifecycle test (the acceptance bar) ----
+      - name: Clean install / run / remove the DEB
+        shell: bash
+        run: |
+          set -euxo pipefail
+          dpkg -i dist/nor-browser_${NOR_VERSION}_amd64.deb
+          python3 tests/scripts/testserver.py 8000 &
+          sleep 2
+          # Seed a user-data marker BEFORE the package is removed again.
+          mkdir -p /root/.local/share/NOR/nor-browser
+          echo keepme > /root/.local/share/NOR/nor-browser/data-marker
+          xvfb-run -a --server-args="-screen 0 1366x768x24" \
+            env QTWEBENGINE_DISABLE_SANDBOX=1 \
+            /opt/nor-browser/bin/nor-browser --smoke http://127.0.0.1:8000 \
+            --screenshot /tmp/deb-smoke.png
+          dpkg -r nor-browser
+          test ! -e /opt/nor-browser/bin/nor-browser
+          test "$(cat /root/.local/share/NOR/nor-browser/data-marker)" = keepme
+          echo "DEB lifecycle: install + run + remove + data preserved = PASS"
+
+      - name: Run the AppImage
+        shell: bash
+        run: |
+          set -euxo pipefail
+          chmod +x dist/NOR-Browser-${NOR_VERSION}-x86_64.AppImage
+          python3 tests/scripts/testserver.py 8001 &
+          sleep 2
+          xvfb-run -a --server-args="-screen 0 1366x768x24" \
+            env QTWEBENGINE_DISABLE_SANDBOX=1 \
+            dist/NOR-Browser-${NOR_VERSION}-x86_64.AppImage \
+            --appimage-extract-and-run --smoke http://127.0.0.1:8001 \
+            --screenshot /tmp/appimage-smoke.png
+          echo "AppImage run = PASS"
+
+      - name: Upload artifacts (packages)
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2 (pinned)
+        with:
+          name: linux-packages
+          path: |
+            dist/*.deb
+            dist/*.AppImage
+          if-no-files-found: error
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2 (pinned)
+        with:
+          name: linux-failure-logs
+          path: |
+            configure.log
+            build.log
+            ctest.log
+            deb.log
+            appimage.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  windows:
+    name: Windows (build, test, Rust engine, Inno Setup EXE)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned)
+
+      - name: Preflight (files this workflow depends on)
+        shell: pwsh
+        run: |
+          $files = @(
+            'CMakeLists.txt', 'tests/CMakeLists.txt',
+            'adblock-sys/Cargo.toml', 'adblock-sys/Cargo.lock',
+            'adblock-sys/rust-toolchain.toml', 'adblock-sys/src/lib.rs',
+            'adblock-sys/include/nor_adblock.h',
+            'packaging/windows/nor-browser.rc.in',
+            'packaging/windows/nor-browser.ico',
+            'packaging/windows/nor-browser.iss',
+            'resources/resources.qrc',
+            'translations/nor-browser_en.ts',
+            'translations/nor-browser_ar.ts',
+            'translations/nor-browser_fr.ts'
+          )
+          foreach ($f in $files) {
+            if (-not (Test-Path $f)) { Write-Error "workflow-required file missing: $f"; exit 1 }
+          }
+          Write-Host "Preflight OK: $($files.Count) files present"
+
+      - name: Set up MSVC 2022 (x64) environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0 (pinned)
+        with:
+          arch: x64
+
+      - name: Verify the MSVC environment (cl.exe on PATH)
+        shell: pwsh
+        run: |
+          # Proof that the msvc-dev-cmd step above exported the VS 2022
+          # x64 dev environment. (That Ninja then drives cl.exe — never
+          # MinGW — is asserted after the Configure step below.)
+          $cl = (Get-Command cl.exe -ErrorAction SilentlyContinue).Path
+          if (-not $cl) {
+            Write-Error 'cl.exe NOT on PATH: the MSVC 2022 environment failed to initialize'; exit 1
+          }
+          Write-Host "cl.exe: $cl"
+
+      - name: Install the pinned Rust toolchain (1.99.1, MSVC host)
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          cargo --version
+          rustc --version
+          # adblock-sys/rust-toolchain.toml pins 1.99.1; rustup resolves
+          # that file automatically for every cargo run inside adblock-sys.
+
+      - name: Install Qt ${{ env.QT_VERSION }} (Windows, MSVC 2022 x64)
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0 (pinned)
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          # qtwebchannel + qtpositioning are REQUIRED by QtWebEngineCore's
+          # CMake config (verified from the 6.8.3 win64_msvc2022_64 module
+          # archive): aqt does not resolve inter-module dependencies the
+          # way the online installer does.
+          modules: 'qtwebengine qtwebchannel qtpositioning qtshadertools'
+
+      - name: Install OpenSSL and Inno Setup (both pinned)
+        shell: pwsh
+        run: |
+          # Both choco packages are PINNED:
+          #   openssl 4.1.1 — wraps the Shining Light FULL "Win64 OpenSSL
+          #     v4.1.1" installer (developer .lib files under lib\VC, run-
+          #     time DLLs under bin; SHA-512-checked by the package). The
+          #     installer keeps its own default directory, so the package
+          #     lands at C:\Program Files\OpenSSL-Win64 (the Configure
+          #     step below searches exactly that root).
+          #   innosetup 6.7.1 — Inno Setup 6.7.1, whose chocolateyInstall
+          #     also creates the iscc.exe command shim this workflow runs.
+          choco install --no-progress openssl --version=4.1.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          choco install --no-progress innosetup --version=6.7.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Configure (CMake, Rust ad-block engine)
+        shell: pwsh
+        run: |
+          # cmake AND Ninja pinned to the locally validated versions —
+          # the same pins the Linux job uses. The asserts below fail the
+          # step loudly if a runner-image tool shadows the pip installs.
+          pip install cmake==4.5.1 ninja==1.13.2
+          $cmakeVer = cmake --version | Select-Object -First 1
+          if ($cmakeVer -notmatch '4\.5\.1') {
+            Write-Error "cmake on PATH is not the pinned 4.5.1: $cmakeVer"; exit 1
+          }
+          if ((ninja --version) -notmatch '1\.13\.2') {
+            Write-Error 'ninja on PATH is not the pinned 1.13.2'; exit 1
+          }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          # OpenSSL >= 3 is a hard code dependency (Ed25519Verifier uses
+          # the EVP API; find_package(OpenSSL 3.0 REQUIRED) in
+          # src/updater/CMakeLists.txt). The PINNED choco openssl 4.1.1
+          # package installs to the Shining Light installer's own default
+          # directory, which has changed across releases (verified live on
+          # the 2026 runner image: it deploys to C:\Program Files\OpenSSL,
+          # NOT C:\Program Files\OpenSSL-Win64). Detect the actual root by
+          # the presence of the dev headers.
+          $opensslRoot = @('C:\Program Files\OpenSSL-Win64', 'C:\Program Files\OpenSSL') |
+                          Where-Object { Test-Path (Join-Path $_ 'include\openssl\ssl.h') } |
+                          Select-Object -First 1
+          if (-not $opensslRoot) {
+            Write-Error 'OpenSSL dev files (include\openssl\ssl.h) not found in any candidate root'; exit 1
+          }
+          Write-Host "OpenSSL root: $opensslRoot"
+          cmake -S . -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release `
+                -DNOR_ADBLOCK_BACKEND=Rust `
+                -DOPENSSL_ROOT_DIR="$opensslRoot" 2>&1 |
+            Tee-Object -FilePath configure.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Ninja must drive MSVC, not MinGW: the compiler CMake recorded
+          # has to be cl.exe from the msvc-dev-cmd environment.
+          $cxx = (Select-String -Path build\CMakeCache.txt `
+                   -Pattern '^CMAKE_CXX_COMPILER:FILEPATH=(.+)$')[0].Matches.Groups[1].Value
+          if ($cxx -notmatch 'cl\.exe$') {
+            Write-Error "CMake selected a non-MSVC compiler: $cxx (expected cl.exe)"; exit 1
+          }
+          Write-Host "CMAKE_CXX_COMPILER = $cxx (MSVC cl.exe — not MinGW)"
+          # OpenSSL (REQUIRED) resolution for the record:
+          Select-String -Path build\CMakeCache.txt -Pattern 'OPENSSL' |
+            Select-Object -First 6 | ForEach-Object { Write-Host $_.Line }
+
+      - name: Build (full tree, app + all test targets)
+        shell: pwsh
+        run: |
+          cmake --build build -j 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Unit tests (CTest, all 15 suites)
+        shell: pwsh
+        run: |
+          $env:QTWEBENGINE_DISABLE_SANDBOX = "1"
+          ctest --test-dir build --output-on-failure 2>&1 |
+            Tee-Object -FilePath ctest.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Deploy the Qt runtime (windeployqt)
+        shell: pwsh
+        run: |
+          # Locate windeployqt: on PATH after install-qt-action, else in
+          # the action's Qt install root.
+          $wdq = (Get-Command windeployqt.exe -ErrorAction SilentlyContinue).Path
+          if (-not $wdq) {
+            $qt = "$env:QT_ROOT_DIR\bin"
+            if (-not (Test-Path "$qt\windeployqt.exe")) { $qt = "$env:QTDIR\bin" }
+            $wdq = "$qt\windeployqt.exe"
+          }
+          if (-not (Test-Path $wdq)) {
+            Write-Error "windeployqt.exe not found (PATH / QT_ROOT_DIR / QTDIR)"; exit 1
+          }
+          Write-Host "windeployqt: $wdq"
+          New-Item -ItemType Directory -Force build\deploy | Out-Null
+          Copy-Item build\nor-browser.exe build\deploy\
+          & $wdq --release --compiler-runtime build\deploy\nor-browser.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Qt Linguist runtime translations for the bundled Qt dialogs
+          # (the app's own .qm files are embedded in the executable).
+          $qtRoot = Split-Path (Split-Path $wdq)
+          $tx = Join-Path $qtRoot translations
+          New-Item -ItemType Directory -Force build\deploy\translations | Out-Null
+          Copy-Item "$tx\qtbase_ar.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
+          Copy-Item "$tx\qtbase_fr.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
+          # OpenSSL runtime DLLs: the updater's Ed25519 verification.
+          # Resolved by pattern from the detected root (the DLL suffix
+          # follows the OpenSSL major version) — the same approach the
+          # dedicated windows-build.yml uses. The root is detected again
+          # here because PowerShell variables do not cross step boundaries.
+          $opensslRoot = @('C:\Program Files\OpenSSL-Win64', 'C:\Program Files\OpenSSL') |
+                          Where-Object { Test-Path (Join-Path $_ 'include\openssl\ssl.h') } |
+                          Select-Object -First 1
+          if (-not $opensslRoot) {
+            Write-Error 'OpenSSL dev files not found in any candidate root'; exit 1
+          }
+          $cryptoDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libcrypto-*-x64.dll' |
+                        Select-Object -First 1
+          if (-not $cryptoDll) {
+            $cryptoDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libcrypto*.dll' |
+                          Select-Object -First 1
+          }
+          $sslDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libssl-*-x64.dll' |
+                     Select-Object -First 1
+          if (-not $sslDll) {
+            $sslDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libssl*.dll' |
+                       Select-Object -First 1
+          }
+          if (-not $cryptoDll -or -not $sslDll) {
+            Write-Error "OpenSSL runtime DLLs not found in $opensslRoot\bin"; exit 1
+          }
+          Write-Host "OpenSSL runtime: $($cryptoDll.Name), $($sslDll.Name)"
+          Copy-Item $cryptoDll.FullName, $sslDll.FullName build\deploy\
+          Get-ChildItem build\deploy | Select-Object Name
+
+      - name: Build the Inno Setup installer
+        shell: pwsh
+        run: |
+          iscc /DNOR_VERSION="$env:NOR_VERSION" `
+               /DDeployDir="$((Resolve-Path build\deploy).Path)" `
+               packaging\windows\nor-browser.iss 2>&1 |
+            Tee-Object -FilePath inno.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Move-Item "packaging\windows\output\NOR-Browser-Setup-$($env:NOR_VERSION)-x64.exe" `
+                    "dist\" -Force
+
+      - name: Upload artifacts (installer)
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2 (pinned)
+        with:
+          name: windows-installer
+          path: dist/*.exe
+          if-no-files-found: error
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2 (pinned)
+        with:
+          name: windows-failure-logs
+          path: |
+            configure.log
+            build.log
+            ctest.log
+            inno.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  release:
+    name: Draft release (tag pushes only)
+    # Tag PUSHES only. on.push.tags: ['v*.*.*'] already filters which
+    # pushes start this workflow; this condition additionally excludes
+    # workflow_dispatch (even when dispatched on a tag ref) and
+    # pull_request (refs/pull/N/merge) entirely — so the one job holding
+    # contents:write can never be started by anything other than a
+    # pushed v-tag. A second, in-job gate below additionally refuses any
+    # tag that does not equal the CMake project version before any
+    # release API call is made.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    # ONLY this job — and only for tag pushes — may write (draft releases).
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (pinned)
+
+      - name: Verify the tag matches the CMake project version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          CMAKE_VERSION="$(grep -oP 'project\(nor-browser VERSION \K[0-9.]+' CMakeLists.txt | head -1)"
+          echo "tag=$TAG cmake=$CMAKE_VERSION workflow=$NOR_VERSION"
+          test "$TAG" = "$CMAKE_VERSION" || {
+            echo "Tag $TAG does not match CMakeLists project version $CMAKE_VERSION" >&2
+            exit 1
+          }
+          test "$TAG" = "$NOR_VERSION" || {
+            echo "The workflow's NOR_VERSION env is out of sync with the tag" >&2
+            exit 1
+          }
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0 (pinned)
+        with:
+          path: dist-artifacts
+          merge-multiple: true
+
+      - name: Normalize asset names and write SHA256SUMS
+        run: |
+          mkdir -p dist
+          mv "dist-artifacts/nor-browser_${NOR_VERSION}_amd64.deb" dist/
+          mv "dist-artifacts/NOR-Browser-${NOR_VERSION}-x86_64.AppImage" dist/
+          mv "dist-artifacts/NOR-Browser-Setup-${NOR_VERSION}-x64.exe" dist/
+          cd dist
+          sha256sum *.deb *.AppImage *.exe > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Create the DRAFT release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2 (pinned)
+        with:
+          draft: true
+          prerelease: false
+          generate_release_notes: true
+          name: "NØR Browser ${{ env.NOR_VERSION }}"
+          files: |
+            dist/nor-browser_${{ env.NOR_VERSION }}_amd64.deb
+            dist/NOR-Browser-${{ env.NOR_VERSION }}-x86_64.AppImage
+            dist/NOR-Browser-Setup-${{ env.NOR_VERSION }}-x64.exe
+            dist/SHA256SUMS
+        # NOT signed. See the security contract at the top of this file:
+        # the maintainer runs scripts/sign_release.sh locally, uploads
+        # SHA256SUMS.sig to this draft, and only then publishes.

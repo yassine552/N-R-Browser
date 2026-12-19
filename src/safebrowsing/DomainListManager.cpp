@@ -252,7 +252,7 @@ signals:
     // a copy alive while the queued call crosses the thread boundary, and
     // every receiver (manager + engine) takes its own copy of the SAME
     // refcount group — one allocation, freed exactly once.
-    void indexReady(const QSharedPointer<const DomainSet> &index,
+    void indexReady(const QSharedPointer<const SafeBrowsing::DomainSet> &index,
                     const QHash<QString, int> &counts, qint64 lastUpdateSecs);
     void listCommitted(const QString &category, const QString &source, int domains);
     void listRejected(const QString &category, const QString &source, const QString &reason);

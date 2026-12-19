@@ -57,6 +57,13 @@ public:
     QByteArray serializeEngine() const override;
     bool deserializeEngine(const QByteArray &data) override;
 
+    /* Statistics-only ingestion for the engine-cache hit path: counts
+     * the offered rules from the text WITHOUT touching the deserialized
+     * engine and WITHOUT buffering the text in m_pendingLists (a stray
+     * buffered list could later make build() replace the restored
+     * engine). Same counting as addList() — see countListLocked(). */
+    void addListStats(const QString &listText) override;
+
     /* Maps FilterRule content-type flags onto the request-type strings
      * understood by the engine ("script", "image", ...). Public for tests. */
     static QByteArray requestTypeForFlags(quint32 resourceType);
@@ -64,6 +71,8 @@ public:
 private:
     void destroyEngine();
     void destroyFilterSet();
+    // Shared offered-rule counting; the caller must hold the write lock.
+    void countListLocked(const QString &listText);
 
     mutable QReadWriteLock m_lock;
     QStringList m_pendingLists;         // buffered until build() decides debug mode

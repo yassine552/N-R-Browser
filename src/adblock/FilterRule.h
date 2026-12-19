@@ -48,6 +48,15 @@ public:
     static FilterRule parse(const QString &line, bool *ok = nullptr,
                             QString *skipReason = nullptr);
 
+    // Full match evaluation against the request URL. `encodedUrlLower`
+    // is the request URL serialized ONCE per decide() batch
+    // (QUrl::FullyEncoded, lowercased) — CPU-08: the backend hoists it
+    // out of the rule loop instead of re-serializing per rule (measured
+    // 0.39 µs of the 0.68 µs per-rule cost, the NAV-01 multiplier).
+    // An empty encodedUrlLower falls back to computing it here, so the
+    // 3-arg convenience overload below (used by tests) is unchanged.
+    bool matches(const QUrl &requestUrl, const QUrl &firstPartyUrl,
+                 quint32 resourceType, const QString &encodedUrlLower) const;
     bool matches(const QUrl &requestUrl, const QUrl &firstPartyUrl,
                  quint32 resourceType) const;
 

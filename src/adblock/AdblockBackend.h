@@ -79,4 +79,14 @@ public:
      * deserialize() replaces the engine without re-parsing lists. */
     virtual QByteArray serializeEngine() const = 0;
     virtual bool deserializeEngine(const QByteArray &data) = 0;
+
+    /* Statistics-only ingestion for the engine-cache hit path: after
+     * deserialize() restored the engine, the offered-rule counts (kept
+     * by the backend, not by the engine) are re-derived from the same
+     * list texts the cache metadata was validated against — without
+     * altering the restored engine and without buffering pending lists
+     * (nothing a later build() could ever rebuild from). Default no-op:
+     * backends that parse eagerly (the built-in engine) track counts
+     * live and never take this path (engineCacheSupported()==false). */
+    virtual void addListStats(const QString &listText) { Q_UNUSED(listText); }
 };

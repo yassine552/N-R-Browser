@@ -73,14 +73,19 @@ FilterDecision BuiltInAdblockBackend::decide(const QUrl &requestUrl,
 {
     QReadLocker locker(&m_lock);
     FilterDecision d;
+    // CPU-08: serialize the request URL ONCE per decision - the rules
+    // below share the same encoded/lowercased string instead of
+    // re-serializing it per rule (measured 0.39 µs of the 0.68 µs
+    // per-rule cost; with 103k rules that was the NAV-01 multiplier).
+    const QString encodedUrlLower = requestUrl.toString(QUrl::FullyEncoded).toLower();
     // Exception ("@@") rules override blocking rules.
     for (const FilterRule &r : m_exceptionRules) {
-        if (r.matches(requestUrl, firstPartyUrl, resourceType))
+        if (r.matches(requestUrl, firstPartyUrl, resourceType, encodedUrlLower))
             return d;
     }
     // Blocking rules.
     for (const FilterRule &r : m_blockRules) {
-        if (r.matches(requestUrl, firstPartyUrl, resourceType)) {
+        if (r.matches(requestUrl, firstPartyUrl, resourceType, encodedUrlLower)) {
             d.block = true;
             d.matchedRule = r.rawLine.trimmed();
             return d;

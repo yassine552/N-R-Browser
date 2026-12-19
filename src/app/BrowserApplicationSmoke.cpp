@@ -71,6 +71,8 @@
 
 using namespace std::chrono_literals;
 
+#include <safebrowsing/SafeBrowsingEngine.h>
+
 namespace {
 // Waits until a view reports loadFinished (or timeout).
 bool waitForLoad(WebView *view, int timeoutMs)
@@ -3333,6 +3335,276 @@ int BrowserApplication::runSmokePersist(const QString &phase)
 
     window->close();
     QTest::qWait(300);
+    printf("SMOKE RESULT pass=%d fail=%d\n", pass, fail);
+    fflush(stdout);
+    return fail == 0 ? 0 : 1;
+}
+
+// ---------------------------------------------------------------- safebrowsing ----
+
+/*
+ * Safe Browsing end-to-end (v1.3): a custom rule for the IANA-reserved
+ * test host "blocked.example.org" (never resolves, never a real site)
+ * drives every enforcement path against the local test server:
+ *   - direct typed navigation  -> branded nor://blocked page
+ *   - link click               -> blocked page
+ *   - HTTP 30x redirect        -> blocked page
+ *   - target=_blank popup      -> blocked page in a NEW TAB
+ *   - embedded <iframe>        -> frame hard-blocked, parent intact
+ *   - private window           -> blocked as well
+ *   - whitelist entry          -> wins over the block
+ *   - master switch off        -> allowed through
+ *   - blocked-page buttons     -> Back / Home actually navigate
+ *   - statistics               -> aggregate counters incremented
+ * The category-list database is NOT touched: the custom rule exercises
+ * the identical merged-index + decision path used for downloaded lists.
+ */
+int BrowserApplication::runSmokeSafeBrowsing(const QString &baseUrl,
+                                             const QString &screenshotDir)
+{
+    int pass = 0, fail = 0;
+    const QString blockedHost = QStringLiteral("blocked.example.org");
+    const QUrl blockedUrl(QStringLiteral("http://blocked.example.org/page"));
+
+    // --- Seed the deterministic policy -------------------------------------
+    m_config->setSafeBrowsingEnabled(true);
+    m_config->setSafeBrowsingWhitelist({});
+    m_config->setSafeBrowsingCustomBlocked({ blockedHost });
+    // The engine refreshes its policy snapshot from AppConfig::changed
+    // (wired in createServices); give the queued refresh a beat.
+    QTest::qWait(200);
+    const bool engineReady = m_safeBrowsing
+        && m_safeBrowsing->evaluate(blockedUrl).blocked;
+    smokeLine("safebrowsing/rule-active", engineReady,
+              QStringLiteral("host=%1").arg(blockedHost));
+    engineReady ? ++pass : ++fail;
+
+    auto onPageBlocked = [](WebView *view) {
+        QTest::qWait(400);
+        QApplication::processEvents(QEventLoop::AllEvents, 100);
+        return SafeBrowsing::SafeBrowsingEngine::isBlockedPageUrl(view->page()->url());
+    };
+    auto openAndCheck = [&](const char *name, const QUrl &url, bool wantBlocked) {
+        BrowserWindow *window = createWindow(false, url);
+        WebView *view = window->currentView();
+        waitForLoad(view, 20000);
+        QTest::qWait(700);          // the blocked-page load is a second load
+        QApplication::processEvents(QEventLoop::AllEvents, 200);
+        const bool blocked = onPageBlocked(view);
+        const bool ok = blocked == wantBlocked;
+        smokeLine(QLatin1String(name), ok,
+                  QStringLiteral("url=%1 blocked=%2 want=%3")
+                      .arg(view->page()->url().toString().left(48),
+                           blocked ? "1" : "0", wantBlocked ? "1" : "0"));
+        ok ? ++pass : ++fail;
+        return window;
+    };
+
+    // --- 1) typed navigation ------------------------------------------------
+    {
+        BrowserWindow *window = openAndCheck("safebrowsing/direct-navigation",
+                                             blockedUrl, true);
+        window->close();
+    }
+
+    // --- 2) link click from an allowed page ----------------------------------
+    {
+        BrowserWindow *window = createWindow(
+            false, QUrl(baseUrl + QStringLiteral("/sb-links")));
+        WebView *view = window->currentView();
+        waitForLoad(view, 20000);
+        QTest::qWait(400);
+        view->page()->runJavaScript(
+            QStringLiteral("document.getElementById('direct').click();"));
+        QTest::qWait(1500);
+        QApplication::processEvents(QEventLoop::AllEvents, 200);
+        const bool blocked = onPageBlocked(view);
+        smokeLine("safebrowsing/link-click", blocked,
+                  QStringLiteral("url=%1").arg(view->page()->url().toString().left(48)));
+        blocked ? ++pass : ++fail;
+    }
+
+    // --- 3) HTTP 30x redirect -------------------------------------------------
+    {
+        BrowserWindow *window = createWindow(
+            false, QUrl(baseUrl + QStringLiteral("/sb-redirect")));
+        WebView *view = window->currentView();
+        waitForLoad(view, 20000);
+        QTest::qWait(700);
+        QApplication::processEvents(QEventLoop::AllEvents, 200);
+        const bool blocked = onPageBlocked(view);
+        smokeLine("safebrowsing/redirect", blocked,
+                  QStringLiteral("url=%1").arg(view->page()->url().toString().left(48)));
+        blocked ? ++pass : ++fail;
+    }
+
+    // --- 4) popup / new tab ----------------------------------------------------
+    {
+        BrowserWindow *window = createWindow(
+            false, QUrl(baseUrl + QStringLiteral("/sb-links")));
+        WebView *view = window->currentView();
+        waitForLoad(view, 20000);
+        QTest::qWait(400);
+        const int tabsBefore = window->tabWidget()->count();
+        view->page()->runJavaScript(
+            QStringLiteral("document.getElementById('popup').click();"));
+        QTest::qWait(2000);
+        QApplication::processEvents(QEventLoop::AllEvents, 200);
+        const int tabsAfter = window->tabWidget()->count();
+        WebView *newView = window->currentView();
+        const bool blocked = newView != view
+                             && onPageBlocked(newView);
+        const bool ok = tabsAfter == tabsBefore + 1 && blocked;
+        smokeLine("safebrowsing/popup-new-tab", ok,
+                  QStringLiteral("tabs=%1->%2 blocked=%3 url=%4")
+                      .arg(tabsBefore).arg(tabsAfter)
+                      .arg(blocked ? "1" : "0")
+                      .arg(newView->page()->url().toString().left(48)));
+        ok ? ++pass : ++fail;
+    }
+
+    // --- 5) iframe: parent loads, frame hard-blocked at the request level ----
+    {
+        const int statsBefore = m_safeBrowsing->blockedTotal();
+        BrowserWindow *window = createWindow(
+            false, QUrl(baseUrl + QStringLiteral("/sb-iframe")));
+        WebView *view = window->currentView();
+        const bool loaded = waitForLoad(view, 20000);
+        QTest::qWait(1500);         // the frame request fires after commit
+        QApplication::processEvents(QEventLoop::AllEvents, 200);
+        const int statsAfter = m_safeBrowsing->blockedTotal();
+        // The honest deterministic signal is the REQUEST-LEVEL counter:
+        // the iframe navigation to the blocked host goes through
+        // interceptRequest on the IO thread, which refuses it and counts
+        // it — no request ever leaves the machine. (The DOM probe is NOT
+        // usable here: a refused frame renders an opaque error page
+        // exactly like an unreachable host, indistinguishable from JS.)
+        // The parent page itself must have loaded fine.
+        const bool counted = statsAfter > statsBefore;
+        const bool ok = loaded && counted;
+        smokeLine("safebrowsing/iframe", ok,
+                  QStringLiteral("loaded=%1 blocked-counters=%2->%3")
+                      .arg(loaded ? "1" : "0",
+                           QString::number(statsBefore), QString::number(statsAfter)));
+        ok ? ++pass : ++fail;
+        window->close();
+    }
+
+    // --- 6) blocked page buttons: Back and Home -------------------------------
+    {
+        BrowserWindow *window = createWindow(
+            false, QUrl(baseUrl + QStringLiteral("/hello")));
+        WebView *view = window->currentView();
+        waitForLoad(view, 20000);                    // history: [hello]
+        view->page()->setUrl(blockedUrl);           // typed navigation
+        QTest::qWait(1500);
+        QApplication::processEvents(QEventLoop::AllEvents, 200);
+        const bool onBlockedPage = onPageBlocked(view);
+        // Back: nor://blocked/action/back executed natively by WebPage.
+        view->page()->runJavaScript(
+            QStringLiteral("document.querySelector('a.primary').click();"));
+        QTest::qWait(2000);
+        QApplication::processEvents(QEventLoop::AllEvents, 200);
+        const bool wentBack = view->page()->url().path() == QLatin1String("/hello");
+        smokeLine("safebrowsing/button-back", onBlockedPage && wentBack,
+                  QStringLiteral("blocked-page=%1 url=%2")
+                      .arg(onBlockedPage ? "1" : "0",
+                           view->page()->url().toString().left(48)));
+        (onBlockedPage && wentBack) ? ++pass : ++fail;
+
+        // Home: nor://blocked/action/home -> the configured home page; the
+        // default is the New Tab page.
+        view->page()->setUrl(blockedUrl);
+        QTest::qWait(1500);
+        QApplication::processEvents(QEventLoop::AllEvents, 200);
+        view->page()->runJavaScript(
+            QStringLiteral("document.querySelector('a.secondary').click();"));
+        QTest::qWait(2000);
+        QApplication::processEvents(QEventLoop::AllEvents, 200);
+        const QUrl homeUrl = view->page()->url();
+        const bool wentHome = homeUrl.scheme() == QLatin1String("nor")
+                              && homeUrl.host() == QLatin1String("newtab");
+        smokeLine("safebrowsing/button-home", wentHome,
+                  QStringLiteral("url=%1").arg(homeUrl.toString().left(48)));
+        wentHome ? ++pass : ++fail;
+        window->close();
+    }
+
+    // --- 7) screenshot of the branded blocked page -----------------------------
+    if (!screenshotDir.isEmpty()) {
+        BrowserWindow *window = createWindow(false, blockedUrl);
+        WebView *view = window->currentView();
+        waitForLoad(view, 20000);
+        QTest::qWait(1000);
+        QApplication::processEvents(QEventLoop::AllEvents, 200);
+        QDir().mkpath(screenshotDir);
+        if (QScreen *screen = QApplication::primaryScreen())
+            screen->grabWindow(0).save(
+                QDir(screenshotDir).filePath(QStringLiteral("safebrowsing-blocked.png")));
+        window->close();
+    }
+
+    // --- 8) whitelist wins ----------------------------------------------------
+    m_config->setSafeBrowsingWhitelist({ blockedHost });
+    QTest::qWait(200);
+    {
+        BrowserWindow *window = createWindow(false, blockedUrl);
+        WebView *view = window->currentView();
+        waitForLoad(view, 20000);
+        QTest::qWait(1000);
+        QApplication::processEvents(QEventLoop::AllEvents, 200);
+        const bool blocked = onPageBlocked(view);
+        smokeLine("safebrowsing/whitelist-wins", !blocked,
+                  QStringLiteral("url=%1").arg(view->page()->url().toString().left(48)));
+        !blocked ? ++pass : ++fail;
+        window->close();
+    }
+    m_config->setSafeBrowsingWhitelist({});
+    QTest::qWait(200);
+
+    // --- 9) master switch off: allowed through ---------------------------------
+    m_config->setSafeBrowsingEnabled(false);
+    QTest::qWait(200);
+    {
+        BrowserWindow *window = createWindow(false, blockedUrl);
+        WebView *view = window->currentView();
+        waitForLoad(view, 20000);
+        QTest::qWait(1000);
+        QApplication::processEvents(QEventLoop::AllEvents, 200);
+        const bool blocked = onPageBlocked(view);
+        smokeLine("safebrowsing/disabled-passthrough", !blocked,
+                  QStringLiteral("url=%1").arg(view->page()->url().toString().left(48)));
+        !blocked ? ++pass : ++fail;
+        window->close();
+    }
+    m_config->setSafeBrowsingEnabled(true);
+    QTest::qWait(200);
+
+    // --- 10) private window blocks too -----------------------------------------
+    {
+        BrowserWindow *window = createWindow(true, blockedUrl);
+        WebView *view = window->currentView();
+        waitForLoad(view, 20000);
+        QTest::qWait(1000);
+        QApplication::processEvents(QEventLoop::AllEvents, 200);
+        const bool blocked = onPageBlocked(view);
+        smokeLine("safebrowsing/private-window", blocked,
+                  QStringLiteral("url=%1").arg(view->page()->url().toString().left(48)));
+        blocked ? ++pass : ++fail;
+        window->close();
+    }
+
+    // --- 11) statistics incremented over the whole run ---------------------------
+    const int blockedTotal = m_safeBrowsing->blockedTotal();
+    const bool statsOk = blockedTotal >= 8;
+    smokeLine("safebrowsing/statistics", statsOk,
+              QStringLiteral("blockedTotal=%1 (need >=8)").arg(blockedTotal));
+    statsOk ? ++pass : ++fail;
+
+    // --- restore the shipped defaults ------------------------------------------
+    m_config->setSafeBrowsingCustomBlocked({});
+    m_config->setSafeBrowsingEnabled(true);
+
     printf("SMOKE RESULT pass=%d fail=%d\n", pass, fail);
     fflush(stdout);
     return fail == 0 ? 0 : 1;

@@ -18,7 +18,7 @@ RELEASE = os.path.join(ROOT, "release")
 ARCHIVE = os.path.join(RELEASE, "NOR-Browser-source.zip")
 BUILD = os.path.normpath(os.path.join(ROOT, sys.argv[1] if len(sys.argv) > 1 else "build"))
 
-EXCLUDE_DIRS = {"build", "build-release", "checkpoints", "release", ".git", "__pycache__", "test-data"}
+EXCLUDE_DIRS = {"build", "build-release", "checkpoints", "release", "dist", ".git", "__pycache__", "test-data"}
 EXCLUDE_FILES = {".gitignore"}
 
 # Smoke-test screenshots (evidence) copied from the build dir.
@@ -143,8 +143,28 @@ def main() -> None:
             "nor-browser/docs/ADBLOCK_ENGINE.md",
             "nor-browser/docs/KNOWN_LIMITATIONS.md",
             "nor-browser/docs/WINDOWS_BUILD.md",
+            "nor-browser/docs/P1_IMPLEMENTATION_REPORT.md",
+            "nor-browser/INSTALLER_UPDATE_REPORT.md",
             "nor-browser/packaging/linux/nor-browser.desktop",
-            "nor-browser/packaging/windows/nor-browser.rc",
+            "nor-browser/packaging/linux/nor-browser.appdata.xml",
+            "nor-browser/packaging/windows/nor-browser.rc.in",
+            "nor-browser/packaging/windows/nor-browser.iss",
+            "nor-browser/src/updater/SemVer.h",
+            "nor-browser/src/updater/SemVer.cpp",
+            "nor-browser/src/updater/Ed25519Verifier.h",
+            "nor-browser/src/updater/Ed25519Verifier.cpp",
+            "nor-browser/src/updater/ReleaseSigningKey.h",
+            "nor-browser/src/updater/UpdaterService.h",
+            "nor-browser/src/updater/UpdaterService.cpp",
+            "nor-browser/src/ui/UpdateDialog.h",
+            "nor-browser/src/ui/UpdateDialog.cpp",
+            "nor-browser/tests/tst_updater.cpp",
+            "nor-browser/scripts/stage_linux_runtime.sh",
+            "nor-browser/scripts/make_deb.sh",
+            "nor-browser/scripts/make_appimage.sh",
+            "nor-browser/scripts/sign_release.sh",
+            "nor-browser/scripts/generate_signing_key.sh",
+            "nor-browser/.github/workflows/ci.yml",
             "nor-browser/LICENSE",
         ]
         missing = [r for r in required if r not in names]

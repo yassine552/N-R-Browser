@@ -22,6 +22,7 @@
 #include <ui/SettingsDialog.h>
 #include <app/TabWidget.h>
 #include <ui/TranslationBar.h>
+#include <ui/UpdateDialog.h>
 #include <core/TranslationService.h>
 #include <app/WebPage.h>
 #include <app/WebView.h>
@@ -312,6 +313,10 @@ void BrowserWindow::createActions()
     // Keyboard-shortcut discoverability (Help section).
     m_shortcuts = mk(QString());
     connect(m_shortcuts, &QAction::triggered, this, &BrowserWindow::showShortcutsDialog);
+
+    // Update system (Help section): strictly user-initiated.
+    m_checkUpdates = mk(QString());
+    connect(m_checkUpdates, &QAction::triggered, this, &BrowserWindow::showUpdateDialog);
 
     // Behavior.
     connect(m_back, &QAction::triggered, this, [this]() {
@@ -757,6 +762,8 @@ void BrowserWindow::rebuildAppMenuSections()
     m_menuSectionHelp->clear();
     m_menuSectionHelp->setTitle(tr("Help"));
     m_menuSectionHelp->addAction(m_shortcuts);
+    m_menuSectionHelp->addSeparator();
+    m_menuSectionHelp->addAction(m_checkUpdates);
     m_menuSectionHelp->addAction(m_about);
 
     // Translate actions reflect the CURRENT page + service state.
@@ -1089,6 +1096,17 @@ void BrowserWindow::showAboutDialog()
                           "\xC2\xA9 2026 The N\xC3\x98R Browser authors \xE2\x80\x94 see "
                           "the LICENSE file.")
                            .arg(QStringLiteral(NOR_VERSION), QString::fromLatin1(qVersion())));
+}
+
+void BrowserWindow::showUpdateDialog()
+{
+    // Lazily created; the dialog is window-owned and outlives its own
+    // network requests (the service cancels them on destruction).
+    if (!m_updateDialog)
+        m_updateDialog = new UpdateDialog(this);
+    m_updateDialog->show();
+    m_updateDialog->raise();
+    m_updateDialog->activateWindow();
 }
 
 void BrowserWindow::showShortcutsDialog()
@@ -1582,6 +1600,7 @@ void BrowserWindow::retranslateUi()
     m_clearData->setText(tr("Clear browsing data…"));
     m_settings->setText(tr("Settings…"));
     m_about->setText(tr("About NØR Browser"));
+    m_checkUpdates->setText(tr("Check for Updates…"));
     m_blockingToggle->setText(tr("Block ads and trackers"));
     m_blockingToggle->setToolTip(tr("Block known ad and tracker requests (recommended)"));
     m_dataSaverToggle->setText(tr("Data Saver"));
@@ -1589,6 +1608,8 @@ void BrowserWindow::retranslateUi()
     m_translatePage->setText(tr("Translate page…"));
     m_translateSelection->setText(tr("Translate selection…"));
     m_shortcuts->setText(tr("Keyboard shortcuts…"));
+    if (m_updateDialog)
+        m_updateDialog->retranslateUi();
     if (m_translateButton)
         m_translateButton->setToolTip(tr("Translate"));
 

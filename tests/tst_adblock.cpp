@@ -8,6 +8,8 @@
 #include <core/AppConfig.h>
 #include <adblock/FilterRule.h>
 
+#include <thread>
+
 class TestAdBlock : public QObject
 {
     Q_OBJECT
@@ -44,10 +46,21 @@ private slots:
     void clientBlocksTracker();
     void clientExceptionWhitelists();
     void clientSiteAllowlist();
+    // CPU-08 (c): the QSet label-walk must answer EXACTLY like the old
+    // linear scan over a deterministic host x entry matrix (including
+    // the odd shapes: empty, single-label, multi-label, case, exact).
+    void allowlistLabelWalkMatchesLinearScan();
     void clientDisabledBlocksNothing();
     void clientCountsBlocked();
+    void noteBlockedCoalescesCounterSignals();
     void clientLoadsBuiltInList();
     void clientCustomList();
+
+    // T3 — the v1.3.0 startup-cache fix: the constructor must create
+    // the build's real backend, so capability queries are truthful
+    // BEFORE the first reload() (the engine-cache startup probe and
+    // updateNow()'s gate depend on it).
+    void clientBackendSelectedInConstructor();
 
 private:
     QTemporaryDir m_dir;
@@ -323,6 +336,84 @@ void TestAdBlock::clientSiteAllowlist()
     QVERIFY(other.block);
 }
 
+void TestAdBlock::allowlistLabelWalkMatchesLinearScan()
+{
+    // CPU-08 (c) regression: hostAllowed()'s QSet label walk replaced a
+    // linear scan (measured ~65 ns PER ENTRY per request). This is the
+    // equivalence proof: for every (host, entry) pair of a corpus with
+    // odd shapes, the walk's answer must equal the old algorithm's.
+    struct OldScan {
+        static bool matches(const QString &host, const QString &allowed)
+        {
+            if (host == allowed)
+                return true;
+            return host.endsWith(QLatin1Char('.') + allowed);
+        }
+    };
+
+    const QStringList hosts = {
+        QString(),
+        QStringLiteral("com"),
+        QStringLiteral("example.com"),
+        QStringLiteral("www.example.com"),
+        QStringLiteral("a.b.example.com"),
+        QStringLiteral("deep.a.b.example.com"),
+        QStringLiteral("Example.COM"),
+        QStringLiteral("www.example.com."),
+        QStringLiteral("co.uk"),
+        QStringLiteral("site.co.uk"),
+        QStringLiteral("xn--mnchen-3ya.example"),
+        QStringLiteral("host..double.example"),
+        QStringLiteral("trailing."),
+    };
+    const QStringList entries = {
+        QString(),
+        QStringLiteral("com"),
+        QStringLiteral("example.com"),
+        QStringLiteral("b.example.com"),
+        QStringLiteral("www.example.com"),
+        QStringLiteral("Example.COM"),
+        QStringLiteral("uk"),
+        QStringLiteral("co.uk"),
+        QStringLiteral(".example.com"),
+        QStringLiteral("com."),
+        QStringLiteral("xn--mnchen-3ya.example"),
+        QStringLiteral("double.example"),
+        QStringLiteral("trailing."),
+        QStringLiteral("unrelated.example"),
+    };
+
+    // One client per entry keeps the oracle comparison unambiguous
+    // (the old scan returned true when ANY entry matched).
+    for (const QString &entry : entries) {
+        AppConfig config(m_dir.filePath(QStringLiteral(
+            "equiv-%1.ini").arg(QString::fromUtf8(
+                QByteArray(entry.toUtf8().toPercentEncoding())))));
+        config.setAdBlockAllowlist({ entry });
+        config.setCustomFilterLists({});   // engine irrelevant here
+        AdBlockClient client(config);
+        client.refreshConfigCache();
+        for (const QString &host : hosts) {
+            QCOMPARE(client.hostAllowed(host), OldScan::matches(host, entry));
+        }
+    }
+
+    // Multi-entry sets: any-match semantics preserved (a host matching
+    // ANY entry is allowed; a host matching none is not).
+    AppConfig multi(m_dir.filePath("equiv-multi.ini"));
+    multi.setAdBlockAllowlist({ QStringLiteral("example.com"),
+                                QStringLiteral("site.co.uk"),
+                                QStringLiteral("unrelated.example") });
+    multi.setCustomFilterLists({});
+    AdBlockClient multiClient(multi);
+    multiClient.refreshConfigCache();
+    QVERIFY(multiClient.hostAllowed(QStringLiteral("www.example.com")));
+    QVERIFY(multiClient.hostAllowed(QStringLiteral("example.com")));
+    QVERIFY(multiClient.hostAllowed(QStringLiteral("deep.site.co.uk")));
+    QVERIFY(!multiClient.hostAllowed(QStringLiteral("example.org")));
+    QVERIFY(!multiClient.hostAllowed(QStringLiteral("co.uk")));
+}
+
 void TestAdBlock::clientDisabledBlocksNothing()
 {
     AppConfig config(m_dir.filePath("d.ini"));
@@ -346,6 +437,61 @@ void TestAdBlock::clientCountsBlocked()
     QCOMPARE(client->blockedTotal(), 2);
     client->resetBlockedTotal();
     QCOMPARE(client->blockedTotal(), 0);
+}
+
+void TestAdBlock::noteBlockedCoalescesCounterSignals()
+{
+    // RAM-01: noteBlocked() fires per blocked request from WebEngine's
+    // IO thread, and every emission is one queued cross-thread delivery
+    // into EVERY connected window (O(blocks x windows) GUI events, each
+    // re-querying blockedForSite() and re-setting the address bar).
+    // Counters are cumulative, so the coalesced path must deliver at
+    // most ONE emission per 250 ms window carrying the final total.
+    AppConfig config(m_dir.filePath("e2.ini"));
+    AdBlockClient client(config);
+
+    QSignalSpy spy(&client, &AdBlockClient::blockedCountChanged);
+    // 500 blocks from a non-GUI thread (the production caller is the
+    // request interceptor on WebEngine's IO thread).
+    std::thread worker([&client]() {
+        for (int i = 0; i < 500; ++i)
+            client.noteBlocked();
+        for (int i = 0; i < 50; ++i)
+            client.noteBlockedForSite(QStringLiteral("storm.example"));
+    });
+    worker.join();
+
+    // Counters are exact immediately; the emission is still pending.
+    QCOMPARE(client.blockedTotal(), 550);
+    QCOMPARE(spy.count(), 0);
+    // One coalescing window later: ONE delivery with the final total
+    // (not 550), by way of ONE queued timer-start event.
+    QTest::qWait(350);
+    QVERIFY(spy.count() >= 1);
+    QVERIFY2(spy.count() <= 2,
+             qPrintable(QStringLiteral("%1 emissions after one coalescing window")
+                            .arg(spy.count())));
+    QCOMPARE(spy.last().at(0).toInt(), 550);
+
+    // A second storm inside a fresh window: same single delivery.
+    spy.clear();
+    std::thread worker2([&client]() {
+        for (int i = 0; i < 100; ++i)
+            client.noteBlocked();
+    });
+    worker2.join();
+    QTest::qWait(350);
+    QCOMPARE(client.blockedTotal(), 650);
+    QVERIFY(spy.count() >= 1);
+    QVERIFY(spy.count() <= 2);
+    QCOMPARE(spy.last().at(0).toInt(), 650);
+
+    // resetBlockedTotal keeps its immediate user-initiated emission.
+    spy.clear();
+    client.resetBlockedTotal();
+    QCOMPARE(client.blockedTotal(), 0);
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.at(0).at(0).toInt(), 0);
 }
 
 void TestAdBlock::clientLoadsBuiltInList()
@@ -383,6 +529,32 @@ void TestAdBlock::clientCustomList()
 #else
     QCOMPARE(client->skippedRuleCount(), 1); // cosmetic skipped by the built-in engine
 #endif
+}
+
+void TestAdBlock::clientBackendSelectedInConstructor()
+{
+    // T3 — the constructor installs the build's real backend (same
+    // selection as reload(), under NOR_HAVE_RUST_ADBLOCK): capability
+    // queries made BEFORE the first reload() — the engine-cache startup
+    // probe in FilterListManager::loadEngineCacheIfValid and the
+    // updateNow() gate — must answer for the real engine, not a
+    // placeholder. On a fresh client decide() must stay safe (both
+    // backends allow everything before any list is loaded).
+    AppConfig config(m_dir.filePath("ctor.ini"));
+    config.setCustomFilterLists({});
+    AdBlockClient client(config);   // deliberately NO reload() here
+#ifdef NOR_HAVE_RUST_ADBLOCK
+    QVERIFY(client.engineCacheSupported());
+    QVERIFY(client.cosmeticFilteringSupported());
+    QCOMPARE(client.backendName(), QStringLiteral("adblock-rust"));
+#else
+    QVERIFY(!client.engineCacheSupported());
+    QVERIFY(!client.cosmeticFilteringSupported());
+    QCOMPARE(client.backendName(), QStringLiteral("built-in"));
+#endif
+    // Fresh client decides safely: no rules yet, everything allowed.
+    QVERIFY(!client.decide(QUrl("https://anything.example/"),
+                          QUrl("https://first.example/"), 0).block);
 }
 
 QTEST_MAIN(TestAdBlock)

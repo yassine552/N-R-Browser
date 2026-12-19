@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<!--
+SPDX-License-Identifier: GPL-3.0-or-later
+SPDX-FileCopyrightText: 2026 The NØR Browser authors
+-->
+<html lang="{{LANG}}" dir="{{DIR}}">
+<head>
+<meta charset="utf-8">
+<title>{{TITLE}}</title>
+<style>
+  /* Palette injected by BlockedPageHandler from Theme::palette() — the
+     internal pages and the browser chrome are one design system.
+     ---------------------------------------------------------------------------
+     SAFE BROWSING BLOCKED PAGE — same design language as the New Tab
+     ("Violet Afterglow", one accent, hairline rules, logical properties
+     everywhere so Arabic RTL mirrors the composition wholesale). */
+  {{PALETTE_CSS}}
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); }
+  body.theme-dark::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 58% 50% at 18% 26%, rgba(139, 92, 246, .20), transparent 76%),
+      radial-gradient(ellipse 52% 46% at 82% 42%, rgba(67, 217, 205, .12), transparent 78%);
+  }
+  body {
+    min-height: 100vh;
+    background: transparent;
+    color: var(--text);
+    font-family: "Noto Sans", "Noto Sans Arabic", "Noto Sans SC", "Segoe UI", "DejaVu Sans", sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 20px;
+  }
+  .card {
+    width: min(560px, 100%);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 44px 44px 36px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  body.theme-dark .card {
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(14px);
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 3px;
+    background: linear-gradient(90deg,
+      var(--accent), var(--accent-secondary), var(--accent));
+    opacity: .85;
+  }
+  .wordmark {
+    font-size: 15px;
+    letter-spacing: .42em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 28px;
+    user-select: none;
+  }
+  .shield {
+    width: 84px;
+    height: 84px;
+    margin: 0 auto 22px;
+    display: block;
+  }
+  .shield .stroke { stroke: var(--accent); }
+  .shield .fill   { fill: var(--accent); }
+  .shield .slit   { stroke: var(--danger); }
+  h1 {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: .01em;
+    margin-bottom: 10px;
+    color: var(--text);
+  }
+  .category {
+    display: inline-block;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 22px;
+  }
+  .host {
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--elevated);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin: 0 8px 20px;
+    display: inline-block;
+    direction: ltr;               /* a hostname is always LTR content */
+    unicode-bidi: isolate;
+    max-width: 100%;
+    overflow-wrap: break-anywhere;
+  }
+  p.message {
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--dim);
+    margin: 0 auto 8px;
+    max-width: 46ch;
+  }
+  p.detail {
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--muted);
+    margin: 0 auto 26px;
+    max-width: 52ch;
+  }
+  .actions {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .actions a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 132px;
+    height: 40px;
+    padding: 0 22px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+  }
+  .actions a.primary {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+  }
+  .actions a.primary:hover { background: var(--accent-hover); }
+  .actions a.secondary {
+    background: transparent;
+    color: var(--text);
+    border-color: var(--line-strong);
+  }
+  .actions a.secondary:hover { background: var(--hover); }
+  .actions a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (max-width: 420px) {
+    .card { padding: 34px 22px 28px; }
+    .actions a { flex: 1 1 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body class="{{THEME_CLASS}}">
+  <main class="card">
+    <div class="wordmark">N&#216;R</div>
+    <svg class="shield" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <path class="stroke" d="M24 4 L40 10 V24 C40 34.5 33 42 24 44 C15 42 8 34.5 8 24 V10 Z"
+            stroke-width="2.6" stroke-linejoin="round"/>
+      <g class="slit">
+        <line x1="16.5" y1="17.5" x2="31.5" y2="31.5" stroke-width="3" stroke-linecap="round"/>
+        <line x1="31.5" y1="17.5" x2="16.5" y2="31.5" stroke-width="3" stroke-linecap="round"/>
+      </g>
+    </svg>
+    <h1>{{HEADING}}</h1>
+    <div class="category">{{CATEGORY}}</div>
+    <div><span class="host">{{HOST}}</span></div>
+    <p class="message">{{MESSAGE}}</p>
+    <p class="detail">{{DETAIL}}</p>
+    <nav class="actions">
+      <a class="primary" href="nor://blocked/action/back">{{BACK_LABEL}}</a>
+      <a class="secondary" href="nor://blocked/action/home">{{HOME_LABEL}}</a>
+    </nav>
+  </main>
+</body>
+</html>

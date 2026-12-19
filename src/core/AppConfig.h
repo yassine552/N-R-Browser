@@ -58,6 +58,44 @@ public:
     QStringList adBlockAllowlist() const;        // hosts never filtered
     void setAdBlockAllowlist(const QStringList &hosts);
 
+    // ---- Safe Browsing (website-category blocking) -----------------------
+    // Master switch for the whole Safe Browsing subsystem. Default: on.
+    // The individual category switches below select which categories
+    // actually block when the master switch is on.
+    bool safeBrowsingEnabled() const;
+    void setSafeBrowsingEnabled(bool enabled);
+    bool safeBrowsingBlockAdultContent() const;  // default: on
+    void setSafeBrowsingBlockAdultContent(bool block);
+    bool safeBrowsingBlockGambling() const;      // default: on
+    void setSafeBrowsingBlockGambling(bool block);
+    bool safeBrowsingBlockSportsBetting() const;// default: on
+    void setSafeBrowsingBlockSportsBetting(bool block);
+    // JSON object { "category": [urls...] } of remote category-list sources
+    // (HTTPS, or loopback for tests). Defaults: see AppConfig.cpp.
+    QString safeBrowsingListSources() const;
+    void setSafeBrowsingListSources(const QString &json);
+    // Automatic category-list updates. Default: on, every 24 hours.
+    bool safeBrowsingAutoUpdate() const;
+    void setSafeBrowsingAutoUpdate(bool enabled);
+    // Minimum hours between automatic update checks (default 24, >= 1).
+    int safeBrowsingUpdateIntervalHours() const;
+    void setSafeBrowsingUpdateIntervalHours(int hours);
+    // JSON cache of per-source download state (etag/lastModified/lastCheck/
+    // ok/error), mirroring filterListState().
+    QString safeBrowsingUpdateState() const;
+    void setSafeBrowsingUpdateState(const QString &json);
+    // User-defined extra blocked domains (host or subdomain patterns).
+    QStringList safeBrowsingCustomBlocked() const;
+    void setSafeBrowsingCustomBlocked(const QStringList &hosts);
+    // Whitelist: hosts (and their subdomains) exempt from ALL Safe
+    // Browsing categories and custom rules. Takes precedence over both.
+    QStringList safeBrowsingWhitelist() const;
+    void setSafeBrowsingWhitelist(const QStringList &hosts);
+    // JSON aggregate blocking statistics { total, adult, gambling,
+    // sportsBetting, custom } — counts only, never domains.
+    QString safeBrowsingStats() const;
+    void setSafeBrowsingStats(const QString &json);
+
     // ---- data saver ------------------------------------------------------
     bool dataSaverEnabled() const;
     void setDataSaverEnabled(bool enabled);
@@ -280,7 +318,8 @@ public:
 
     // Restore every setting to its shipped default. Deliberately KEPT
     // (usability, not preference): the UI language, the window geometry,
-    // per-site permissions and custom filter lists (user data). Everything
+    // per-site permissions, custom filter lists and the Safe Browsing
+    // custom blocked domains + whitelist (user data). Everything
     // else — privacy, appearance, search, new tab, downloads — is reset.
     void resetToDefaults();
 

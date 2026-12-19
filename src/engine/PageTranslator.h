@@ -6,10 +6,10 @@
 #include <QString>
 
 class AppConfig;
+class QWebEnginePage;
 class TranslationService;
-class WebPage;
 
-// Full-page translation for one WebPage.
+// Full-page translation for one WebEngine page.
 //
 // How it works (and why):
 //  1. A collector script (ApplicationWorld — isolated JS globals, shared
@@ -47,7 +47,14 @@ public:
     // service disables the corresponding behaviour exactly like the
     // former "no application yet" case). The class never reaches
     // through the page's window to the application hub.
-    explicit PageTranslator(WebPage *page, AppConfig *config,
+    //
+    // MEM-01: the page parameter is the QWebEnginePage interface the
+    // translator actually uses (runJavaScript / url / profile); the app
+    // passes its WebPage, and tests can pass a plain page. The translator
+    // is owned by the page (QObject child) and dies with it — e.g. when
+    // the tab closes while translation replies are still in flight; the
+    // network callbacks carry a QPointer guard for exactly that case.
+    explicit PageTranslator(QWebEnginePage *page, AppConfig *config,
                             TranslationService *translations,
                             QObject *parent = nullptr);
 
@@ -102,7 +109,7 @@ private:
     void translateTitle();
     void finishRun();
 
-    WebPage *m_page = nullptr;
+    QWebEnginePage *m_page = nullptr;
     AppConfig *m_config = nullptr;            // injected (nullable)
     TranslationService *m_translations = nullptr; // injected (nullable)
     State m_state = State::Idle;

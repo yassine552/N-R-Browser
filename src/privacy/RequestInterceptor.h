@@ -11,8 +11,10 @@
 
 class AdBlockClient;
 class AppConfig;
+namespace SafeBrowsing { class SafeBrowsingEngine; }
 
-// Installs privacy/Data-Saver request policy on a WebEngine profile.
+// Installs privacy/Data-Saver/Safe-Browsing request policy on a WebEngine
+// profile.
 // One instance per profile; the profile does not own the interceptor, so
 // ProfileManager parents it to itself and deletes it strictly after the
 // profile has been destroyed.
@@ -28,7 +30,11 @@ class RequestInterceptor : public QWebEngineUrlRequestInterceptor
 {
     Q_OBJECT
 public:
-    RequestInterceptor(AppConfig &config, AdBlockClient &client, QObject *parent = nullptr);
+    // `safeBrowsing` may be null (unit tests): every Safe Browsing check
+    // is then skipped, and the interceptor behaves exactly as before.
+    RequestInterceptor(AppConfig &config, AdBlockClient &client,
+                       SafeBrowsing::SafeBrowsingEngine *safeBrowsing = nullptr,
+                       QObject *parent = nullptr);
 
     void interceptRequest(QWebEngineUrlRequestInfo &info) override;
 
@@ -76,6 +82,7 @@ signals:
 private:
     AppConfig &m_config;
     AdBlockClient &m_client;
+    SafeBrowsing::SafeBrowsingEngine *m_safeBrowsing = nullptr; // optional
 
     struct Policy
     {
