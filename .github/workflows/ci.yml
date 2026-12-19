@@ -347,6 +347,7 @@ jobs:
             'packaging/windows/nor-browser.iss',
             'packaging/windows/audit_pe_deps.ps1',
             'packaging/windows/test_installer_lifecycle.ps1',
+            'packaging/windows/finalize_deploy.ps1',
             'resources/resources.qrc',
             'translations/nor-browser_en.ts',
             'translations/nor-browser_ar.ts',
@@ -501,34 +502,30 @@ jobs:
           Copy-Item "$tx\qtbase_ar.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           Copy-Item "$tx\qtbase_fr.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           # OpenSSL runtime DLLs: the updater's Ed25519 verification.
-          # Resolved by pattern from the detected root (the DLL suffix
-          # follows the OpenSSL major version) — the same approach the
-          # dedicated windows-build.yml uses. The root is detected again
-          # here because PowerShell variables do not cross step boundaries.
+          # FINAL import-table-driven resolution (packaging/windows/
+          # finalize_deploy.ps1): the exe links the 4-series runtime
+          # (libcrypto-4-x64.dll) while Qt's TLS openssl backend plugin
+          # imports the 3-series pair — every libcrypto/libssl DLL any
+          # shipped binary imports is copied EXACTLY (the old
+          # "first pattern match" copy grabbed libcrypto-3-x64.dll and
+          # missed the exe's 4-series import: the literal
+          # "libcrypto-4-x64.dll missing" error on end-user machines;
+          # CI runners masked it because the choco OpenSSL bin dir is
+          # on the runner PATH). The same script prunes the plugins
+          # whose vendor imports can never be satisfied (NMEA position
+          # backend, Mimer/PostgreSQL SQL drivers). The root is
+          # detected again here because PowerShell variables do not
+          # cross step boundaries.
           $opensslRoot = @('C:\Program Files\OpenSSL-Win64', 'C:\Program Files\OpenSSL') |
                           Where-Object { Test-Path (Join-Path $_ 'include\openssl\ssl.h') } |
                           Select-Object -First 1
           if (-not $opensslRoot) {
             Write-Error 'OpenSSL dev files not found in any candidate root'; exit 1
           }
-          $cryptoDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libcrypto-*-x64.dll' |
-                        Select-Object -First 1
-          if (-not $cryptoDll) {
-            $cryptoDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libcrypto*.dll' |
-                          Select-Object -First 1
-          }
-          $sslDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libssl-*-x64.dll' |
-                     Select-Object -First 1
-          if (-not $sslDll) {
-            $sslDll = Get-ChildItem "$opensslRoot\bin" -Filter 'libssl*.dll' |
-                       Select-Object -First 1
-          }
-          if (-not $cryptoDll -or -not $sslDll) {
-            Write-Error "OpenSSL runtime DLLs not found in $opensslRoot\bin"; exit 1
-          }
-          Write-Host "OpenSSL runtime: $($cryptoDll.Name), $($sslDll.Name)"
-          Copy-Item $cryptoDll.FullName, $sslDll.FullName build\deploy\
-          Get-ChildItem build\deploy | Select-Object Name
+          pwsh -NoProfile -ExecutionPolicy Bypass -File packaging\windows\finalize_deploy.ps1 `
+              -DeployDir "$((Resolve-Path build\deploy).Path)" `
+              -OpensslRoot "$opensslRoot"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Audit PE dependencies recursively (dumpbin import tables)
         shell: pwsh

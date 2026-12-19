@@ -125,12 +125,24 @@ Write-Host $tableOut
 # ---------------------------------------------------------------------------
 $guardFailures = [System.Collections.Generic.List[string]]::new()
 
-$crypto = Get-ChildItem -LiteralPath $deployRoot -Filter 'libcrypto*-x64.dll' -File -ErrorAction SilentlyContinue
-$ssl    = Get-ChildItem -LiteralPath $deployRoot -Filter 'libssl*-x64.dll'    -File -ErrorAction SilentlyContinue
-if (-not $crypto) { $guardFailures.Add('OpenSSL libcrypto*-x64.dll NOT bundled app-local (historical: "libcrypto-4-x64.dll missing")') }
-if (-not $ssl)    { $guardFailures.Add('OpenSSL libssl*-x64.dll NOT bundled app-local') }
-if ($crypto) { Write-Host "guard: OpenSSL runtime app-local: $($crypto.Name)" }
-if ($ssl)    { Write-Host "guard: OpenSSL runtime app-local: $($ssl.Name)" }
+# OpenSSL guard — driven by the EXE's own import table (the historical
+# error was exactly this: nor-browser.exe imports libcrypto-4-x64.dll,
+# the old packaging copied libcrypto-3-x64.dll by "first pattern match"
+# and the app could not start outside CI runners).
+$exeDeps = Get-PeDependents (Join-Path $deployRoot 'nor-browser.exe')
+$sslImports = @($exeDeps | Where-Object { $_ -match '^(libcrypto|libssl)-\d+-x64\.dll$' })
+if ($sslImports.Count -eq 0) {
+    $guardFailures.Add('nor-browser.exe imports NO libcrypto/libssl DLL (expected the updater Ed25519 libcrypto dependency)')
+}
+foreach ($imp in $sslImports) {
+    if (-not (Test-Path -LiteralPath (Join-Path $deployRoot $imp))) {
+        $guardFailures.Add("OpenSSL runtime $imp imported by nor-browser.exe is NOT bundled app-local (the historical 'libcrypto-4-x64.dll missing' class)")
+    } else {
+        Write-Host "guard: OpenSSL runtime imported by the exe and bundled app-local: $imp"
+    }
+}
+# Any additional OpenSSL DLLs needed by shipped plugins are caught by
+# the recursive walk above (e.g. Qt's TLS openssl backend's 3-series).
 
 $vcRedist = Test-Path -LiteralPath (Join-Path $deployRoot 'vc_redist.x64.exe')
 if (-not $vcRedist) {

@@ -42,26 +42,54 @@ Inno Setup compile log of the green CI run:
 
 ### 2.1 `libcrypto-4-x64.dll missing`
 
-**Root cause:** a naming expectation mismatch. The pinned choco
-`openssl 4.1.1` package's *runtime DLLs* are named after the OpenSSL
-ABI they carry: the observed binaries are **`libcrypto-3-x64.dll` and
-`libssl-3-x64.dll`** (log-verified line: `OpenSSL runtime:
-libcrypto-3-x64.dll, libssl-3-x64.dll`). Anything expecting a literal
-`libcrypto-4-x64.dll` will not find it.
+**Root cause — CONFIRMED live by this audit's first CI run:** the
+recursive import walk reported
 
-**Fix (in place since PR #6):** the deploy steps resolve the DLLs **by
-pattern** (`libcrypto*-x64.dll`, `libssl*-x64.dll`, with the
-`-*-x64.dll` suffix preferred) from the detected install root, so the
-exact ABI suffix of any future OpenSSL build can never break packaging
-again. Both DLLs are shipped **app-local** (the app directory is
-searched before System32), so no system OpenSSL is required. The
-updater's Ed25519 verification (`find_package(OpenSSL 3.0 REQUIRED)`,
-EVP API) is satisfied by exactly these binaries.
+```
+audit_pe_deps: MISSING: nor-browser.exe imports libcrypto-4-x64.dll
+               (resolved nowhere: not app-local, not System32, not an API set)
+```
 
-**CI guard:** `audit_pe_deps.ps1` fails the build if
-`libcrypto*-x64.dll` or `libssl*-x64.dll` is missing from the deploy
-root, and the recursive import walk proves `nor-browser.exe`'s import
-of the crypto DLLs resolves app-locally.
+`nor-browser.exe` is **linked against the pinned choco `openssl 4.1.1`
+dev package and imports the 4-series runtime
+(`libcrypto-4-x64.dll`)**, while the deployment steps copied
+`libcrypto-3-x64.dll` — the first filename matching the
+`libcrypto-*-x64.dll` pattern in the package's `bin\` directory (it
+contains BOTH the 3-series and 4-series DLLs). The mismatch was masked
+on CI runners because the choco OpenSSL `bin` dir is on the runner's
+`PATH` — so `build\nor-browser.exe` still launched during tests —
+while the *deployed* package never contained the DLL its executable
+imports. On an end-user machine (no OpenSSL on PATH) the installed
+browser fails to start with exactly **"libcrypto-4-x64.dll missing"**.
+
+**Fix:** `packaging/windows/finalize_deploy.ps1` makes the PE import
+table the single source of truth: after `windeployqt`, it walks every
+shipped binary's import table and copies **exactly** each
+`libcrypto/libssl-<n>-x64.dll` that any of them imports from the
+OpenSSL root (the exe's `libcrypto-4-x64.dll`; Qt's TLS openssl
+backend plugin's `libcrypto-3-x64.dll` / `libssl-3-x64.dll`), failing
+the build if the linked name is absent. The same script prunes the
+plugins whose vendor imports can never be satisfied (below). The
+audit script's OpenSSL guard is likewise import-driven.
+
+**CI guard:** the recursive import walk fails the build on any
+unresolved import, and the exe's OpenSSL imports are additionally
+name-checked against the deploy root with the historical error cited
+in the failure message.
+
+### 2.1b Over-deployed plugins with unshippable vendor DLLs (found by the same run)
+
+`windeployqt` deploys every plugin of the installed Qt modules, some
+of which import vendor DLLs Qt does not ship:
+
+| Pruned plugin | Unresolvable import | Why unused |
+|---|---|---|
+| `position\qtposition_nmea.dll` | `Qt6SerialPort.dll` | NMEA serial-hardware positioning — irrelevant to a web browser |
+| `sqldrivers\qsqlmimer.dll` | `MIMAPI64.dll` | Mimer SQL client — the browser uses the SQLite driver |
+| `sqldrivers\qsqlpsql.dll` | `LIBPQ.dll` | PostgreSQL client — same |
+
+`finalize_deploy.ps1` removes them before the import closure is
+computed, so the shipped tree is fully self-contained.
 
 ### 2.2 `VCRUNTIME140_1.dll missing` / `MSVCP140.dll missing`
 

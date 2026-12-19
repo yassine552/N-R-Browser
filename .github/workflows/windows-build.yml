@@ -83,6 +83,7 @@ jobs:
             'packaging/windows/nor-browser.iss',
             'packaging/windows/audit_pe_deps.ps1',
             'packaging/windows/test_installer_lifecycle.ps1',
+            'packaging/windows/finalize_deploy.ps1',
             'resources/resources.qrc',
             'tests/scripts/testserver.py',
             'tests/fixtures/filterlists/easylist.txt',
@@ -503,28 +504,21 @@ jobs:
           Copy-Item "$tx\qtbase_ar.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           Copy-Item "$tx\qtbase_fr.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           # OpenSSL runtime DLLs: the updater's Ed25519 verification.
-          # The DLL names carry the OpenSSL major version (libcrypto-
-          # 4-x64.dll / libssl-4-x64.dll for the pinned 4.1.1 package);
-          # resolved by pattern from the detected root so packaging
-          # never depends on the exact suffix.
-          $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto-*-x64.dll' |
-                        Select-Object -First 1
-          if (-not $cryptoDll) {
-            $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto*.dll' |
-                          Select-Object -First 1
-          }
-          $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl-*-x64.dll' |
-                     Select-Object -First 1
-          if (-not $sslDll) {
-            $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl*.dll' |
-                       Select-Object -First 1
-          }
-          if (-not $cryptoDll -or -not $sslDll) {
-            Write-Error "OpenSSL runtime DLLs not found in $($env:OPENSSL_ROOT)\bin"; exit 1
-          }
-          Write-Host "OpenSSL runtime: $($cryptoDll.Name), $($sslDll.Name)"
-          Copy-Item $cryptoDll.FullName, $sslDll.FullName build\deploy\
-          Get-ChildItem build\deploy | Select-Object Name
+          # FINAL import-table-driven resolution (packaging/windows/
+          # finalize_deploy.ps1): nor-browser.exe links the 4-series
+          # runtime (libcrypto-4-x64.dll) while Qt's TLS openssl
+          # backend plugin imports the 3-series pair — every
+          # libcrypto/libssl DLL any shipped binary imports is copied
+          # EXACTLY. The old "first pattern match" copy grabbed
+          # libcrypto-3-x64.dll and missed the exe's 4-series import
+          # (the literal "libcrypto-4-x64.dll missing" error on
+          # end-user machines; CI runners masked it via PATH). The
+          # script also prunes plugins with unsatisfiable vendor
+          # imports (NMEA position, Mimer/PostgreSQL SQL drivers).
+          pwsh -NoProfile -ExecutionPolicy Bypass -File packaging\windows\finalize_deploy.ps1 `
+              -DeployDir "$((Resolve-Path build\deploy).Path)" `
+              -OpensslRoot "$env:OPENSSL_ROOT"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify the deployed package (runtime files, WebEngine, version)
         run: |
@@ -703,6 +697,7 @@ jobs:
             'packaging/windows/nor-browser.iss',
             'packaging/windows/audit_pe_deps.ps1',
             'packaging/windows/test_installer_lifecycle.ps1',
+            'packaging/windows/finalize_deploy.ps1',
             'resources/resources.qrc',
             'tests/scripts/testserver.py',
             'tests/fixtures/filterlists/easylist.txt',
@@ -1071,27 +1066,14 @@ jobs:
           Copy-Item "$tx\qtbase_ar.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           Copy-Item "$tx\qtbase_fr.qm" build\deploy\translations\ -ErrorAction SilentlyContinue
           # OpenSSL runtime DLLs: the updater's Ed25519 verification.
-          # Resolved by pattern from the detected root (the DLL suffix
-          # follows the OpenSSL major version) — same as the windows-rust
-          # job's deploy step.
-          $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto-*-x64.dll' |
-                        Select-Object -First 1
-          if (-not $cryptoDll) {
-            $cryptoDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libcrypto*.dll' |
-                          Select-Object -First 1
-          }
-          $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl-*-x64.dll' |
-                     Select-Object -First 1
-          if (-not $sslDll) {
-            $sslDll = Get-ChildItem "$env:OPENSSL_ROOT\bin" -Filter 'libssl*.dll' |
-                       Select-Object -First 1
-          }
-          if (-not $cryptoDll -or -not $sslDll) {
-            Write-Error "OpenSSL runtime DLLs not found in $($env:OPENSSL_ROOT)\bin"; exit 1
-          }
-          Write-Host "OpenSSL runtime: $($cryptoDll.Name), $($sslDll.Name)"
-          Copy-Item $cryptoDll.FullName, $sslDll.FullName build\deploy\
-          Get-ChildItem build\deploy | Select-Object Name
+          # Same FINAL import-table-driven resolution as the windows-rust
+          # job (packaging/windows/finalize_deploy.ps1 — every
+          # libcrypto/libssl DLL any shipped binary imports is copied
+          # exactly; plugins with unsatisfiable vendor imports pruned).
+          pwsh -NoProfile -ExecutionPolicy Bypass -File packaging\windows\finalize_deploy.ps1 `
+              -DeployDir "$((Resolve-Path build\deploy).Path)" `
+              -OpensslRoot "$env:OPENSSL_ROOT"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify the deployed package (runtime files, WebEngine, version)
         run: |
