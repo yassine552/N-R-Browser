@@ -544,18 +544,15 @@ jobs:
           # top-level locales\ directory.
           $pak = Get-ChildItem 'build\deploy\translations\qtwebengine_locales' -Recurse -Filter '*.pak' -ErrorAction SilentlyContinue
           if (-not $pak) { Write-Error 'deploy missing WebEngine locale packs (translations\qtwebengine_locales\*.pak)'; exit 1 }
-          # OpenSSL runtime: resolved by the same patterns as the deploy
-          # step (the exact DLL suffix follows the OpenSSL major version).
-          if (-not (Get-ChildItem 'build\deploy' -Filter 'libcrypto*-x64.dll' -ErrorAction SilentlyContinue)) {
-            Write-Error 'deploy missing the OpenSSL libcrypto runtime DLL'; exit 1
-          }
-          if (-not (Get-ChildItem 'build\deploy' -Filter 'libssl*-x64.dll' -ErrorAction SilentlyContinue)) {
-            Write-Error 'deploy missing the OpenSSL libssl runtime DLL'; exit 1
-          }
-          Get-ChildItem 'build\deploy' -Filter 'libcrypto*.dll' -ErrorAction SilentlyContinue |
-            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
-          Get-ChildItem 'build\deploy' -Filter 'libssl*.dll' -ErrorAction SilentlyContinue |
-            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
+          # OpenSSL runtime: exactly the DLL the executable imports
+          # (libcrypto-4-x64.dll) is deployed app-locally; libssl is NOT
+          # required — nothing in the package imports it (the default
+          # Windows TLS backend is Schannel and Qt's openssl backend
+          # resolves OpenSSL dynamically at runtime). The full import
+          # closure is asserted by the recursive PE audit step.
+          $hit = Get-ChildItem 'build\deploy' -Filter 'libcrypto*-x64.dll' -ErrorAction SilentlyContinue
+          if (-not $hit) { Write-Error 'deploy missing the OpenSSL libcrypto runtime DLL (the exe Ed25519 import)'; exit 1 }
+          $hit | ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
           # The generated version resource must carry the release
           # version (packaging/windows/nor-browser.rc.in <- CMake
           # project version 1.3.0).
@@ -1096,18 +1093,15 @@ jobs:
           # top-level locales\ directory.
           $pak = Get-ChildItem 'build\deploy\translations\qtwebengine_locales' -Recurse -Filter '*.pak' -ErrorAction SilentlyContinue
           if (-not $pak) { Write-Error 'deploy missing WebEngine locale packs (translations\qtwebengine_locales\*.pak)'; exit 1 }
-          # OpenSSL runtime: resolved by the same patterns as the deploy
-          # step (the exact DLL suffix follows the OpenSSL major version).
-          if (-not (Get-ChildItem 'build\deploy' -Filter 'libcrypto*-x64.dll' -ErrorAction SilentlyContinue)) {
-            Write-Error 'deploy missing the OpenSSL libcrypto runtime DLL'; exit 1
-          }
-          if (-not (Get-ChildItem 'build\deploy' -Filter 'libssl*-x64.dll' -ErrorAction SilentlyContinue)) {
-            Write-Error 'deploy missing the OpenSSL libssl runtime DLL'; exit 1
-          }
-          Get-ChildItem 'build\deploy' -Filter 'libcrypto*.dll' -ErrorAction SilentlyContinue |
-            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
-          Get-ChildItem 'build\deploy' -Filter 'libssl*.dll' -ErrorAction SilentlyContinue |
-            ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
+          # OpenSSL runtime: exactly the DLL the executable imports
+          # (libcrypto-4-x64.dll) is deployed app-locally; libssl is NOT
+          # required — nothing in the package imports it (the default
+          # Windows TLS backend is Schannel and Qt's openssl backend
+          # resolves OpenSSL dynamically at runtime). The full import
+          # closure is asserted by the recursive PE audit step.
+          $hit = Get-ChildItem 'build\deploy' -Filter 'libcrypto*-x64.dll' -ErrorAction SilentlyContinue
+          if (-not $hit) { Write-Error 'deploy missing the OpenSSL libcrypto runtime DLL (the exe Ed25519 import)'; exit 1 }
+          $hit | ForEach-Object { Write-Host "OpenSSL runtime present: $($_.Name)" }
           $pv = (Get-Item build\deploy\nor-browser.exe).VersionInfo.ProductVersion
           if ($pv -ne $env:NOR_VERSION) {
             Write-Error "ProductVersion is '$pv', expected '$($env:NOR_VERSION)'"; exit 1
