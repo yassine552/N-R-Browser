@@ -21,7 +21,7 @@
 # so only src/ is exported on the include path.
 cmake_minimum_required(VERSION 3.21)
 
-project(nor-browser VERSION 1.3.0 LANGUAGES CXX)
+project(nor-browser VERSION 1.3.1 LANGUAGES CXX)
 
 # Unified version numbering: the CMake project version is the single
 # source of truth. It feeds the NOR_VERSION macro, the generated

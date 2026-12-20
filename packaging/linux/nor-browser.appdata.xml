@@ -38,6 +38,14 @@
     <keyword>private</keyword>
   </keywords>
   <releases>
+    <release version="1.3.1" date="2026-12-20">
+      <description>
+        <p>Release-signing key rotation: v1.3.1 and all later releases are
+        signed by the new production Ed25519 key (public half
+        40fb24fd8b7538004b60e98ec44fe93627488fcda3b76953f8c895c1b07f941c).
+        Users on v1.3.0 need this one-time manual download.</p>
+      </description>
+    </release>
     <release version="1.3.0" date="2026-12-12">
       <description>
         <p>Installable packages (Windows EXE, Linux DEB and AppImage) with
