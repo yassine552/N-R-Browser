@@ -51,7 +51,7 @@ concurrency:
 
 env:
   QT_VERSION: '6.8.3'
-  NOR_VERSION: '1.3.0'
+  NOR_VERSION: '1.3.1'
   QT_ARCH: win64_msvc2022_64
   # OPENSSL_ROOT is detected at run time by the OpenSSL install step
   # (the Shining Light installer's default directory varies: observed
